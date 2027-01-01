@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { closeFor, cycleStart, dueDate } from '../public/js/domain/cycles.js';
-import { accountBalance, cardStatements, cardOwed, monthSpend, statementId } from '../public/js/domain/ledger.js';
+import { closeFor, cycleStart, dueDate, payDate } from '../public/js/domain/cycles.js';
+import { accountBalance, billsToPay, cardStatements, cardOwed, monthSpend, statementId } from '../public/js/domain/ledger.js';
 import { today, isDate, addMonths } from '../public/js/domain/dates.js';
 import { parseCents, money } from '../public/js/domain/money.js';
 import { card, txn } from './helpers.js';
@@ -31,7 +31,7 @@ test('paying a bill clears it without counting as spending again', () => {
   const list = [txn(30000)];
   let s = cardStatements(c, list, [], '2027-01-20');
   const jan = s.find((x) => x.closeDate === '2027-01-11');
-  assert.deepEqual([jan.status, jan.remainingCents, jan.dueDate], ['due', 30000, '2027-02-05']);
+  assert.deepEqual([jan.status, jan.remainingCents, jan.dueDate], ['upcoming', 30000, '2027-02-05']);
   list.push(txn(30000, { type: 'transfer', accountId: 'a1', toId: 'c1', statementId: jan.id, date: '2027-01-20' }));
   s = cardStatements(c, list, [], '2027-01-20');
   assert.equal(s.find((x) => x.id === jan.id).status, 'paid');
@@ -61,4 +61,33 @@ test('spending nets refunds and ignores income, transfers and adjustments', () =
   const list = [txn(1000), txn(400, { type: 'refund' }), txn(9000, { type: 'income' }), txn(-50, { type: 'adjustment' }), txn(700, { type: 'transfer', toId: 'b' })];
   assert.equal(monthSpend(list, '2027-01').total, 600);
   assert.equal(accountBalance({ id: 'c1', openingCents: 0 }, list), -1000 + 400 + 9000 - 50 - 700);
+});
+
+test('the pay-on day: statement date, due date, or a chosen day', () => {
+  const on = (close, due, payOn, payDay) => payDate(close, due, { payOn, payDay });
+  assert.equal(on('2027-01-11', '2027-02-05', 'statement'), '2027-01-11');
+  assert.equal(on('2027-01-11', '2027-02-05', 'due'), '2027-02-05');
+  assert.equal(on('2027-01-11', '2027-02-05', undefined), '2027-02-05');
+  assert.equal(on('2027-01-11', '2027-02-05', 'custom', 25), '2027-01-25');
+  assert.equal(on('2027-01-11', '2027-02-05', 'custom', 11), '2027-01-11');
+  assert.equal(on('2027-01-11', '2027-02-05', 'custom', 1), '2027-02-01');
+  assert.equal(on('2027-01-11', '2027-02-05', 'custom', 8), '2027-02-05'); // would be after the due date
+  assert.equal(on('2027-02-11', '2027-03-08', 'custom', 31), '2027-02-28'); // short month
+});
+test('a bill can be paid before, on and after the statement date', () => {
+  const at = (payOn, today) => cardStatements(card('uob-pv', { payOn }), [txn(30000)], [], today).find((s) => s.closeDate === '2027-01-11').status;
+  assert.deepEqual(['2027-01-10', '2027-01-11', '2027-01-12', '2027-02-05', '2027-02-06'].map((d) => at('statement', d)), ['open', 'ready', 'ready', 'ready', 'overdue']);
+  assert.deepEqual(['2027-01-10', '2027-01-11', '2027-02-04', '2027-02-05', '2027-02-06'].map((d) => at('due', d)), ['open', 'upcoming', 'upcoming', 'ready', 'overdue']);
+});
+test('purchases after an early payment are left to pay on the same bill', () => {
+  const c = card('uob-pv', { payOn: 'statement' }); const id = statementId('c1', '2027-01-11');
+  const list = [txn(30000), txn(30000, { type: 'transfer', accountId: 'a1', toId: 'c1', statementId: id }), txn(4500, { date: '2027-01-11' })];
+  const s = cardStatements(c, list, [], '2027-01-11').find((x) => x.id === id);
+  assert.deepEqual([s.status, s.paidCents, s.remainingCents], ['ready', 30000, 4500]);
+});
+test('bills are split into ready and coming up, soonest due first', () => {
+  const make = (id, payOn, day) => { const c = card('uob-pv', { id, payOn, statementDay: day }); return { ...c, statements: cardStatements(c, [txn(1000, { accountId: id })], [], '2027-01-12') }; };
+  const b = billsToPay([make('a', 'statement', 11), make('b', 'due', 8), make('c', 'statement', 20), make('d', 'statement', 6)]);
+  assert.deepEqual(b.ready.map((x) => x.card.id), ['d', 'a']);
+  assert.deepEqual(b.upcoming.map((x) => x.card.id), ['b', 'c']);
 });

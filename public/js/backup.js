@@ -33,9 +33,10 @@ const rules = (v) => shape({
 
 const SPECS = {
   accounts: shape({ name: str, kind: oneOf('bank', 'cash', 'ewallet'), openingCents: cents }),
-  cards: shape({ name: str, presetId: id, last4: opt((v) => /^\d{0,4}$/.test(v)), statementDay: day,
+  cards: (c) => (c.payOn !== 'custom' || day(c.payDay)) && shape({ name: str, presetId: id, last4: opt((v) => /^\d{0,4}$/.test(v)), statementDay: day,
     dueMode: oneOf('days', 'fixed'), dueValue: (v) => Number.isInteger(v) && v >= 1 && v <= 60,
-    openingOwedCents: cents, openingDate: isDate, openingMiles: (v) => Number.isSafeInteger(v), rules }),
+    payOn: opt(oneOf('statement', 'due', 'custom')), payDay: (v) => opt(day)(v), payFromId: opt(id),
+    openingOwedCents: cents, openingDate: isDate, openingMiles: (v) => Number.isSafeInteger(v), rules })(c),
   txns: (v) => shape({
     type: oneOf('expense', 'refund', 'income', 'transfer', 'adjustment'),
     amountCents: (x) => cents(x) && (v.type === 'adjustment' || x > 0),

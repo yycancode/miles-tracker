@@ -26,6 +26,12 @@ test('bad backups are rejected', () => {
   }
   const t = txn(1); assert.throws(() => validateState(state(t, t)), /transaction 2/);
 });
+test('cards from before the pay-on setting still load, and bad settings are rejected', () => {
+  const withCard = (extra) => ({ ...emptyState(), cards: [card('uob-pv', extra)] });
+  assert.equal(validateState(withCard({})).cards.length, 1);
+  assert.equal(validateState(withCard({ payOn: 'custom', payDay: 3, payFromId: null })).cards.length, 1);
+  for (const bad of [{ payOn: 'never' }, { payOn: 'custom', payDay: null }, { payOn: 'custom', payDay: 32 }]) assert.throws(() => validateState(withCard(bad)), /card 1/);
+});
 test('merge keeps both devices’ entries, newest edits and deletions, in either order', () => {
   const [a, b, c, d] = [txn(1), txn(2), txn(3), txn(4)];
   const mac = state(a, b, c); const phone = state({ ...a, amountCents: 9, updatedAt: 5 }, { id: b.id, deleted: true, updatedAt: 6 }, d);

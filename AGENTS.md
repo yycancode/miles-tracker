@@ -23,7 +23,7 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 - Calculate balances, amounts owed, caps and miles from transactions. Never store them.
 - Paying a card bill is a transfer, not spending.
 - Save only through `store.put`, `remove` or `replaceAll`. Deletions keep a marker so merging works.
-- Saved data and old backups must keep working. Changing the data's shape needs a higher `SCHEMA`, an upgrade step and a test with an old backup.
+- Saved data and old backups must keep working. Adding an optional field is fine if its absence has a clear default. Any other change to the data's shape needs a higher `SCHEMA`, an upgrade step and a test with an old backup.
 - Insert text with `h()`, never `innerHTML`. Keep the security policy in `_headers` strict.
 
 ## Card rules
