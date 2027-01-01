@@ -1,4 +1,4 @@
-import { h, section, button, sheet, ask, toast, attempt } from '../ui.js';
+import { h, icon, section, button, sheet, ask, toast, attempt } from '../ui.js';
 import { model, store } from '../model.js';
 import { serialize, parseBackup, mergeStates } from '../backup.js';
 import { showDate, today } from '../domain/dates.js';
@@ -41,11 +41,14 @@ async function importFile(file) {
 }
 const undo = () => { if (attempt(() => store.undoImport())) toast('Import undone'); };
 
-export function settings() {
+const link = (href, text, detail) => h('li', {}, h('a', { class: 'item', href }, h('span', { class: 'grow' }, h('strong', {}, text), detail && h('small', {}, detail)), icon('right')));
+
+export function more() {
   const m = model();
   const last = store.meta.lastBackupAt;
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => { if (file.files[0]) importFile(file.files[0]); file.value = ''; } });
   return [
+    h('ul', { class: 'list' }, link('#categories', 'Categories', 'Add, rename, reorder or hide'), link('#favourites', 'Favourites', m.favourites.length ? `${m.favourites.length} saved` : 'Entries you make often'), link('#repeats', 'Repeating entries', m.repeats.length ? `${m.repeats.length} active` : 'Bills, salary and subscriptions')),
     section('Backup', null, h('p', {}, last ? `Last backed up ${showDate(today(new Date(last)))}.` : 'Not backed up yet.'),
       h('p', { class: 'muted' }, 'Your data is stored only on this device. Removing the app or clearing website data deletes it. Backup files aren’t encrypted, so keep them somewhere private.'),
       h('div', { class: 'row' }, button('Export backup', exportBackup, 'primary'), button('Import backup', () => file.click()), store.canUndo && button('Undo last import', async () => { if (await ask('Undo the last import?', 'This goes back to the data from before the import. Entries added since then are lost.', 'Undo import')) undo(); }), file)),

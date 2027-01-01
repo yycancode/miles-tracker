@@ -8,7 +8,7 @@ export function h(tag, props = {}, ...kids) {
     else if (['value', 'checked', 'selected', 'disabled', 'hidden', 'open', 'required'].includes(k)) el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
-  el.append(...kids.flat(Infinity).filter((x) => x != null && x !== false));
+  el.append(...kids.flat(Infinity).filter((x) => x != null && x !== false && x !== ''));
   return el;
 }
 
@@ -92,7 +92,7 @@ export function attempt(fn) {
 }
 
 /** Opens a form sheet. onSave returns an error message to keep it open, or nothing to close. */
-export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, deleteLabel = 'Delete' }) {
+export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, deleteLabel = 'Delete', footer }) {
   const error = h('p', { class: 'error', role: 'alert' });
   const dlg = h('dialog', { 'aria-label': title });
   const close = () => dlg.close();
@@ -104,9 +104,9 @@ export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, delet
       if (problem) { error.textContent = problem; error.scrollIntoView({ block: 'nearest' }); } else close();
     } catch (err) { error.textContent = err.message; }
   } },
-  h('header', {}, button('Cancel', close, 'quiet'), h('h2', {}, title), onSave ? h('button', { class: 'btn primary' }, saveLabel) : h('span')),
+  h('header', {}, button('Cancel', close, 'quiet'), h('h2', {}, title), onSave ? h('button', { type: 'submit', class: 'btn primary' }, saveLabel) : h('span')),
   h('div', { class: 'sheet-body' }, error, body,
-    onDelete && button(deleteLabel, async () => { if (await onDelete()) close(); }, 'danger wide')));
+    onDelete && button(deleteLabel, async () => { if (await onDelete()) close(); }, 'danger wide')), footer);
   dlg.append(form);
   dlg.addEventListener('close', () => dlg.remove());
   document.body.append(dlg);

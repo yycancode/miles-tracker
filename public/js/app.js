@@ -1,36 +1,54 @@
-import { h, icon, toast } from './ui.js';
-import { store } from './model.js';
+import { h, icon, iconButton, toast } from './ui.js';
+import { store, addDueEntries } from './model.js';
 import { today } from './domain/dates.js';
-import { home } from './views/home.js';
-import { expenses } from './views/expenses.js';
-import { cards } from './views/cards.js';
-import { accounts } from './views/accounts.js';
-import { budget } from './views/budget.js';
-import { settings, exportDamaged } from './views/settings.js';
+import { transactions } from './views/transactions.js';
+import { stats, category } from './views/stats.js';
+import { accounts, account } from './views/accounts.js';
+import { miles } from './views/cards.js';
+import { more, exportDamaged } from './views/settings.js';
+import { categories, favourites, repeats } from './views/manage.js';
 import { openTxn } from './views/txn-form.js';
 
-const VIEWS = { home: ['Home', home], expenses: ['Expenses', expenses], cards: ['Cards', cards], accounts: ['Accounts', accounts], budget: ['Budget', budget], settings: ['Settings', settings] };
+const TABS = { transactions: ['Transactions', transactions], stats: ['Stats', stats], accounts: ['Accounts', accounts], miles: ['Miles', miles], more: ['More', more] };
+/** Screens reached from a tab. Each names the tab it belongs to. */
+const PAGES = { account, category, categories, favourites, repeats };
+// Links from before the redesign, kept for bookmarks.
+const MOVED = { home: 'transactions', expenses: 'transactions', cards: 'miles', budget: 'stats', settings: 'more' };
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
-const current = () => (Object.hasOwn(VIEWS, location.hash.slice(1)) ? location.hash.slice(1) : 'home');
+const top = { title: document.getElementById('title'), back: document.getElementById('back'), actions: document.getElementById('actions') };
 
-nav.append(...Object.entries(VIEWS).map(([id, [name]]) => h('a', { href: `#${id}`, 'data-id': id }, icon(id), h('span', {}, name))));
+nav.append(...Object.entries(TABS).map(([id, [name]]) => h('a', { href: `#${id}`, 'data-id': id }, icon(id), h('span', {}, name))));
 document.getElementById('add').append(icon('plus'), h('span', {}, 'Add entry'));
 document.getElementById('add').addEventListener('click', () => openTxn());
-document.getElementById('gear').append(icon('settings'));
 
-function render() {
-  const id = current();
-  const [name, view] = VIEWS[id];
-  document.title = `${name} · Miles & Money`;
-  document.getElementById('title').textContent = name;
-  for (const a of nav.children) { if (a.dataset.id === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
-  main.replaceChildren(...[view(render)].flat(Infinity).filter(Boolean));
+function route() {
+  const [name, arg = ''] = location.hash.slice(1).split('/');
+  const id = MOVED[name] || name;
+  let value = ''; try { value = decodeURIComponent(arg); } catch { /* badly formed link */ }
+  return Object.hasOwn(TABS, id) || Object.hasOwn(PAGES, id) ? { id, value } : { id: 'transactions', value: '' };
 }
+function render() {
+  const { id, value } = route();
+  const out = (TABS[id]?.[1] || PAGES[id])(render, value);
+  const view = Array.isArray(out) || out instanceof Node ? { body: out } : out;
+  const name = view.title || TABS[id][0];
+  const key = document.activeElement?.dataset?.key;
+  document.title = `${name} · Miles & Money`;
+  top.title.textContent = name;
+  top.back.replaceChildren(...(view.back ? [iconButton('left', `Back to ${TABS[view.back][0]}`, () => { location.hash = view.back; })] : []));
+  top.actions.replaceChildren(...(view.actions || []));
+  for (const a of nav.children) { if (a.dataset.id === (view.back || id)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  main.replaceChildren(...[view.body].flat(Infinity).filter(Boolean));
+  if (key) main.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+}
+function catchUp() { try { addDueEntries(); } catch (e) { toast(e.message); } }
+
 let day = today();
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 window.addEventListener('storage', (e) => { if (store.isOurs(e.key)) store.refresh(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && day !== today()) { day = today(); render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && day !== today()) { day = today(); catchUp(); render(); } });
+catchUp();
 store.subscribe(render);
 render();
 

@@ -1,119 +1,228 @@
-import { h, sheet, field, input, moneyInput, select, radios, toast, ask, attempt } from '../ui.js';
-import { model, store, newId } from '../model.js';
-import { CATEGORIES, METHODS } from '../presets.js';
+import { h, icon, sheet, field, input, select, radios, toast, ask, attempt, button } from '../ui.js';
+import { model, store, newId, addDueEntries } from '../model.js';
+import { METHODS } from '../presets.js';
 import { previewMiles, wholeMiles } from '../domain/miles.js';
-import { parseCents, centsInput, count, money } from '../domain/money.js';
+import { centsInput, count, money } from '../domain/money.js';
+import { calcCents, isSum } from '../domain/calc.js';
+import { suggestMerchants } from '../domain/ledger.js';
+import { EVERY, repeatTxnId } from '../domain/repeats.js';
 import { isDate } from '../domain/dates.js';
 
-const TYPES = [['expense', 'Expense'], ['income', 'Income'], ['transfer', 'Transfer'], ['refund', 'Refund']];
+const TYPES = [['income', 'Income'], ['expense', 'Expense'], ['transfer', 'Transfer'], ['refund', 'Refund']];
+const KEYS = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '.', '0', 'erase', '+'];
+const WORDS = { '÷': 'Divide', '×': 'Multiply', '−': 'Subtract', '+': 'Add', '.': 'Decimal point', erase: 'Erase last' };
+const TEMPLATE_KEYS = ['type', 'amountCents', 'accountId', 'toId', 'merchant', 'note', 'category', 'method', 'foreign', 'milesMode', 'milesExact'];
+const templateOf = (rec) => Object.fromEntries(TEMPLATE_KEYS.filter((k) => rec[k] != null).map((k) => [k, rec[k]]));
 
-/** Add or edit a transaction. `preset` pre-fills a new one, such as a statement payment. */
+/**
+ * Add or edit an entry. `preset` pre-fills a new one, such as a favourite or statement payment.
+ * A fresh entry steps through amount, category and account; afterwards each can be tapped to change.
+ */
 export function openTxn(existing, preset = {}) {
   const m = model();
   if (!m.accounts.length && !m.cards.length) { toast('Add a card or an account first.'); return; }
   const last = store.meta;
-  const known = (id) => m.cards.some((c) => c.id === id) || m.accounts.some((a) => a.id === id);
+  const isAccount = (id) => m.accounts.some((a) => a.id === id);
+  const known = (id) => isAccount(id) || m.cards.some((c) => c.id === id);
   const t = {
     id: newId(), type: 'expense', amountCents: null, date: m.today, postDate: null, merchant: '', note: '',
-    category: 'dining', method: last.method || 'tap', foreign: false, milesMode: 'auto', milesExact: null,
+    method: last.method || 'tap', foreign: false, milesMode: 'auto', milesExact: null,
     accountId: known(last.accountId) ? last.accountId : (m.cards[0] || m.accounts[0]).id,
     toId: null, statementId: null, createdAt: Date.now(), ...preset, ...existing,
   };
   if (t.type === 'adjustment') return openAdjustment(t);
-  const body = h('div', { class: 'stack' });
-  const amount = moneyInput({ class: 'amount', value: centsInput(t.amountCents), 'aria-label': 'Amount in Singapore dollars', oninput: () => drawPay() });
-  const merchant = input({ value: t.merchant || '', maxlength: 100 });
-  const date = input({ type: 'date', value: t.date, onchange: () => drawPay() });
-  const post = input({ type: 'date', value: t.postDate || '', onchange: () => drawPay() });
+  const spend = () => t.type === 'expense' || t.type === 'refund';
+  // Each type remembers its own choices while you switch between them.
+  const cat = { expense: spend() && t.category ? t.category : 'dining', income: t.type === 'income' ? t.category || null : 'salary' };
+  const payer = { spend: t.accountId, own: isAccount(t.accountId) ? t.accountId : m.accounts[0]?.id };
+  const fresh = !existing && !preset.amountCents && !preset.category;
+  let steps = fresh;
+  let panel = fresh || (!existing && !t.amountCents) ? 'amount' : null;
+
+  const amount = input({ class: 'amount', inputmode: 'none', placeholder: '0.00', value: centsInput(t.amountCents), 'aria-label': 'Amount in Singapore dollars', oninput: () => refresh(), onfocus: () => show('amount') });
+  const sum = h('output', { class: 'sum num' });
+  const suggestions = h('div', { class: 'chips' });
+  const merchant = input({ value: t.merchant || '', maxlength: 100, oninput: () => suggest(), onfocus: () => show(null) });
+  const date = input({ type: 'date', value: t.date, onchange: () => refresh() });
+  const post = input({ type: 'date', value: t.postDate || '', onchange: () => refresh() });
   const note = input({ value: t.note || '', maxlength: 300 });
   const exact = input({ inputmode: 'numeric', value: t.milesExact ?? '' });
   const exactField = field('Miles earned', exact);
-  const pay = h('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'Paid with' });
-  const accountOptions = m.accounts.map((a) => [a.id, `${a.name} (${money(a.balance)})`]);
+  const repeat = select([['', 'Doesn’t repeat'], ...EVERY], '');
+  const fields = h('div', { class: 'stack' });
+  const dock = h('div', { class: 'dock' });
 
-  const draft = () => ({ ...t, amountCents: parseCents(amount.value) || 0, date: isDate(date.value) ? date.value : t.date, postDate: isDate(post.value) ? post.value : null });
-  function choice(id, name, detail, value) {
-    return h('label', { class: 'choice' },
-      h('input', { type: 'radio', name: 'pay', value: id, checked: t.accountId === id, onchange: () => { t.accountId = id; } }),
-      h('span', { class: 'grow' }, h('strong', {}, name), detail && h('small', {}, detail)), value && h('span', { class: 'num' }, value));
-  }
-  function drawPay() {
-    if (t.type !== 'expense' && t.type !== 'refund') return;
+  const cents = () => calcCents(amount.value);
+  const kind = () => (t.type === 'income' ? 'income' : 'expense');
+  const draft = () => ({ ...t, category: cat.expense, milesType: m.book.milesType(cat.expense), amountCents: Math.max(0, cents() || 0), date: isDate(date.value) ? date.value : t.date, postDate: isDate(post.value) ? post.value : null });
+  const ranked = () => {
     const d = draft();
-    const ranked = m.cards.map((c) => {
-      const mine = t.milesMode === 'exact' ? { miles: 0, label: '' } : previewMiles(c, m.txns, d);
-      return { c, e: mine, miles: Math.abs(wholeMiles(mine.miles)) };
-    });
-    if (d.amountCents) ranked.sort((a, b) => b.miles - a.miles);
-    pay.replaceChildren(
-      ...ranked.map(({ c, e, miles }) => choice(c.id, c.name, d.amountCents ? e.label : c.last4 && `Ending ${c.last4}`, d.amountCents && t.milesMode !== 'exact' ? `${count(miles)} miles` : null)),
-      ...m.accounts.map((a) => choice(a.id, a.name, null, money(a.balance))));
-  }
-  function draw() {
-    const spend = t.type === 'expense' || t.type === 'refund';
-    exactField.hidden = t.milesMode !== 'exact';
-    const parts = [radios('type', TYPES, t.type, (v) => { t.type = v; draw(); }, 'segmented', 'Type'),
-      h('div', { class: 'amount-row' }, h('span', { 'aria-hidden': 'true' }, 'S$'), amount)];
-    if (spend) {
-      const category = select(CATEGORIES.map((c) => [c.id, c.name]), t.category, { onchange: (e) => { t.category = e.target.value; drawPay(); } });
-      parts.push(
-        h('div', { class: 'cols' }, field('Merchant', merchant), field('Category', category)),
-        h('div', { class: 'field' }, h('span', { class: 'label' }, 'How you paid'), radios('method', METHODS.map((x) => [x.id, x.name]), t.method, (v) => { t.method = v; drawPay(); }, 'segmented', 'How you paid')),
-        h('label', { class: 'switch' }, h('span', {}, 'Foreign currency', h('small', {}, 'Enter the amount billed in Singapore dollars')),
-          h('input', { type: 'checkbox', checked: t.foreign, onchange: (e) => { t.foreign = e.target.checked; drawPay(); } })),
-        h('div', { class: 'field' }, h('span', { class: 'label' }, t.type === 'refund' ? 'Refunded to' : 'Paid with'), pay),
-        field('Date', date),
-        h('details', { open: !!(t.postDate || t.note || t.milesMode !== 'auto') }, h('summary', {}, 'More options'),
-          field('Posting date', post, 'The date on your bank statement, if it’s different.'),
-          field('Miles', select([['auto', 'Work it out'], ['bonus', 'Always bonus rate'], ['base', 'Base rate only'], ['none', 'Earns nothing'], ['exact', 'Enter exact miles']], t.milesMode,
-            { onchange: (e) => { t.milesMode = e.target.value; exactField.hidden = t.milesMode !== 'exact'; drawPay(); } })),
-          exactField, field('Note', note)));
-    } else if (!m.accounts.length) {
-      parts.push(h('p', { class: 'hint' }, 'Add a bank, cash or e-wallet account first.'));
-    } else {
-      const from = select(accountOptions, m.accounts.some((a) => a.id === t.accountId) ? t.accountId : m.accounts[0].id, { onchange: (e) => { t.accountId = e.target.value; } });
-      t.accountId = from.value;
-      if (t.type === 'transfer') {
-        const targets = [...m.cards.map((c) => [c.id, `${c.name} (owed ${money(c.owed)})`]), ...accountOptions];
-        const to = select(targets, targets.some(([id]) => id === t.toId) ? t.toId : targets[0][0], { onchange: (e) => { t.toId = e.target.value; t.statementId = null; } });
-        t.toId = to.value;
-        parts.push(field('From', from), field('To', to, 'Choose a card to record a bill payment.'));
-      } else parts.push(field('Into', from), field('From', merchant));
-      parts.push(field('Date', date), field('Note', note));
-    }
-    body.replaceChildren(...parts);
-    drawPay();
-  }
-  draw();
+    const list = m.cards.map((c) => { const e = t.milesMode === 'exact' ? { miles: 0, label: '' } : previewMiles(c, m.txns, d); return { c, label: e.label, miles: Math.abs(wholeMiles(e.miles)) }; });
+    return d.amountCents ? list.sort((a, b) => b.miles - a.miles) : list;
+  };
+  const showMiles = () => cents() > 0 && t.milesMode !== 'exact';
 
-  sheet({
-    title: existing ? 'Edit entry' : t.statementId ? 'Pay statement' : 'Add entry', body,
+  const values = {};
+  const row = (name, label) => {
+    values[name] = h('span', { class: 'value' });
+    return h('button', { type: 'button', class: 'pick', 'data-panel': name, 'aria-expanded': 'false', onclick: () => show(panel === name ? null : name) }, h('span', { class: 'label' }, label), values[name]);
+  };
+  const setValue = (name, ...kids) => values[name]?.replaceChildren(...kids.filter(Boolean));
+
+  /** Updates everything that depends on the amount, date, method or choices, without rebuilding the form. */
+  function refresh() {
+    sum.textContent = isSum(amount.value) && cents() != null ? `= ${money(cents())}` : '';
+    if (spend()) {
+      const r = ranked(); const mine = r.find((x) => x.c.id === payer.spend);
+      setValue('account', known(payer.spend) ? m.name(payer.spend) : 'Choose', mine && showMiles() && h('small', {}, `${count(mine.miles)} miles${r[0].miles > mine.miles ? `. ${r[0].c.name} earns ${count(r[0].miles)}` : ''}`));
+    } else { setValue('account', payer.own ? m.name(payer.own) : 'Choose'); setValue('to', t.toId ? m.name(t.toId) : 'Choose'); }
+    setValue('category', cat[kind()] ? m.book.fullName(cat[kind()]) : 'Choose');
+    if (panel === 'account' || panel === 'to') drawDock();
+  }
+  function show(name) {
+    if (panel === name && dock.childNodes.length) return;
+    panel = name; drawDock();
+    if (name) requestAnimationFrame(() => (name === 'amount' ? amount : fields.querySelector(`[data-panel=${name}]`))?.scrollIntoView({ block: 'nearest' }));
+  }
+  /** After a choice: a fresh entry moves on to the next step, otherwise the panel closes. */
+  function next(from) {
+    const order = t.type === 'transfer' ? ['amount', 'account', 'to'] : ['amount', 'category', 'account'];
+    const to = steps ? order[order.indexOf(from) + 1] : null;
+    if (!to) steps = false;
+    panel = null; show(to || null); refresh();
+    if (!to) { dock.replaceChildren(); fields.querySelector(`[data-panel=${from}]`)?.focus(); } else dock.querySelector('button, input')?.focus({ preventScroll: true });
+  }
+
+  function choice(name, id, text, detail, value, selected, pick) {
+    return h('label', { class: 'choice' }, h('input', { type: 'radio', name, value: id, checked: selected, onclick: () => { pick(id); next(panel); } }),
+      h('span', { class: 'grow' }, h('strong', {}, text), detail && h('small', {}, detail)), value && h('span', { class: 'num' }, value));
+  }
+  const accountChoices = (name, chosen, pick) => m.accounts.map((a) => choice(name, a.id, a.name, null, money(a.balance), chosen === a.id, pick));
+  const categoryButton = (c, text, chosen) => h('button', { type: 'button', class: 'key cat-key', 'aria-pressed': String(chosen), onclick: () => {
+    cat[kind()] = c.id;
+    if (text === c.name && m.book.children(c.id).length) { drawDock(); refresh(); } else next('category');
+  } }, text);
+
+  const PANELS = {
+    amount: ['Amount', () => h('div', { class: 'keypad' }, KEYS.map((k) => h('button', { type: 'button', class: `key ${WORDS[k] && k !== '.' ? 'op' : ''}`, 'aria-label': WORDS[k], onclick: () => { amount.value = k === 'erase' ? amount.value.slice(0, -1) : amount.value + k; refresh(); } }, k === 'erase' ? icon('erase') : k)),
+      h('button', { type: 'button', class: 'key done', onclick: () => { if (isSum(amount.value) && cents() != null) amount.value = centsInput(cents()); next('amount'); } }, 'Done'))],
+    category: ['Category', () => {
+      const chosen = cat[kind()]; const root = chosen && m.book.root(chosen); const subs = root ? m.book.children(root) : [];
+      return [h('div', { class: 'cat-grid' }, m.book.top(kind()).map((c) => categoryButton(c, c.name, root === c.id))),
+        subs.length > 0 && h('div', { class: 'cat-grid subs' }, categoryButton(m.book.get(root), `All ${m.book.name(root)}`, chosen === root), subs.map((c) => categoryButton(c, c.name, chosen === c.id)))];
+    }],
+    account: ['', () => h('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'Account' }, spend()
+      ? [...ranked().map(({ c, label, miles }) => choice('pay', c.id, c.name, showMiles() ? label : c.last4 && `Ending ${c.last4}`, showMiles() ? `${count(miles)} miles` : null, payer.spend === c.id, (id) => { payer.spend = id; })), ...accountChoices('pay', payer.spend, (id) => { payer.spend = id; })]
+      : accountChoices('pay', payer.own, (id) => { payer.own = id; }))],
+    to: ['To', () => h('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'To' }, m.cards.map((c) => choice('to', c.id, c.name, 'Bill payment', `${money(c.owed)} owed`, t.toId === c.id, (id) => { if (id !== t.toId) t.statementId = null; t.toId = id; })), accountChoices('to', t.toId, (id) => { t.toId = id; t.statementId = null; }))],
+  };
+  const accountLabel = () => ({ expense: 'Paid with', refund: 'Refunded to', income: 'Into', transfer: 'From' })[t.type];
+  function drawDock() {
+    fields.querySelectorAll('.pick').forEach((b) => b.setAttribute('aria-expanded', String(b.dataset.panel === panel)));
+    if (!panel) { dock.replaceChildren(); return; }
+    const [name, make] = PANELS[panel];
+    const scroll = dock.querySelector('.dock-body')?.scrollTop || 0;
+    dock.replaceChildren(h('div', { class: 'between dock-head' }, h('strong', {}, name || accountLabel()), button('Close', () => { steps = false; show(null); }, 'quiet')), h('div', { class: 'dock-body' }, make()));
+    dock.querySelector('.dock-body').scrollTop = dock.dataset.panel === panel ? scroll : 0;
+    dock.dataset.panel = panel;
+  }
+
+  function suggest() {
+    const typed = merchant.value.trim();
+    const found = !existing && (t.type === 'expense' || t.type === 'income') && typed ? suggestMerchants(m.txns, typed, t.type).filter((x) => x.merchant !== typed) : [];
+    suggestions.replaceChildren(...found.map((x) => h('button', { type: 'button', class: 'chip', onclick: () => {
+      merchant.value = x.merchant; suggestions.replaceChildren();
+      if (x.category && m.book.get(x.category)) cat[kind()] = x.category;
+      if (t.type === 'expense') { t.method = x.method; draw(); if (known(x.accountId)) payer.spend = x.accountId; }
+      refresh();
+    } }, x.merchant)));
+  }
+
+  function draw() {
+    for (const k of Object.keys(values)) delete values[k];
+    exactField.hidden = t.milesMode !== 'exact';
+    const parts = [];
+    if (spend()) parts.push(row('category', 'Category'),
+      radios('method', METHODS.map((x) => [x.id, x.name]), t.method, (v) => { t.method = v; refresh(); }, 'segmented', 'How you paid'),
+      row('account', accountLabel()),
+      h('label', { class: 'switch' }, h('span', {}, 'Foreign currency', h('small', {}, 'Enter the amount billed in Singapore dollars')),
+        h('input', { type: 'checkbox', checked: t.foreign, onchange: (e) => { t.foreign = e.target.checked; refresh(); } })));
+    else if (!m.accounts.length) parts.push(h('p', { class: 'hint' }, 'Add a bank, cash or e-wallet account first.'));
+    else if (t.type === 'income') parts.push(row('category', 'Category'), row('account', accountLabel()));
+    else {
+      if (!known(t.toId)) t.toId = m.cards[0]?.id || m.accounts.find((a) => a.id !== payer.own)?.id || null;
+      parts.push(row('account', accountLabel()), row('to', 'To'));
+    }
+    if (t.type !== 'transfer') parts.push(h('div', {}, field(t.type === 'income' ? 'From' : 'Merchant', merchant), suggestions));
+    parts.push(field('Date', date), h('details', { open: !!(t.postDate || t.note || (spend() && t.milesMode !== 'auto')) }, h('summary', {}, 'More options'),
+      field('Note', note), !existing && !t.statementId && t.type !== 'refund' && field('Repeat', repeat, 'Later entries are added for you when you open the app.'),
+      spend() && [field('Posting date', post, 'The date on your bank statement, if it’s different.'),
+        field('Miles', select([['auto', 'Work it out'], ['bonus', 'Always bonus rate'], ['base', 'Base rate only'], ['none', 'Earns nothing'], ['exact', 'Enter exact miles']], t.milesMode,
+          { onchange: (e) => { t.milesMode = e.target.value; exactField.hidden = t.milesMode !== 'exact'; refresh(); } })), exactField],
+      h('div', { class: 'row' }, button('Save as favourite', saveFavourite), existing && button('Copy', copy))));
+    fields.replaceChildren(...parts);
+    suggestions.replaceChildren();
+    if (t.type === 'transfer' && panel === 'category') panel = null;
+    if (t.type !== 'transfer' && panel === 'to') panel = null;
+    drawDock(); refresh();
+  }
+
+  /** Reads the form. Returns a record, or a message saying what to fix. */
+  function collect({ amountOptional = false } = {}) {
+    const amountCents = cents();
+    if (!(amountCents > 0) && !(amountOptional && !amount.value.trim())) return 'Enter an amount above zero, such as 12.50.';
+    if (!isDate(date.value)) return 'Choose a date.';
+    if (!spend() && !m.accounts.length) return 'Add a bank, cash or e-wallet account first.';
+    const accountId = spend() ? payer.spend : payer.own;
+    if (!known(accountId)) return 'Choose how this was paid.';
+    const rec = { id: t.id, type: t.type, amountCents, date: date.value, accountId, note: note.value.trim(), createdAt: t.createdAt };
+    if (spend()) {
+      if (post.value && (!isDate(post.value) || post.value < date.value)) return 'The posting date can’t be before the purchase date.';
+      let milesExact = null;
+      if (t.milesMode === 'exact') {
+        if (!/^\d{1,6}$/.test(exact.value.trim())) return 'Enter the miles as a whole number.';
+        milesExact = Number(exact.value);
+      }
+      Object.assign(rec, { merchant: merchant.value.trim(), category: cat.expense, method: t.method, foreign: t.foreign, postDate: post.value && post.value !== date.value ? post.value : null, milesMode: t.milesMode, milesExact });
+    } else if (t.type === 'transfer') {
+      if (!known(t.toId)) return 'Choose where the money goes.';
+      if (accountId === t.toId) return 'Choose two different accounts.';
+      Object.assign(rec, { toId: t.toId, statementId: t.statementId });
+    } else Object.assign(rec, { merchant: merchant.value.trim(), category: cat.income });
+    return rec;
+  }
+  function saveFavourite() {
+    const rec = collect({ amountOptional: true });
+    if (typeof rec === 'string') { toast(rec); return; }
+    const name = rec.merchant || (rec.type === 'transfer' ? `To ${m.name(rec.toId)}` : m.book.name(rec.category));
+    if (attempt(() => store.put('favourites', { id: newId(), name, template: templateOf(rec) }))) toast(`${name} saved as a favourite`);
+  }
+  function copy() {
+    const rec = collect();
+    if (typeof rec === 'string') { toast(rec); return; }
+    ref.close(); openTxn(null, templateOf(rec));
+  }
+
+  const ref = sheet({
+    title: existing ? 'Edit entry' : t.statementId ? 'Pay statement' : 'Add entry',
+    body: [radios('type', TYPES, t.type, (v) => { t.type = v; draw(); }, 'segmented', 'Type'),
+      h('div', { class: 'amount-row' }, h('span', { 'aria-hidden': 'true' }, 'S$'), amount, sum), fields],
+    footer: dock,
     onSave() {
-      const amountCents = parseCents(amount.value);
-      if (!amountCents) return 'Enter an amount above zero, such as 12.50.';
-      if (!isDate(date.value)) return 'Choose a date.';
-      const spend = t.type === 'expense' || t.type === 'refund';
-      if (!spend && !m.accounts.length) return 'Add a bank, cash or e-wallet account first.';
-      if (!known(t.accountId)) return 'Choose how this was paid.';
-      if (t.type === 'transfer' && t.accountId === t.toId) return 'Choose two different accounts.';
-      const rec = { id: t.id, type: t.type, amountCents, date: date.value, accountId: t.accountId, note: note.value.trim(), createdAt: t.createdAt };
-      if (spend) {
-        if (post.value && (!isDate(post.value) || post.value < date.value)) return 'The posting date can’t be before the purchase date.';
-        let milesExact = null;
-        if (t.milesMode === 'exact') {
-          if (!/^\d{1,6}$/.test(exact.value.trim())) return 'Enter the miles as a whole number.';
-          milesExact = Number(exact.value);
-        }
-        Object.assign(rec, { merchant: merchant.value.trim(), category: t.category, method: t.method, foreign: t.foreign, postDate: post.value && post.value !== date.value ? post.value : null, milesMode: t.milesMode, milesExact });
-      } else if (t.type === 'transfer') Object.assign(rec, { toId: t.toId, statementId: t.statementId });
-      else rec.merchant = merchant.value.trim();
-      store.put('txns', rec);
-      if (spend) store.setMeta({ accountId: t.accountId, method: t.method });
+      const rec = collect();
+      if (typeof rec === 'string') return rec;
+      if (!existing && repeat.value) {
+        const rep = { id: newId(), every: repeat.value, start: rec.date, template: templateOf(rec) };
+        store.put('repeats', rep, 'txns', { ...rec, id: repeatTxnId(rep, rec.date) });
+        addDueEntries();
+      } else store.put('txns', rec);
+      if (spend()) store.setMeta({ accountId: rec.accountId, method: rec.method });
       toast(existing ? 'Entry updated' : 'Entry saved');
     },
     onDelete: existing && (() => remove(t)),
   });
-  if (!existing && !preset.amountCents) amount.focus();
+  draw();
+  if (panel === 'amount') amount.focus();
 }
 
 async function remove(t) {

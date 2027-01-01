@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { withApp, addAccountsAndCards, addExpense } from './browser.js';
 
 test('caps, paying a bill, editing and search', { timeout: 60000 }, () => withApp(async (app) => {
-  await app.go('cards');
+  await app.go('miles');
   await app.run(`btn('Add card').click(); btn('Save').click(); if (!top().textContent.includes('statement day from 1 to 31')) throw Error('Missing day was accepted'); btn('Cancel').click();`);
   await addAccountsAndCards(app);
   await addExpense(app, '500', { merchant: '<img src=x onerror=alert(1)>' });
@@ -13,35 +13,34 @@ test('caps, paying a bill, editing and search', { timeout: 60000 }, () => withAp
   await addExpense(app, '88.80', { how: 'online', payWith: 'Citi Rewards' });
   await addExpense(app, '120', { daysAgo: 40, merchant: 'Older' });
   await addExpense(app, '12.50', { payWith: 'Cash', merchant: 'Hawker' });
-  assert.match(await app.go('cards'), /Cap used/);
+  assert.match(await app.go('miles'), /Cap used/);
 
-  await app.go('home');
+  await app.go('accounts');
   await app.run(`[...document.querySelectorAll('.bill')].find((x) => x.textContent.includes('120.00')).querySelector('.btn').click(); await tick(); if (top().querySelector('.amount').value !== '120.00') throw Error('Wrong amount'); btn('Save').click();`);
-  const accounts = await app.go('accounts');
-  assert.match(accounts, /4,880\.50/);
-  assert.match(accounts, /Payment to UOB Preferred Visa/);
-  assert.match(await app.go('cards'), /Paid/);
+  assert.match(await app.go('accounts'), /4,880\.50/);
+  assert.match(await app.go('transactions'), /Payment to UOB Preferred Visa/);
+  assert.match(await app.go('miles'), /Paid/);
 
-  await app.go('expenses');
+  await app.go('transactions');
   assert.equal(await app.run(`return document.querySelectorAll('main img, main b').length`), 0);
   await app.run(`[...document.querySelectorAll('button.item')].find((x) => x.textContent.includes('Hawker')).click(); set(top().querySelector('.amount'), '13.50'); btn('Save').click();`);
-  assert.match(await app.run(`set(document.querySelector('[type=search]'), 'hawk'); return text()`), /1 entry, S\$13\.50 spent/);
+  assert.match(await app.run(`document.querySelector('[aria-label=Search]').click(); set(document.querySelector('[type=search]'), 'hawk'); return text()`), /1 entry[^]*S\$13\.50/);
   assert.deepEqual(app.errors, []);
 }));
 
 test('backup, erase, import, reload and offline keep every screen the same', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app);
   await addExpense(app, '45.60'); await addExpense(app, '120', { daysAgo: 40 });
-  const screens = async () => { let all = ''; for (const v of ['home', 'cards', 'accounts', 'budget', 'expenses']) all += await app.go(v); return all; };
+  const screens = async () => { let all = ''; for (const v of ['transactions', 'miles', 'accounts', 'stats', 'categories', 'repeats']) all += await app.go(v); return all; };
   const before = await screens();
 
-  await app.go('settings');
+  await app.go('more');
   await app.run(`btn('Export backup').click()`);
   const file = await app.until('the backup file', () => readdirSync(app.downloads).find((f) => f.endsWith('.json')));
   await app.run(`btn('Erase all data').click(); await tick(); btn('Erase everything').click(); await tick();`);
-  assert.match(await app.go('home'), /Start with a card/);
+  assert.match(await app.go('transactions'), /Start with a card/);
 
-  await app.go('settings');
+  await app.go('more');
   await app.chooseFile(join(app.downloads, file));
   await app.until('the import choices', () => app.run(`btn('Merge').click(); return true`));
   await app.run('await tick()');
@@ -54,23 +53,58 @@ test('backup, erase, import, reload and offline keep every screen the same', { t
   await app.reload();
   assert.equal(await screens(), before);
   await addExpense(app, '5', { merchant: 'Offline kopi' });
-  assert.match(await app.go('expenses'), /Offline kopi/);
+  assert.match(await app.go('transactions'), /Offline kopi/);
 }));
 
 test('a card set to pay on its statement date can be paid that day', { timeout: 60000 }, () => withApp(async (app) => {
   await app.go('accounts');
   for (const name of ['First', 'Bills']) await app.run(`btn('Add account').click(); set('Name', '${name}'); set('Current balance', '1000'); btn('Save').click();`);
-  await app.go('cards');
+  await app.go('miles');
   await app.run(`const { today } = await import('/js/domain/dates.js');
     btn('Add card').click(); set('Statement day', String(Number(today().slice(8)))); set('Pay on', 'statement');
     const from = ctl('Usually pay from'); set(from, [...from.options].find((o) => o.text === 'Bills').value); btn('Save').click();`);
   await addExpense(app, '80');
-  assert.match(await app.go('home'), /Ready to pay\s+UOB Preferred Visa\s+Due in 25 days\s+Statement date[^]*Payment due[^]*S\$80\.00/);
+  assert.match(await app.go('accounts'), /Ready to pay\s+UOB Preferred Visa\s+Due in 25 days\s+Statement date[^]*Payment due[^]*S\$80\.00/);
   await app.shot('pay-on-statement-date');
   await app.run(`btn('Pay').click(); await tick(); btn('Save').click();`);
-  assert.match(await app.go('home'), /Nothing to pay right now/);
-  assert.match(await app.go('accounts'), /Bills\s+Bank account\s+S\$920\.00/);
+  assert.doesNotMatch(await app.go('accounts'), /Ready to pay/);
+  assert.match(await app.go('accounts'), /Bills\s+S\$920\.00/);
   await addExpense(app, '5');
-  assert.match(await app.go('cards'), /S\$5\.00 left to pay/);
+  assert.match(await app.go('miles'), /S\$5\.00 left to pay/);
+  assert.deepEqual(app.errors, []);
+}));
+
+test('fast entry: keypad sums, steps, own categories, suggestions, favourites and repeats', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app);
+  await app.go('categories');
+  await app.run(`btn('Add category').click(); set('Name', 'Kopi'); set('Part of', 'dining'); btn('Save').click(); await tick();`);
+  // Keypad, then category, then card, in that order.
+  await app.run(`document.getElementById('add').click(); await tick();
+    for (const k of ['1', '2', '.', '5', '+', '3', '×', '2']) btn(k).click();
+    if (!top().querySelector('.sum').textContent.includes('18.50')) throw Error('Sum: ' + top().querySelector('.sum').textContent);
+    btn('Done').click(); choose('Dining'); choose('Kopi'); choose('UOB PRVI'); set('Merchant', 'Ya Kun'); btn('Save').click(); await tick();`);
+  assert.match(await app.go('transactions'), /Kopi\s+Ya Kun\s+UOB PRVI Miles\s+S\$18\.50/);
+  assert.match(await app.go('stats'), /100%\s+Dining\s+S\$18\.50/);
+  assert.match(await app.go('category/dining'), /Kopi\s+S\$18\.50/);
+  // A suggestion fills in the category and card; then save it as a favourite that repeats monthly.
+  await app.run(`const d = await import('/js/domain/dates.js');
+    document.getElementById('add').click(); set(top().querySelector('.amount'), '20'); set('Merchant', 'ya'); btn('Ya Kun').click();
+    if (!top().textContent.includes('Dining: Kopi')) throw Error('Suggestion not applied');
+    btn('Save as favourite').click(); set('Date', d.addDays(d.today(), -65)); set('Repeat', 'month'); btn('Save').click(); await tick();`);
+  const made = () => app.run(`return JSON.parse(localStorage['mmt.data']).txns.filter((t) => t.id.startsWith('rep:') && !t.deleted).length`);
+  assert.equal(await made(), 3);
+  await app.reload(); assert.equal(await made(), 3);
+  assert.match(await app.go('repeats'), /Ya Kun[^]*Every month, next on/);
+  await app.go('transactions');
+  await app.run(`document.querySelector('[aria-label=Favourites]').click(); await tick(); top().querySelector('button.item').click(); await tick(); if (top().querySelector('.amount').value !== '20.00') throw Error('Favourite amount'); btn('Cancel').click();`);
+  assert.deepEqual(app.errors, []);
+}));
+
+test('data from the first version opens with the same totals', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app); await addExpense(app, '45.60'); await addExpense(app, '30', { payWith: 'Cash' });
+  const before = [await app.go('accounts'), await app.go('miles'), await app.go('stats')];
+  await app.run(`const d = JSON.parse(localStorage['mmt.data']); d.version = 1; delete d.categories; delete d.favourites; delete d.repeats; localStorage['mmt.data'] = JSON.stringify(d);`);
+  await app.reload();
+  assert.deepEqual([await app.go('accounts'), await app.go('miles'), await app.go('stats')], before);
   assert.deepEqual(app.errors, []);
 }));
