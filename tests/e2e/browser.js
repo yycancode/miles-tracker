@@ -59,7 +59,7 @@ export async function withApp(fn) {
     let wanted;
     const app = {
       errors, downloads, run, ready, sleep, until,
-      go: async (view) => { await run(`location.hash = '${view}'; await tick();`); return run('return text()'); },
+      go: async (view) => { await run(`const was = location.hash; const moved = new Promise((r) => addEventListener('hashchange', r, { once: true })); location.hash = '${view}'; if (location.hash !== was) await moved; await tick();`); return run('return text()'); },
       size: (width, height, mobile = true) => { wanted = width; return send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1.5, mobile }); },
       /** Movement is off unless asked for, so tests don't depend on timing. */
       colours: (value, movement = 'reduce') => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }, { name: 'prefers-reduced-motion', value: movement }] }),

@@ -29,16 +29,17 @@ export function icon(name) {
 }
 
 let seq = 0;
+export const nextId = () => `f${++seq}`;
 /** A labelled control. `control` is an element; `hint` is optional help text. */
 export function field(label, control, hint) {
-  control.id ||= `f${++seq}`;
+  control.id ||= nextId();
   const hintId = hint && `${control.id}-h`;
   if (hintId) control.setAttribute('aria-describedby', hintId);
   return h('div', { class: 'field' }, h('label', { for: control.id }, label), control, hint && h('p', { class: 'hint', id: hintId }, hint));
 }
 /** The same, as one row of a group: name on the left, value on the right. */
 export function line(label, control, ...extra) {
-  control.id ||= `f${++seq}`;
+  control.id ||= nextId();
   return h('div', { class: 'line wrap' }, h('label', { for: control.id }, label), control, extra);
 }
 export const input = (props) => h('input', { type: 'text', autocomplete: 'off', ...props });

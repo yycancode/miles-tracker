@@ -27,7 +27,7 @@ export function stats(redraw) {
   const spent = yearly() ? flow(m.txns.filter((t) => monthOf(t.date) === period.value)).spent : f.spent;
   return { month: monthNav(redraw, step, yearly() ? period.value.slice(0, 4) : undefined),
     actions: budgets ? [] : [select([['month', 'Month'], ['year', 'Year']], view.span, { 'aria-label': 'Show', 'data-key': 'span', onchange: (e) => set('span')(e.target.value) })],
-    tabs: tabs('Kind', [['expense', 'Expenses', money(f.spent)], ['income', 'Income', money(f.income)], ['budget', 'Budget', !limit ? 'Not Set' : spent > limit ? `${money(spent - limit)} over` : `${money(limit - spent)} left`]], view.kind, set('kind')),
+    tabs: tabs('Kind', [['expense', 'Expenses', plain(f.spent)], ['income', 'Income', plain(f.income)], ['budget', 'Budget', !limit ? 'Not Set' : spent > limit ? `${plain(spent - limit)} over` : `${plain(limit - spent)} left`]], view.kind, set('kind')),
     body: [swipe(h('div', { class: 'ledger' }, budgets ? budget(period.value) : breakdown(m, shown)), redraw, step), !budgets && trend(m, view.kind, null, redraw)] };
 }
 

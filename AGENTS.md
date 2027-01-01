@@ -19,7 +19,8 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 - `public/js/icons.js`: icons and category colours. Many shapes come from Lucide, so keep its licence notice.
 - `public/js/store.js`, `backup.js`: saving, validation, export and merge.
 - `public/js/model.js`: works out everything the screens show.
-- `public/js/ui.js`, `views/`: shared controls and one file per screen.
+- `public/js/ui.js`, `views/`: shared controls and one file per screen. A screen returns its content, or `{ title, back, left, month, tabs, actions, body }` to fill the header too. `app.js` puts them in place.
+- `public/cards/`: bank card pictures, named in each preset's `picture`. They're the banks' artwork, with sample names and numbers covered. Without one, or if it fails to load, `cardArt` draws the card, so any picture can be removed.
 
 ## Data rules
 - Money is integer cents. Dates are `YYYY-MM-DD` strings in Singapore time. Use `money.js` and `dates.js`.
@@ -29,6 +30,9 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 - Save only through `store.put`, `remove` or `replaceAll`. Deletions keep a marker so merging works.
 - Saved data and old backups must keep working. Adding an optional field is fine if its absence has a clear default. Any other change to the data's shape needs a higher `SCHEMA`, an upgrade step and a test with an old backup.
 - Categories are saved data. Each expense category points at a built-in type (`milesType`) that card rules use, so never use a custom category id in a rule. Starting categories have `updatedAt: 0`, and repeating entries use fixed ids and `updatedAt: 1`, so a person's own edit always wins a merge.
+- New people start with no categories. An entry without one is saved as `other` and shown as "No Category".
+- A debit card is an account of kind `debit` with a `bankId` and no balance. Each entry saves both the debit card and the bank account that paid, so linking another bank later leaves past balances alone.
+- Cards with a choice of bonus categories keep dated choices in `picks`, so a new choice never changes past miles. The groups to choose from are `GROUPS` in `presets.js`.
 - Friends are accounts of kind `person`. A split is saved on the expense as each friend's cents. Card bills and miles use the full amount; spending, budgets and stats use your share (`charge` in `ledger.js`). Repayments are transfers, and a write-off is an expense paid from the friend.
 - Imported entries have `history: true`. They count in spending, budgets and stats, but never in balances, bills, caps, miles or what friends owe. Use `effect` for balances and `moved` only to show what an entry did. Favourites, repeats and copies must not carry the flag.
 - An account with `closed: true` only names old entries. `model().accounts` leaves it out, and `model().closed` has it.
@@ -41,6 +45,10 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 Banks change terms often. Before editing a preset, check a current source, add its link, update `LAST_CHECKED`, and add a worked example to `tests/miles.test.js`. Say when a source doesn't state something; don't guess. The same goes for `places.js`: update each place's `checked` date, and use no referral links. Presets are copied into a card when it's added, so edits don't reach existing cards.
 
 ## Interface
+- The layout follows Money Manager: navy header, flat full-width rows, thin lines and grey bands. Corners are 0 for lists, 3 to 4px for tags, 6px for buttons and fields, and 12px for sheets.
+- Every colour is set in the first part of `styles.css`, because people will be able to choose their own later. Don't write colours anywhere else. Blue and red-orange amounts mean money in and out.
+- Text follows the Font Size setting, so use `rem`. Check Small to Extra Large at 320px wide.
+- Capitalise titles, buttons, tabs and labels. Write hints, messages and empty screens as sentences.
 - Design for iPhone first, then iPad and Mac, in light and dark.
 - Touch targets are at least 44px. Form text is at least 16px, so iPhones don't zoom in.
 - Use plain words. Label miles as estimated.

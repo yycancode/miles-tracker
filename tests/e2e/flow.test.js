@@ -134,7 +134,7 @@ test('split a dinner, get reminded, record a repayment and write off the rest', 
   await app.run(`btn('Write Off').click(); await tick(); btn('Save').click(); await tick();`);
   assert.match(await page(), /Settled\s+S\$0\.00/);
   const stats = await app.go('stats');
-  assert.match(stats, /Expenses\s+S\$50\.00/); assert.match(stats, /Income\s+S\$0\.00/);
+  assert.match(stats, /Expenses\s+50\.00/); assert.match(stats, /Income\s+0\.00/);
   // A friend pays for you, then you pay them back.
   await page();
   await app.run(`btn('They Paid for Me').click(); await tick(); set(top().querySelector('.amount'), '15'); btn('Save').click(); await tick();`);
@@ -201,4 +201,19 @@ test('the entry page points out a better card, and a missing card picture is dra
   assert.ok(await app.until('the pictures', () => app.run(`return [...document.querySelectorAll('main img.art')].filter((x) => x.complete && x.naturalWidth).length === 3`)));
   await app.run(`document.querySelector('main img.art').src = '/cards/gone.jpg'`);
   assert.ok(await app.until('the drawn card', () => app.run(`return !!document.querySelector('main .art.drawn')`)));
+}));
+
+test('the entry page keeps its parts apart at every font size, and + is on every tab', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app);
+  for (const view of ['transactions', 'stats', 'accounts', 'miles', 'more']) { await app.go(view); assert.ok(await app.run(`return document.getElementById('add').checkVisibility()`), view); }
+  for (const size of ['s', '', 'l', 'xl']) for (const width of [320, 390, 820]) {
+    await app.size(width, 844); await app.run(`document.documentElement.dataset.size = '${size}'; document.getElementById('add').click(); await tick();`);
+    const where = `${size || 'standard'} at ${width}`;
+    assert.ok(await app.overflow() <= 0, where);
+    assert.deepEqual(await app.run(`const box = (q) => top().querySelector(q).getBoundingClientRect();
+      const types = [...top().querySelectorAll('[name=type]')].map((x) => x.parentElement.getBoundingClientRect().top);
+      const cut = [...top().querySelectorAll('.how .segmented span')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent);
+      return [box('.sign').right <= box('.amount').left + 1, new Set(types).size, cut]`), [true, 1, []], where);
+    await app.run(`btn('Cancel').click(); await tick();`);
+  }
 }));

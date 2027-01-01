@@ -1,4 +1,4 @@
-import { h, icon, iconButton, tile, cardArt, sheet, field, line, input, select, radios, toast, ask, attempt, button } from '../ui.js';
+import { h, icon, iconButton, tile, cardArt, sheet, field, line, nextId, input, select, radios, toast, ask, attempt, button } from '../ui.js';
 import { model, store, newId, addDueEntries } from '../model.js';
 import { METHODS, presetById } from '../presets.js';
 import { categoryLook } from '../icons.js';
@@ -51,7 +51,7 @@ export function openTxn(existing, preset = {}) {
   let steps = fresh;
   let panel = fresh || (!existing && !t.amountCents) ? 'amount' : null;
 
-  const amount = input({ id: 'entry-amount', class: 'amount', inputmode: 'none', placeholder: '0.00', value: centsInput(t.amountCents), 'aria-label': 'Amount in Singapore dollars', oninput: () => refresh(), onfocus: () => show('amount'),
+  const amount = input({ class: 'amount', inputmode: 'none', placeholder: '0.00', value: centsInput(t.amountCents), 'aria-label': 'Amount in Singapore dollars', oninput: () => refresh(), onfocus: () => show('amount'),
     onkeydown: (e) => { if (e.key === 'Enter' && steps) { e.preventDefault(); amountDone(); } } });
   const sum = h('output', { class: 'sum num' });
   const suggestions = h('div', { class: 'chips' });
@@ -69,8 +69,10 @@ export function openTxn(existing, preset = {}) {
   const fields = h('div', { class: 'fields' });
   const tip = h('div', { class: 'tip', hidden: true });
   const dock = h('div', { class: 'dock' });
-  const dateRow = h('div', { class: 'line date-row' }, h('label', { for: 'entry-date' }, 'Date'), h('span', { class: 'date-box' }, dateText, date), dayChip); date.id = 'entry-date';
-  const amountRow = h('div', { class: 'line amount-row' }, h('label', { for: 'entry-amount' }, 'Amount'), h('span', { class: 'sign', 'aria-hidden': 'true' }, 'S$'), amount);
+  // An old form can still be closing, so ids are never shared.
+  date.id = nextId(); amount.id = nextId();
+  const dateRow = h('div', { class: 'line date-row' }, h('label', { for: date.id }, 'Date'), h('span', { class: 'date-box' }, dateText, date), dayChip);
+  const amountRow = h('div', { class: 'line amount-row' }, h('label', { for: amount.id }, 'Amount'), h('span', { class: 'sign', 'aria-hidden': 'true' }, 'S$'), amount);
   const touched = () => ref?.touched();
   /** A card's picture. Other accounts go by name. */
   const badge = (id) => { const c = m.cards.find((x) => x.id === id); return c ? cardArt(presetById(c.presetId)) : null; };
@@ -99,7 +101,7 @@ export function openTxn(existing, preset = {}) {
   /** Updates everything that depends on the amount, date, method or choices, without rebuilding the form. */
   function refresh() {
     amount.classList.toggle('long', amount.value.length > 9);
-    dateText.textContent = isDate(date.value) ? `${showDay(date.value)} ${date.value.slice(0, 4)}` : 'Choose';
+    dateText.textContent = isDate(date.value) ? `${showDay(date.value)}${date.value.slice(0, 4) === m.today.slice(0, 4) ? '' : ` ${date.value.slice(0, 4)}`}` : 'Choose';
     dayChip.textContent = date.value === m.today ? 'Yesterday' : 'Today';
     sum.textContent = isSum(amount.value) && cents() != null ? `= ${money(cents())}` : 'Amount';
     tip.hidden = true;
