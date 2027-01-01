@@ -51,7 +51,7 @@ function openStatement(c, s) {
       // Clear any record saved under an earlier statement day for the same period.
       const old = store.state.statements.filter((r) => !r.deleted && r.cardId === c.id && r.id !== s.id && r.closeDate >= s.startDate && r.closeDate <= s.closeDate);
       old.forEach((r) => store.remove('statements', r.id));
-      store.put('statements', { id: s.id, cardId: c.id, closeDate: s.closeDate, billedCents: v });
+      store.put('statements', { id: s.id, cardId: c.id, closeDate: s.closeDate, statementDay: c.statementDay, billedCents: v });
     } });
 }
 

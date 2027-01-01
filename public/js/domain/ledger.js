@@ -42,10 +42,10 @@ export function cardStatements(card, txns, records, today) {
   for (const r of records) {
     if (r.cardId !== card.id || r.billedCents == null) continue;
     const close = closeFor(r.closeDate, card.statementDay);
-    if (close === r.closeDate) { at(close).billedCents = r.billedCents; continue; }
+    if (r.statementDay ? r.statementDay === card.statementDay : close === r.closeDate) { at(close).billedCents = r.billedCents; continue; }
     // The statement day has changed since, so statements now cover other dates. Keep only the bank's correction.
-    // A month-end date is read as day 31, as short months move later days there.
-    const oldDay = monthOf(addDays(r.closeDate, 1)) === monthOf(r.closeDate) ? Number(r.closeDate.slice(8)) : 31;
+    // Older records don't say which day it was, so a month-end date is read as day 31.
+    const oldDay = r.statementDay ? r.statementDay : monthOf(addDays(r.closeDate, 1)) === monthOf(r.closeDate) ? Number(r.closeDate.slice(8)) : 31;
     const start = cycleStart(r.closeDate, oldDay);
     const inside = (date) => date >= start && date <= r.closeDate;
     let estimate = card.openingOwedCents && inside(card.openingDate) ? card.openingOwedCents : 0;

@@ -55,7 +55,7 @@ const SPECS = {
     foreign: opt((x) => typeof x === 'boolean'), milesMode: opt(oneOf('auto', 'bonus', 'base', 'none', 'exact')),
     milesExact: opt(num), split: opt(split(v)),
   })(v),
-  statements: shape({ cardId: id, closeDate: isDate, billedCents: opt(cents) }),
+  statements: shape({ cardId: id, closeDate: isDate, statementDay: (v) => opt(day)(v), billedCents: opt(cents) }),
   budgets: shape({ category: (v) => id(v), limitCents: (v) => cents(v) && v >= 0 }),
 };
 const template = (v) => SPECS.txns({ ...v, date: '2000-01-01', createdAt: 0 });

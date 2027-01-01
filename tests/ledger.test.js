@@ -103,3 +103,9 @@ test('changing the statement day never double counts, hides or misplaces what yo
   const s = cardStatements(c, [jan, txn(25000, { date: '2027-01-20' }), pay(30000, '2027-01-11')], [], '2027-01-25');
   assert.deepEqual(s.map((x) => [x.closeDate, x.remainingCents]), [['2027-02-05', 25000], ['2027-01-05', 0]]);
 });
+test('a billed amount remembers its statement day, so month ends stay exact', () => {
+  // Day 31 closed on 28 Feb and covered all of February. Day 28 would have covered 29 January onwards.
+  const list = [txn(10000, { date: '2027-01-30' }), txn(20000, { date: '2027-02-10' })];
+  const rec = { id: statementId('c1', '2027-02-28'), cardId: 'c1', closeDate: '2027-02-28', billedCents: 21000, statementDay: 31 };
+  for (const day of [31, 28, 15]) { const c = card('uob-pv', { statementDay: day }); assert.equal(cardOwed(c, list, cardStatements(c, list, [rec], '2027-03-20')), 31000, `day ${day}`); }
+});
