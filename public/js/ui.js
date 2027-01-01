@@ -111,6 +111,12 @@ function returnFocus() {
   };
 }
 
+// Tab and arrow keys mean a keyboard is being used. Touching or clicking means it isn't. The styles show the focus ring only for keyboards.
+const root = document.documentElement;
+export const usingKeys = () => 'keys' in root.dataset;
+document.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) root.dataset.keys = ''; }, true);
+document.addEventListener('pointerdown', () => { delete root.dataset.keys; }, true);
+
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Takes a closed dialog away once it has slid out. It can't be used meanwhile. */
 const clear = (dlg) => { dlg.inert = true; if (calm()) dlg.remove(); else setTimeout(() => dlg.remove(), 400); };

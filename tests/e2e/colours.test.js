@@ -26,12 +26,12 @@ test('colours change at once, can be cancelled, and are remembered', { timeout: 
   await app.go('more'); await open(app); await app.run(`top().querySelector('[name=look][value=light]').click(); btn('Done').click(); await tick();`);
   await app.reload(); assert.equal((await look(app)).mode, 'light');
 
-  // Your own colour: a pale one is darkened, and says so.
+  // Your own colour is used exactly, in light and dark, with black text on a pale one.
   await app.go('more'); await open(app); await app.run(`set(top().querySelector('[type=color]'), '#ffee00');`);
-  assert.match(await app.run('return top().innerText'), /too light for white text/);
   assert.equal(await app.run(`return top().querySelectorAll('[name=theme]:checked').length`), 0);
   await app.run(`btn('Done').click(); await tick();`); assert.match(await app.run('return text()'), /Colours\s+Your Own/);
-  const own = await look(app);
+  const own = await look(app); assert.deepEqual([own.head, own.bar], ['rgb(255, 238, 0)', '#ffee00']);
+  assert.deepEqual(await app.run(`return ['#title', '#add'].map((q) => getComputedStyle(document.querySelector(q)).color)`), ['rgb(0, 0, 0)', 'rgb(0, 0, 0)']);
   await app.run(`btn('Erase All Data').click(); await tick(); btn('Erase Everything').click(); await tick();`); await app.reload(); assert.equal((await look(app)).head, own.head);
   assert.deepEqual(app.errors, []);
 }));

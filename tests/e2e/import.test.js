@@ -48,7 +48,7 @@ test('a Money Manager Excel file imports as history, can be undone, and leaves b
   await app.size(390, 844);
   await app.run(`btn('Import 4 Entries').click(); await tick(); await tick();`);
   assert.equal(await totals(app), before);
-  assert.match(await app.run('return text()'), /Hawker & kopi\s+Chicken <rice>\s+UOB Preferred Visa\s+6\.40/);
+  assert.match(await app.run('return text()'), /Hawker & kopi\s+Chicken <rice>\s+UOB Preferred Visa\s+S\$6\.40/);
   // Opening one says what it is, and saving keeps it that way.
   await app.run(`[...document.querySelectorAll('.entry')].find((x) => x.textContent.includes('Chicken')).click(); await tick(); if (!top().textContent.includes('Imported history')) throw Error('no note'); set('Merchant', 'Chicken'); btn('Save').click(); await tick();`);
   assert.equal(await app.run(`return JSON.parse(localStorage['mmt.data']).txns.find((t) => t.merchant === 'Chicken').history`), true);
@@ -83,7 +83,7 @@ test('CSV: asks about dates and columns, skips what’s already here, and export
   await app.go('more'); await app.run(`btn('Erase All Data').click(); await tick(); btn('Erase Everything').click(); await tick();`);
   await app.go('import'); await choose(app, 'back.csv', text);
   await app.run(`btn('Import 2 Entries').click(); await tick(); await tick();`);
-  assert.match(await app.run('return text()'), /Expenses\s+12\.00/);
+  assert.match(await app.run('return text()'), /Expenses\s+S\$12\.00/);
   await app.run(`[...document.querySelectorAll('.entry')][0].click(); await tick(); btn('Save').click(); await tick(); if (document.querySelector('dialog[open]')) throw Error(top().querySelector('.error').textContent);`);
   assert.deepEqual(app.errors, []);
 }));
@@ -100,13 +100,13 @@ test('accounts in a file are added as new, with credit and debit cards set up on
   assert.match(await app.run(`return document.getElementById('toasts').innerText`), /Enter the statement day for Citi Rewards/);
   await app.run(`set(document.querySelector('[data-key="statementDay-citi rewards"]'), '20'); const b = [...document.querySelectorAll('.match')].filter((x) => x.textContent.includes('Balance Today')); set(b[0].querySelector('input'), '1000'); btn('Import 4 Entries').click(); await tick(); await tick();`);
   const accounts = await app.go('accounts');
-  assert.match(accounts, /Citi Rewards/); assert.match(accounts, /Debit Cards\s+DBS Debit Card\s+From DBS Multiplier/); assert.match(accounts, /DBS Multiplier\s+1,000\.00/);
+  assert.match(accounts, /Citi Rewards/); assert.match(accounts, /Debit Cards\s+DBS Debit Card\s+From DBS Multiplier/); assert.match(accounts, /DBS Multiplier\s+S\$1,000\.00/);
   // Paying by debit card lowers the bank account.
   await addExpense(app, '12', { merchant: 'Roti', payWith: 'DBS Debit Card' });
-  assert.match(await app.go('accounts'), /Net Total\s+988\.00[^]*DBS Multiplier\s+988\.00/);
+  assert.match(await app.go('accounts'), /Total\s+S\$988\.00[^]*DBS Multiplier\s+S\$988\.00/);
   const open = (name) => app.run(`location.hash = 'accounts'; await tick(); [...document.querySelectorAll('a.item')].find((x) => x.textContent.startsWith('${name}')).click(); await tick(); return text()`);
   await app.run(`const { period } = await import('/js/views/shared.js'); period.month = null;`);
-  assert.match(await open('DBS Multiplier'), /No Category\s+Roti\s+DBS Debit Card\s+−12\.00/); assert.match(await open('DBS Debit Card'), /Spends from DBS Multiplier/);
+  assert.match(await open('DBS Multiplier'), /No Category\s+Roti\s+DBS Debit Card\s+−S\$12\.00/); assert.match(await open('DBS Debit Card'), /Spends from DBS Multiplier/);
   // An account added as the wrong type becomes a card, and its entries come with it.
   await open('UOB Visa Signature');
   await app.run(`btn('Edit').click(); await tick(); btn('Change to Credit Card').click(); await tick(); set('Statement Day', '5'); btn('Save').click(); await tick(); await tick();`);
@@ -121,7 +121,9 @@ test('importing a card with a choice of bonus asks for it, and takes you to what
   await choose(app, 'lady.csv', 'Date,Account,Category,Amount,Income/Expense,Note\n2026-12-03,Cash,Food,5,Exp.,Kopi\n2026-12-04,UOB Lady’s Card,Food,7,Exp.,Prata');
   const at = () => app.run(`await tick(); return document.activeElement.dataset.key || ''`);
   const key = (k) => `document.querySelector('[data-key^="${k}-"]:not([data-key$="-cash"])')`;
-  await app.run(`btn('Import 2 Entries').click();`); assert.match(await at(), /^bonus0-/);
+  await app.run(`btn('Import 2 Entries').click();`);
+  // A dropdown is marked and shown, but only opened by the person. Giving it focus would open it on an iPhone.
+  assert.match(await app.run(`return document.querySelector('[aria-invalid=true]').dataset.key`), /^bonus0-/); assert.equal(await at(), '');
   await app.run(`set(${key('bonus0')}, 'dining'); btn('Import 2 Entries').click();`); assert.match(await at(), /^statementDay-/);
   await app.run(`set(${key('statementDay')}, '9'); btn('Import 2 Entries').click(); await tick(); await tick();`);
   assert.deepEqual(await app.run(`return JSON.parse(localStorage['mmt.data']).cards.map((c) => [c.presetId, c.picks[0].groups])`), [['uob-ladys', ['dining']]]);

@@ -17,7 +17,7 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 - `public/js/places.js`: miles finder content, with sources and end dates for promotions.
 - `public/js/domain/csv.js`, `domain/import.js`, `xlsx.js`: reading Money Manager, CSV and Excel files, matching names, and writing CSV. Excel files use the browser's own unzip and XML reader.
 - `public/js/icons.js`: icons and category colours. Many shapes come from Lucide, so keep its licence notice.
-- `public/js/theme.js`, `domain/colour.js`, `early.js`: the Colours setting. `colour.js` works out a full set from one colour and keeps text readable. `early.js` runs before the page is drawn, so it stays a plain script in the head.
+- `public/js/theme.js`, `domain/colour.js`, `early.js`: the Colours setting. `colour.js` works out a full set from one colour and keeps text readable; a person's own colour is used exactly, and the text on it turns white or black. `early.js` runs before the page is drawn, so it stays a plain script in the head.
 - `public/js/store.js`, `backup.js`: saving, validation, export and merge.
 - `public/js/model.js`: works out everything the screens show.
 - `public/js/ui.js`, `views/`: shared controls and one file per screen. A screen returns its content, or `{ title, back, left, month, tabs, actions, body }` to fill the header too. `app.js` puts them in place.
@@ -49,6 +49,11 @@ Banks change terms often. Before editing a preset, check a current source, add i
 - The layout follows Money Manager: navy header, flat full-width rows, thin lines and grey bands. Corners are 0 for lists, 3 to 4px for tags, 6px for buttons and fields, and 12px for sheets.
 - People can choose the colours, and light or dark. Every colour is a variable set in the first part of `styles.css`, with the same list in `domain/colour.js`. Don't write colours anywhere else or use `prefers-color-scheme` in the styles; use `[data-mode=dark]`. `--in` and `--out` are only for money in and out.
 - A new colour that carries text needs a line in `tests/colour.test.js`, which checks contrast for every theme and 216 picked colours.
+- Text on the header uses `--head-ink` and text on buttons uses `--on-accent`, never plain white, because people can pick pale colours.
+- Buttons and choices have a soft fill and no outline. The focus ring shows only while a keyboard is used (`[data-keys]`).
+- Never focus a dropdown from code unless `usingKeys()` is true. iPhones open it again.
+- Each history step remembers the screen before it (`app.js`). Slides play only for taps, because iPhones animate their own back swipe.
+- Amounts show S$ everywhere except calendar squares, Stats and budgets.
 - Text follows the Font Size setting, so use `rem`. Check Small to Extra Large at 320px wide.
 - Capitalise titles, buttons, tabs and labels. Write hints, messages and empty screens as sentences.
 - Design for iPhone first, then iPad and Mac, in light and dark.

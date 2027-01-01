@@ -1,4 +1,4 @@
-import { h, button, select, input, moneyInput, radios, section, sheet, field, attempt, toast, empty } from '../ui.js';
+import { h, button, select, input, moneyInput, radios, section, sheet, field, attempt, toast, empty, usingKeys } from '../ui.js';
 import { model, store } from '../model.js';
 import { ACCOUNT_KINDS, GROUPS, METHODS, PRESETS, presetRules } from '../presets.js';
 import { FIELDS, parseTable, findColumns, withColumn, dateOrder, readEntries, toCsv, entryRows } from '../domain/csv.js';
@@ -99,7 +99,7 @@ export function importPage(redraw) {
   const save = () => {
     const now = match(); const whole = (v, max) => /^\d+$/.test(v) && +v >= 1 && +v <= max;
     /** Says what's missing and goes to the box that needs it. */
-    const fix = (problem, key) => { toast(problem); const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`); el?.setAttribute('aria-invalid', 'true'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); };
+    const fix = (problem, key) => { toast(problem); const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`); el?.setAttribute('aria-invalid', 'true'); el?.scrollIntoView({ block: 'center' }); if (el?.localName !== 'select' || usingKeys()) el?.focus({ preventScroll: true }); };
     for (const [k, v] of Object.entries(now.accounts)) {
       if (v !== 'new') continue;
       const f = now.fresh[k]; const { name } = names.accounts.get(k);

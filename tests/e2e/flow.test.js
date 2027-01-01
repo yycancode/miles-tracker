@@ -68,7 +68,7 @@ test('a card set to pay on its statement date can be paid that day', { timeout: 
   await app.shot('pay-on-statement-date');
   await app.run(`btn('Pay').click(); await tick(); btn('Save').click();`);
   assert.doesNotMatch(await app.go('accounts'), /Ready to Pay/);
-  assert.match(await app.go('accounts'), /Bills\s+920\.00/);
+  assert.match(await app.go('accounts'), /Bills\s+S\$920\.00/);
   await addExpense(app, '5');
   assert.match(await openCard(app, 'UOB Preferred'), /S\$5\.00 left to pay/);
   assert.deepEqual(app.errors, []);
@@ -83,7 +83,7 @@ test('fast entry: keypad sums, steps, own categories, suggestions, favourites an
     for (const k of ['1', '2', '.', '5', '+', '3', '×', '2']) btn(k).click();
     if (!top().querySelector('.sum').textContent.includes('18.50')) throw Error('Sum: ' + top().querySelector('.sum').textContent);
     btn('Next').click(); choose('Dining'); choose('Kopi'); choose('UOB PRVI'); set('Merchant', 'Ya Kun'); btn('Save').click(); await tick();`);
-  assert.match(await app.go('transactions'), /Dining\s+Kopi\s+Ya Kun\s+UOB PRVI Miles\s+18\.50/);
+  assert.match(await app.go('transactions'), /Dining\s+Kopi\s+Ya Kun\s+UOB PRVI Miles\s+S\$18\.50/);
   assert.match(await app.go('stats'), /100%\s+Dining\s+18\.50/);
   assert.match(await app.go('category/dining'), /Kopi\s+18\.50/);
   // A suggestion fills in the category and card; then save it as a favourite that repeats monthly.
@@ -114,9 +114,9 @@ test('split a dinner, get reminded, record a repayment and write off the rest', 
   await addExpense(app, '120', { merchant: 'Team dinner', category: 'Dining', save: false });
   await app.run(`pick('Split With'); await tick(); for (const n of ['Ben', 'Siti', 'Wei']) { set(top().querySelector('.add-row input'), n); btn('Add').click(); } btn('Done').click(); await tick();
     if (!top().textContent.includes('Your share S$30.00')) throw Error(top().textContent); btn('Save').click(); await tick();`);
-  assert.match(await app.go('transactions'), /Your share of 120\.00\s+30\.00\s+Est\. 480 miles/);
+  assert.match(await app.go('transactions'), /Your share of S\$120\.00\s+S\$30\.00\s+Est\. 480 miles/);
   assert.match(await app.go('stats'), /100%\s+Dining\s+30\.00/);
-  assert.match(await app.go('accounts'), /Owed to Me\s+S\$90\.00\s+Ben\s+Ask on [^\n]+\s+30\.00\s+owes you/);
+  assert.match(await app.go('accounts'), /Owed to Me\s+S\$90\.00\s+Ben\s+Ask on [^\n]+\s+S\$30\.00\s+owes you/);
   const ben = await app.run(`return JSON.parse(localStorage['mmt.data']).accounts.find((a) => a.name === 'Ben').id`);
   const page = () => app.go(`account/${ben}`);
   // The reminder appears on its day, and sharing it moves the next one a week on.
@@ -153,7 +153,7 @@ test('miles finder adds place and card miles, and records the purchase', { timeo
   const text = await app.run(`set('Where', 'pelago:kris'); set('Amount', '100'); set('Miles Per', '5'); return text()`);
   assert.match(text, /KrisFlyer miles\s+500/); assert.match(text, /Estimated Total\s+6[0-9]{2}/);
   await app.run(`btn('Record This Purchase').click(); await tick(); btn('Save').click(); await tick();`);
-  assert.match(await app.go('transactions'), /Flights & Hotels\s+Pelago\s+UOB PRVI Miles\s+100\.00/);
+  assert.match(await app.go('transactions'), /Flights & Hotels\s+Pelago\s+UOB PRVI Miles\s+S\$100\.00/);
   assert.match(await app.run(`location.hash = 'finder'; await tick(); set('Where', 'heymax:voucher'); return text()`), /Max Miles\s+100/);
   assert.deepEqual(app.errors, []);
 }));

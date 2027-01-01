@@ -1,5 +1,5 @@
 import { THEMES, MONEY, LOOKS, themeName, setLook } from '../theme.js';
-import { palette, isHex } from '../domain/colour.js';
+import { isHex } from '../domain/colour.js';
 import { h, icon, input, line, cardArt, section, button, sheet, radios, SIZES, setTextSize, ask, toast, attempt } from '../ui.js';
 import { model, store, addDueEntries } from '../model.js';
 import { serialize, parseBackup, mergeStates } from '../backup.js';
@@ -68,7 +68,6 @@ function openTextSize() {
 function openColours() {
   const before = { theme: '', money: '', look: '', ...store.meta }; let kept = false;
   const now = { theme: before.theme, money: before.money, look: before.look };
-  const note = h('p', { class: 'hint', role: 'status' });
   const own = input({ type: 'color', value: isHex(now.theme) ? now.theme : '#2f76ea', oninput: () => pick({ theme: own.value }) });
   const themes = h('div', { class: 'themes', role: 'radiogroup', 'aria-label': 'Main Colour' });
   const amounts = h('div', { class: 'list' });
@@ -76,7 +75,6 @@ function openColours() {
     const mode = document.documentElement.dataset.mode;
     themes.querySelectorAll('input').forEach((x) => { x.checked = x.value === now.theme; });
     amounts.querySelectorAll('.figures').forEach((x, i) => { const [a, b] = MONEY[i][2][mode]; x.style.setProperty('--in', a); x.style.setProperty('--out', b); });
-    note.textContent = isHex(now.theme) && palette(now.theme).adjusted ? 'That colour is too light for white text, so the app uses a darker shade of it.' : '';
   };
   const pick = (change) => { Object.assign(now, change); store.setMeta(now); setLook(now); draw(); };
   themes.append(...THEMES.map(([id, name, hex]) => h('label', {}, h('input', { type: 'radio', name: 'theme', value: id, onchange: () => pick({ theme: id }) }), h('i', { vars: { '--tone': hex } }), h('span', {}, name))));
@@ -86,7 +84,7 @@ function openColours() {
   const ref = sheet({ title: 'Colours', saveLabel: 'Done', onSave: () => { kept = true; store.refresh(); }, body: [
     h('div', { class: 'looks-like', 'aria-hidden': 'true' }, h('div', {}, h('strong', {}, 'Example'), h('span', {}, 'Tab')), h('div', { class: 'list' }, row('Salary', 'Payday', '+120.00', 'in'), row('Dining', 'Noodle Shop', '45.00', 'out'))),
     h('h3', {}, 'Appearance'), radios('look', LOOKS, now.look, (v) => pick({ look: v }), 'segmented', 'Appearance'),
-    h('h3', {}, 'Main Colour'), themes, h('div', { class: 'form-group' }, line('Your Own Colour', own)), note,
+    h('h3', {}, 'Main Colour'), themes, h('div', { class: 'form-group' }, line('Your Own Colour', own)),
     h('h3', {}, 'Income and Expenses'), amounts,
     h('p', { class: 'hint' }, 'This is remembered on this device only. Category colours are changed under Categories.')] });
   draw();
@@ -111,7 +109,7 @@ export function more() {
       const { size, theme, money: amounts, look } = store.meta;
       if (await ask('Erase all data?', 'This can’t be undone. Export a backup first if you might need this data.', 'Erase Everything') && attempt(() => store.erase())) { store.setMeta({ size, theme, money: amounts, look }); toast('All data erased'); }
     }, 'warn')), h('p', { class: 'hint inset' }, 'Deletes everything on this device, including the undo copy. Backup files you’ve saved aren’t affected.')),
-    h('p', { class: 'hint inset version' }, 'Miles & Money, Version 2.1'),
+    h('p', { class: 'hint inset version' }, 'Miles & Money, Version 2.2'),
   ];
 }
 export const exportDamaged = () => saveFile(store.damagedText(), 'miles-damaged-data.txt');

@@ -1,7 +1,7 @@
 import { h, icon, cardArt, sheet, field, input, moneyInput, select, button, empty, ask, attempt, toast, section } from '../ui.js';
 import { model, store, newId } from '../model.js';
 import { ACCOUNT_KINDS, presetById } from '../presets.js';
-import { money, plain, parseCents, centsInput } from '../domain/money.js';
+import { money, parseCents, centsInput } from '../domain/money.js';
 import { monthOf } from '../domain/dates.js';
 import { billsToPay, effect, moved } from '../domain/ledger.js';
 import { openTxn } from './txn-form.js';
@@ -17,7 +17,7 @@ export function accounts() {
   const assets = m.accounts.filter((a) => a.kind !== 'loan').reduce((n, a) => n + a.balance, owedToMe);
   const debts = m.accounts.filter((a) => a.kind === 'loan').reduce((n, a) => n - a.balance, 0) + m.cards.reduce((n, c) => n + c.owed, iOwe);
   const bills = billsToPay(m.cards);
-  const link = (x, picture, detail, cents, tone = '') => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(x.id)}` }, picture, h('span', { class: 'grow' }, x.name, detail), cents != null && h('span', { class: `num ${tone}` }, plain(cents)), icon('right')));
+  const link = (x, picture, detail, cents, tone = '') => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(x.id)}` }, picture, h('span', { class: 'grow' }, x.name, detail), cents != null && h('span', { class: `num ${tone}` }, money(cents)), icon('right')));
   const groups = ACCOUNT_KINDS.map(([kind, name]) => ({ kind, name, list: m.accounts.filter((a) => a.kind === kind) })).filter((g) => g.list.length);
   const group = (name, cents, rows) => section(name, h('span', { class: 'num' }, money(cents)), h('ul', { class: 'list' }, rows));
   /** What's late on a card, in red, or else what its closed statements still need. */
@@ -26,7 +26,7 @@ export function accounts() {
     const late = left((s) => s.status === 'overdue'); const n = late || left(() => true);
     return n > 0 && h('small', { class: late ? 'warn' : '' }, `${money(n)} ${late ? 'overdue' : 'to pay'}`);
   };
-  return [totals([['You Have', assets, 'in'], ['You Owe', debts, 'out'], ['Net Total', assets - debts]]),
+  return [totals([['Assets', assets, assets < 0 ? 'warn' : 'in'], ['Liabilities', debts, 'out'], ['Total', assets - debts, assets < debts ? 'warn' : '']]),
     bills.ready.length > 0 && section('Ready to Pay', null, h('ul', { class: 'list' }, bills.ready.map((b) => billRow(b, m.today)))),
     groups.map((g) => group(g.name, g.list.reduce((n, a) => n + a.balance, 0), g.list.map((a) => link(a, null, null, a.balance, a.balance < 0 ? 'out' : '')))),
     m.cards.length > 0 && group('Credit Cards, Total Owed', m.cards.reduce((n, c) => n + c.owed, 0), m.cards.map((c) => link(c, cardArt(presetById(c.presetId)), due(c), c.owed, c.owed > 0 ? 'out' : ''))),

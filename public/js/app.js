@@ -1,4 +1,4 @@
-import { h, icon, iconButton, toast, setTextSize } from './ui.js';
+import { h, icon, iconButton, toast, setTextSize, usingKeys } from './ui.js';
 import { store, addDueEntries } from './model.js';
 import { setLook } from './theme.js';
 import { today } from './domain/dates.js';
@@ -30,8 +30,8 @@ nav.addEventListener('click', (e) => { if (e.target.closest('a')?.dataset.id ===
 // The heading is rebuilt with each screen, so month changes are announced from a place that stays.
 const live = h('div', { class: 'sr', 'aria-live': 'polite' }); document.body.append(live);
 
-function route() {
-  const [name, arg = ''] = location.hash.slice(1).split('/');
+function route(hash = location.hash) {
+  const [name, arg = ''] = hash.slice(1).split('/');
   const id = MOVED[name] || name;
   let value = ''; try { value = decodeURIComponent(arg); } catch { /* badly formed link */ }
   return Object.hasOwn(TABS, id) || Object.hasOwn(PAGES, id) ? { id, value } : { id: 'transactions', value: '' };
@@ -46,25 +46,36 @@ function render() {
   top.title.textContent = name;
   // Where the month is the heading, the screen's own name is still there for screen readers.
   top.title.classList.toggle('sr', !!view.month); top.month.replaceChildren(...(view.month ? [view.month] : [])); top.tabs.replaceChildren(...(view.tabs ? [view.tabs] : []));
-  top.back.replaceChildren(...(view.back ? [iconButton('left', `Back to ${TABS[view.back]?.[0] || 'card'}`, () => { location.hash = view.back; })] : view.left || []));
+  top.back.replaceChildren(...(view.back ? [iconButton('left', `Back to ${TABS[view.back]?.[0] || 'card'}`, () => goBack(view.back))] : view.left || []));
   top.actions.replaceChildren(...(view.actions || []));
   for (const a of nav.children) { if (a.dataset.id === (view.tab || view.back || id)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   main.replaceChildren(...[view.body].flat(Infinity).filter(Boolean));
   const month = document.querySelector('.month-nav h2')?.textContent || ''; if (live.textContent !== month) live.textContent = month;
-  if (key) document.querySelector(`.page [data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+  // Only for keyboards: an iPhone opens a dropdown again when it's given focus.
+  if (key && usingKeys()) document.querySelector(`.page [data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
 function catchUp() { try { addDueEntries(); } catch (e) { toast(e.message); } }
 
 let day = today();
+// Each step in the history remembers the screen before it. Back returns there if it's the one wanted, so swiping back later can't reopen this screen.
+let tappedBack = false;
+function goBack(to) {
+  const from = history.state?.from; const [a, b] = [from != null && route(from), route(`#${to}`)];
+  if (a && a.id === b.id && a.value === b.value) { tappedBack = true; history.back(); } else location.hash = to;
+}
 // Opening a screen slides it in, going back slides it out, and changing tab is instant. Going back returns to where you were.
 const places = new Map(); let here = location.hash; const depth = () => { const { id } = route(); return id === 'statements' ? 2 : Object.hasOwn(PAGES, id) ? 1 : 0; }; let level = depth();
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+if (!history.state?.seen) history.replaceState({ seen: true }, '');
 let lastY = 0;
 window.addEventListener('scroll', () => { lastY = window.scrollY; }, { passive: true });
 window.addEventListener('hashchange', () => {
+  // A step without a note is new. Otherwise the phone or browser went back or forward, and an iPhone has already slid the page itself.
+  const swiped = !!history.state?.seen && !tappedBack; tappedBack = false;
+  if (!history.state?.seen) history.replaceState({ seen: true, from: here }, '');
   places.set(here, lastY); const was = level; level = depth(); here = location.hash;
-  const show = () => { render(); window.scrollTo(0, level < was ? places.get(here) || 0 : 0); };
-  if (level === was || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { show(); return; }
+  const show = () => { render(); window.scrollTo(0, swiped || level < was ? places.get(here) || 0 : 0); };
+  if (swiped || level === was || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { show(); return; }
   document.documentElement.dataset.move = level > was ? 'in' : 'out';
   document.startViewTransition(show).finished.finally(() => { delete document.documentElement.dataset.move; });
 });

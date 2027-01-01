@@ -79,7 +79,7 @@ test('the bar never covers the end of a screen, and everything is big enough to 
     await app.size(width, 700);
     for (const view of ['transactions', 'stats', 'accounts', 'miles', 'more']) {
       await app.go(view); await app.run(`window.scrollTo(0, 99999); await tick();`);
-      assert.ok(await app.run(`return document.querySelector('main').getBoundingClientRect().bottom <= document.querySelector('.tabbar').getBoundingClientRect().top`), `${view} at ${width}`);
+      assert.ok(await app.run(`return document.querySelector('main').getBoundingClientRect().bottom <= document.getElementById('add').getBoundingClientRect().top`), `${view} at ${width}`);
       const small = await app.run(`return [...document.querySelectorAll('button, main a, nav a')].filter((x) => x.checkVisibility() && !x.closest('.hint, .trend') && (x.getBoundingClientRect().height < 43.5 || x.getBoundingClientRect().width < 24)).map((x) => x.textContent.trim() || x.getAttribute('aria-label'))`);
       assert.deepEqual(small, [], `${view} at ${width}`);
     }
@@ -106,8 +106,8 @@ test('text has enough contrast in light and dark', { timeout: 60000 }, () => wit
     }
     return [...new Set(out)];`;
   const card = await app.run(`return JSON.parse(localStorage['mmt.data']).cards[0].id`);
-  for (const mode of ['light', 'dark']) {
-    await app.colours(mode);
+  for (const mode of ['light', 'dark', 'light #ffee00', 'dark #ffee00', 'dark #101010', 'light #ff5fa2']) {
+    await app.colours(mode.split(' ')[0]); await app.run(`const { setLook } = await import('/js/theme.js'); setLook({ theme: '${mode.split(' ')[1] || ''}' });`);
     for (const view of ['transactions', 'stats', 'accounts', 'miles', 'more', 'finder', `card/${card}`, 'category/groceries']) { await app.go(view); assert.deepEqual(await app.run(weak), [], `${view} in ${mode}`); }
     await app.run(`document.getElementById('add').click(); await tick(); set(top().querySelector('.amount'), '5');`); assert.deepEqual(await app.run(weak), [], `keypad in ${mode}`);
     await app.run(`btn('Next').click(); await tick();`); assert.deepEqual(await app.run(weak), [], `categories in ${mode}`);
@@ -125,7 +125,7 @@ test('a category can be added while adding an entry, without losing it', { timeo
     set('Counts for Miles', 'shopping'); top().querySelector('[name=icon][value=pet]').click(); top().querySelector('[name=tone][value=teal]').click(); btn('Save').click(); await tick();`);
   assert.deepEqual(await app.run(`return [top().querySelector('.amount').value, top().querySelector('[data-panel=category] .name').textContent, top().querySelector('[data-panel=category] .tile').classList.contains('tone-teal'), top().querySelector('[data-panel=account]').getAttribute('aria-expanded')]`), ['9.5', 'Pet food', true, 'true']);
   await app.run(`btn('Save').click(); await tick();`);
-  assert.match(await app.go('transactions'), /Pet food\s+UOB Preferred Visa\s+9\.50/);
+  assert.match(await app.go('transactions'), /Pet food\s+UOB Preferred Visa\s+S\$9\.50/);
   await app.reload();
   assert.deepEqual(await app.run(`const c = JSON.parse(localStorage['mmt.data']).categories.find((x) => x.name === 'Pet food'); return [c.icon, c.tone, c.milesType]`), ['pet', 'teal', 'shopping']);
   // It shows in Stats with the same colour.

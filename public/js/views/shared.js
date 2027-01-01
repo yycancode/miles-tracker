@@ -1,6 +1,6 @@
 import { h, iconButton } from '../ui.js';
 import { model } from '../model.js';
-import { money, plain, count } from '../domain/money.js';
+import { money, count } from '../domain/money.js';
 import { flow, moved } from '../domain/ledger.js';
 import { monthOf, addMonths, showMonthShort, showDay, dayHeading } from '../domain/dates.js';
 import { friendsPart, personEffect } from '../domain/split.js';
@@ -29,7 +29,7 @@ export function swipe(el, redraw, step = 1) {
 }
 
 /** Figures side by side under the header. */
-export const totals = (items) => h('dl', { class: 'totals' }, items.map(([label, cents, tone, text]) => h('div', {}, h('dt', {}, label), h('dd', { class: `num ${cents ? tone || '' : ''}` }, text ?? plain(cents)))));
+export const totals = (items) => h('dl', { class: 'totals' }, items.map(([label, cents, tone, text]) => h('div', {}, h('dt', {}, label), h('dd', { class: `num ${cents ? tone || '' : ''}` }, text ?? money(cents)))));
 /** Income, expenses and what's left, with the miles earned by the same entries if you have cards. */
 export const flowTotals = (txns, m) => {
   const f = flow(txns); const ids = new Set(txns.map((t) => t.id));
@@ -66,8 +66,8 @@ export function txnRow(t, m, forId) {
   const nameless = !t.merchant && !['transfer', 'adjustment'].includes(t.type); const plainName = nameless && (account || t.note || ' ');
   return h('li', {}, h('button', { type: 'button', class: 'item entry', onclick: () => openTxn(t) },
     h('span', { class: 'kind' }, kind.map((x) => h('span', {}, x))),
-    h('span', { class: 'grow' }, h('strong', {}, plainName || title(t, m)), !plainName && account && h('small', {}, account), forId && t.history && h('small', {}, 'History'), shared ? h('small', {}, forId ? 'Split' : `Your share of ${plain(t.amountCents)}`) : null),
-    h('span', { class: 'right num' }, h('span', { class: gain ? 'in' : t.type === 'transfer' && !forId ? 'muted' : 'out' }, `${gain ? '+' : ''}${plain(amount)}`), miles ? h('small', {}, `Est. ${count(wholeMiles(miles))} miles`) : null)));
+    h('span', { class: 'grow' }, h('strong', {}, plainName || title(t, m)), !plainName && account && h('small', {}, account), forId && t.history && h('small', {}, 'History'), shared ? h('small', {}, forId ? 'Split' : `Your share of ${money(t.amountCents)}`) : null),
+    h('span', { class: 'right num' }, h('span', { class: gain ? 'in' : t.type === 'transfer' && !forId ? 'muted' : 'out' }, `${gain ? '+' : ''}${money(amount)}`), miles ? h('small', {}, `Est. ${count(wholeMiles(miles))} miles`) : null)));
 }
 
 export const newestFirst = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt);
@@ -81,7 +81,7 @@ export function dayGroups(txns, m, { withMonth = false, forId } = {}) {
     const near = dayHeading(d, m.today); const [weekday] = showDay(d).split(/[ ,]/);
     return h('section', { class: 'day' }, h('header', {}, h('h3', {}, h('span', { class: 'date num' }, String(Number(d.slice(8)))), ' ', h('span', { class: 'tag' }, weekday), ' ',
       h('small', {}, withMonth ? shortMonth(monthOf(d)) : near === showDay(d) ? '' : near)),
-    !forId && h('span', { class: 'num in' }, f.income ? `+${plain(f.income)}` : ''), !forId && h('span', { class: 'num out' }, f.spent ? plain(f.spent) : '')),
+    !forId && h('span', { class: 'num in' }, f.income ? `+${money(f.income)}` : ''), !forId && h('span', { class: 'num out' }, f.spent ? money(f.spent) : '')),
     h('ul', { class: 'list' }, list.map((t) => txnRow(t, m, forId))));
   });
 }

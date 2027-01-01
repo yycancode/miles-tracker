@@ -1,5 +1,5 @@
 // The look each person chooses: main colour, income and expense colours, and light or dark. Remembered on the device, like Font Size.
-import { palette, isHex } from './domain/colour.js';
+import { palette, ownPalette, isHex } from './domain/colour.js';
 
 /** Ready-made main colours. Navy is the one in styles.css, so it changes nothing. */
 export const THEMES = [['', 'Navy', '#1b2f66'], ['blue', 'Blue', '#1d4fbf'], ['teal', 'Teal', '#0f5f66'], ['green', 'Green', '#1c5a3a'], ['purple', 'Purple', '#4f2d8c'], ['plum', 'Plum', '#7a1f5c'], ['maroon', 'Maroon', '#7c1f30'], ['brown', 'Brown', '#5f3c1f'], ['graphite', 'Graphite', '#353a44']];
@@ -15,8 +15,8 @@ const has = (list, id) => list.find(([k]) => k === id);
 
 /** What to change from the normal colours. Settings that make no sense are ignored. */
 export function lookOf({ theme, money, look } = {}) {
-  const hex = isHex(theme) ? theme : theme && has(THEMES, theme)?.[2];
-  const main = hex ? palette(hex) : { light: {}, dark: {} }; const pair = money && has(MONEY, money)?.[2];
+  const ready = theme && has(THEMES, theme)?.[2];
+  const main = isHex(theme) ? ownPalette(theme) : ready ? palette(ready) : { light: {}, dark: {} }; const pair = money && has(MONEY, money)?.[2];
   const mode = (m) => ({ ...main[m], ...(pair && { in: pair[m][0], out: pair[m][1] }) });
   return { look: has(LOOKS, look)?.[0] || '', light: mode('light'), dark: mode('dark') };
 }
