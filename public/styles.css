@@ -1,21 +1,21 @@
-/* Every colour is set in this first part, so a person's own colours can replace them later.
-   Accent means "tap this" or "this is selected". Blue and red-orange figures mean money in and out, and nothing else. */
+/* Every colour is set in this first part. These are the normal colours; theme.js replaces some when a person chooses their own, and
+   domain/colour.js has the same list. Accent means "tap this" or "this is selected". --in and --out mean money in and out, and nothing else. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --head: #1b2f66; --head-ink: #fff; --head-dim: #b9c5e3; --accent: #1e40af; --button: #1e40af; --on-accent: #fff;
-  --bg: #f1f4f9; --surface: #fff; --press: #e7ecf5; --tint: #e6edfc; --ink: #0f172a; --muted: #526077; --line: #dce3ec; --edge-line: #76859c; --tag: #5b6a82; --on-tag: #fff;
+  --bg: #f1f4f9; --surface: #ffffff; --press: #e7ecf5; --tint: #e6edfc; --ink: #0f172a; --muted: #526077; --line: #dce3ec; --edge-line: #76859c; --tag: #5b6a82; --on-tag: #ffffff;
   --in: #0a62b9; --out: #bf3d0b; --warn: #b91c1c; --full: #96480a; --scrim: #0f172a8c; --toast: #1e293b; --toast-link: #a9c4ff;
   --on-slice: #fff; --rest: #64748b; --mix: #000; --step-0: 20%; --step-1: 40%; --step-2: 56%; --icon-mix: 0%;
   --edge: 1rem; --r: 6px; --r-sheet: 12px; --bar: 3.5rem; --tap: max(44px, 2.75rem); --ease: cubic-bezier(.22, 1, .36, 1);
   --t-day: 1.5rem; --t-title: 1.0625rem; --t-row: .9375rem; --t-sub: .8125rem; --t-tag: max(11px, .75rem);
   font: 100%/1.3 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --head: #17223f; --head-dim: #a9b6d3; --accent: #8ab8ff; --button: #2c5be0; --bg: #080d1a; --surface: #0f172a; --press: #1f2b44; --tint: #1b2c52; --ink: #f2f5fb; --muted: #a3b1c6; --line: #27344d; --edge-line: #6b7c98; --tag: #a3b1c6; --on-tag: #0f172a;
-    --in: #62b6ff; --out: #ff9468; --warn: #ff8f8f; --full: #f5b04c; --scrim: #000000a6; --on-slice: #0f172a; --rest: #9aabc4; --mix: #fff; --step-0: 38%; --step-1: 58%; --step-2: 74%; --icon-mix: 30%; }
-  /* Sheets sit above the page, so they're a step lighter. */
-  dialog { --bg: #0f172a; --surface: #172136; --line: #2f3d59; --press: #263553; }
-}
+/* early.js sets the mode, from the device or the person's choice. */
+[data-mode=dark] { color-scheme: dark; --head: #17223f; --head-dim: #a9b6d3; --accent: #8ab8ff; --button: #2c5be0; --bg: #080d1a; --surface: #0f172a; --press: #1f2b44; --tint: #1b2c52; --ink: #f2f5fb; --muted: #a3b1c6; --line: #27344d; --edge-line: #6b7c98; --tag: #a3b1c6; --on-tag: #0f172a;
+  --toast: #1e293b; --toast-link: #a9c4ff; --d-bg: #0f172a; --d-surface: #172136; --d-line: #2f3d59; --d-press: #263553;
+  --in: #62b6ff; --out: #ff9468; --warn: #ff8f8f; --full: #f5b04c; --scrim: #000000a6; --on-slice: #0f172a; --rest: #9aabc4; --mix: #fff; --step-0: 38%; --step-1: 58%; --step-2: 74%; --icon-mix: 30%; }
+/* Sheets sit above the page, so they're a step lighter. */
+[data-mode=dark] dialog { --bg: var(--d-bg); --surface: var(--d-surface); --line: var(--d-line); --press: var(--d-press); }
 /* Category colours, chosen by the person. Charts and icons use them in a step that can be read on the page. */
 .tone-blue { --tone: #2f76ea; } .tone-green { --tone: #0c9255; } .tone-orange { --tone: #dd5309; } .tone-red { --tone: #dc2626; } .tone-purple { --tone: #8b5cf6; } .tone-pink { --tone: #db2777; }
 .tone-indigo { --tone: #5b62ee; } .tone-teal { --tone: #0e7fa8; } .tone-brown { --tone: #946a0a; } .tone-grey { --tone: #64748b; }
@@ -152,6 +152,11 @@ dialog { color: inherit; background: var(--surface); border: 0; padding: 0; widt
 .choices { background: var(--surface); } .choice { display: flex; align-items: center; gap: .75rem; min-height: 3rem; padding: .3125rem var(--edge); cursor: pointer; } .choice + .choice { border-top: 1px solid var(--line); } .choice strong { font-weight: 400; } .choice:has(:checked) { background: var(--tint); } .choice:active { background: var(--press); } .choice input { order: 9; }
 .save-bar { flex: none; display: flex; gap: .5rem; padding: .5rem var(--edge) calc(.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); } .save-bar .btn { flex: 1 1 auto; } .save-bar .primary { flex: 2 1 40%; font-weight: 600; }
 
+/* Colours: what each choice looks like */
+.themes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; } .themes label { position: relative; display: grid; justify-items: center; align-content: start; gap: .375rem; min-height: 4.25rem; padding: .375rem 0; border-radius: var(--r); font-size: min(var(--t-tag), 3.2vw); text-align: center; } .themes input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.themes i { width: 2.25rem; height: 2.25rem; border-radius: var(--r); background: var(--tone); border: 1px solid var(--edge-line); } .themes :checked ~ i { outline: 2px solid var(--accent); outline-offset: 2px; } .themes :checked ~ span { color: var(--accent); font-weight: 600; } .themes :focus-visible ~ i { outline: 2px solid var(--ink); outline-offset: 2px; }
+.line > input[type=color]:not([type=radio]) { width: 4.5rem; padding: .25rem; cursor: pointer; } .looks-like { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; } .sheet-body .looks-like .list { margin: 0; border: 0; } .looks-like > :first-child { display: flex; justify-content: space-between; padding: .625rem var(--edge); background: var(--head); color: var(--head-dim); } .looks-like > :first-child strong { color: var(--head-ink); } .looks-like .tag { background: var(--button); color: var(--on-accent); }
+
 /* Import: names from the file on the left, what they become on the right */
 .match > label { min-width: 0; flex: 1 1 0; overflow-wrap: anywhere; } .match > :is(select, input):not([type=checkbox]) { flex: 0 0 54%; width: 54%; min-width: 0; text-overflow: ellipsis; } .facts > div { display: flex; } .facts dt { margin-right: auto; } .facts dd { text-align: right; } .rows li { display: flex; justify-content: space-between; gap: .75rem; padding: .5rem var(--edge); overflow-wrap: anywhere; } .rows li + li { border-top: 1px solid var(--line); } .file { align-items: center; padding: .5rem var(--edge); background: var(--surface); border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } main details:not(.week, .band) > summary { padding: 0 var(--edge); } main section > .segmented, main section > .row { padding: .5rem var(--edge); }
 
@@ -191,6 +196,7 @@ dialog { color: inherit; background: var(--surface); border: 0; padding: 0; widt
   .status { grid-auto-flow: row; } .status a + a { border-left: 0; border-top: 1px solid var(--line); } .totals { gap: .25rem; } .totals > div { flex: 1 1 40%; } .tabs button { font-size: var(--t-sub); } .tabs small { font-size: .6875rem; white-space: normal; } .month-nav h2 { min-width: 0; font-size: var(--t-row); } .bar { min-height: 2.75rem; } .head select { font-size: var(--t-sub); padding-right: 1.25rem; }
   .sheet .segmented { gap: .25rem; } .cols { grid-template-columns: minmax(0, 1fr); } .tip { padding-left: var(--edge); } .fields :is(.line, .pick) { grid-template-columns: 4.75rem minmax(0, 1fr) auto; } .fields .amount-row { grid-template-columns: 5.125rem auto minmax(0, 1fr); } .section-head .num { white-space: normal; }
 }
-@container (max-width: 21rem) { .fields .how { grid-template-columns: minmax(0, 1fr); gap: .25rem; } .how .segmented { grid-column: auto; } .often .tile { display: none; } }
+@container (max-width: 30rem) { .often .tile { display: none; } }
+@container (max-width: 21rem) { .fields .how { grid-template-columns: minmax(0, 1fr); gap: .25rem; } .how .segmented { grid-column: auto; } }
 @container (max-width: 17rem) { .dock-head { font-size: var(--t-sub); } .dock-head .btn { padding-inline: .5rem; } .bar { --tap: 44px; } .month-nav h2 { font-size: var(--t-sub); white-space: nowrap; } .cat-grid:not(.often, .subs) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 13rem) { .totals > div { flex-basis: 100%; } .filters { grid-template-columns: minmax(0, 1fr); } .filters > :first-child { grid-column: auto; } .num { white-space: normal; } .entry { grid-template-columns: minmax(0, 1fr); } .entry .right { text-align: left; } .sums { grid-template-columns: auto; } .card-row .grow { min-width: 100%; } .tabs small { display: none; } .tabs button { overflow-wrap: anywhere; font-size: .6875rem; } .month-nav h2 { font-size: var(--t-sub); } .bar { --tap: 44px; } .bar .icon { width: 24px; height: 24px; } .toolbar .btn { width: 100%; } }

@@ -1,5 +1,6 @@
 import { h, icon, iconButton, toast, setTextSize } from './ui.js';
 import { store, addDueEntries } from './model.js';
+import { setLook } from './theme.js';
 import { today } from './domain/dates.js';
 import { transactions, leaveSearch } from './views/transactions.js';
 import { stats, category } from './views/stats.js';
@@ -70,6 +71,7 @@ window.addEventListener('hashchange', () => {
 window.addEventListener('storage', (e) => { if (store.isOurs(e.key)) store.refresh(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && day !== today()) { day = today(); catchUp(); render(); } });
 setTextSize(store.meta.size);
+setLook(store.meta);
 catchUp();
 store.subscribe(render);
 render();

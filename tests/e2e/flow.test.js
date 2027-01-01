@@ -205,6 +205,7 @@ test('the entry page points out a better card, and a missing card picture is dra
 
 test('the entry page keeps its parts apart at every font size, and + is on every tab', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app);
+  for (const category of ['Entertainment', 'Department Stores & Clothing', 'Subscriptions', 'Groceries']) await addExpense(app, '5', { category });
   for (const view of ['transactions', 'stats', 'accounts', 'miles', 'more']) { await app.go(view); assert.ok(await app.run(`return document.getElementById('add').checkVisibility()`), view); }
   for (const size of ['s', '', 'l', 'xl']) for (const width of [320, 390, 820]) {
     await app.size(width, 844); await app.run(`document.documentElement.dataset.size = '${size}'; document.getElementById('add').click(); await tick();`);
@@ -212,7 +213,7 @@ test('the entry page keeps its parts apart at every font size, and + is on every
     assert.ok(await app.overflow() <= 0, where);
     assert.deepEqual(await app.run(`const box = (q) => top().querySelector(q).getBoundingClientRect();
       const types = [...top().querySelectorAll('[name=type]')].map((x) => x.parentElement.getBoundingClientRect().top);
-      const cut = [...top().querySelectorAll('.how .segmented span')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent);
+      const cut = [...top().querySelectorAll('.how .segmented span, .often .cat-key')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent);
       return [box('.sign').right <= box('.amount').left + 1, new Set(types).size, cut]`), [true, 1, []], where);
     await app.run(`btn('Cancel').click(); await tick();`);
   }
