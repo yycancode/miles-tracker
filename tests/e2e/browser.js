@@ -61,10 +61,12 @@ export async function withApp(fn) {
       errors, downloads, run, ready, sleep, until,
       go: async (view) => { await run(`location.hash = '${view}'; await tick();`); return run('return text()'); },
       size: (width, height, mobile = true) => { wanted = width; return send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1.5, mobile }); },
-      colours: (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] }),
+      /** Movement is off unless asked for, so tests don't depend on timing. */
+      colours: (value, movement = 'reduce') => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }, { name: 'prefers-reduced-motion', value: movement }] }),
       reload: async () => { await run('window.stale = true'); await send('Page.reload'); await until('reload', () => run('return !window.stale')); await ready(); },
       /** A real key press, such as Tab, Enter or ArrowDown. */
       key: async (key) => { const code = { Tab: 9, Enter: 13, ArrowDown: 40, ' ': 32 }[key]; const text = { Enter: '\r', ' ': ' ' }[key]; for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode: code, ...(type === 'keyDown' && text ? { text } : {}) }); },
+      mouse: (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 }),
       offline: async () => { server.kill(); await until('the server to stop', async () => { try { await fetch(`http://localhost:${port}/`); return false; } catch { return true; } }); },
       chooseFile: async (path) => { const { root } = await send('DOM.getDocument'); const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]' }); await send('DOM.setFileInputFiles', { nodeId, files: [path] }); },
       shot: async (name) => { if (!process.env.SHOTS) return; mkdirSync(process.env.SHOTS, { recursive: true }); const { data } = await send('Page.captureScreenshot'); writeFileSync(join(process.env.SHOTS, `${name}.png`), Buffer.from(data, 'base64')); },
@@ -91,6 +93,9 @@ export async function addAccountsAndCards(app) {
   await app.go('miles');
   for (const [id, day] of [['uob-pv', 11], ['citi-rewards', 20], ['uob-prvi', 5]]) await app.run(`btn('Add card').click(); set('Card type', '${id}'); set('Statement day', '${day}'); btn('Save').click();`);
 }
+
+/** Opens one card's page, or its statements, and returns the text. */
+export const openCard = async (app, name, page = 'card') => app.go(`${page}/${await app.run(`return JSON.parse(localStorage['mmt.data']).cards.find((c) => !c.deleted && c.name.startsWith('${name}')).id`)}`);
 
 export const addExpense = (app, amount, { merchant = 'Shop', daysAgo = 0, how = 'tap', payWith = 'UOB Preferred', category, save = true } = {}) => app.run(`
   const d = await import('/js/domain/dates.js');

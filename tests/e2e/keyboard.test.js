@@ -27,7 +27,7 @@ test('messages are visible, and everything works with a keyboard', { timeout: 60
   const first = await focused(app); await app.key('ArrowDown'); const second = await focused(app); await app.key('ArrowDown'); const third = await focused(app);
   assert.equal(new Set([first, second, third]).size, 3);
   await app.key('Enter');
-  assert.deepEqual(await app.run(`const row = top().querySelector('[data-panel=account]'); return [document.activeElement === row, row.getAttribute('aria-expanded'), ${JSON.stringify(third)}.includes(row.querySelector('.value').firstChild.textContent)]`), [true, 'false', true]);
+  assert.deepEqual(await app.run(`const row = top().querySelector('[data-panel=account]'); return [document.activeElement === row, row.getAttribute('aria-expanded'), ${JSON.stringify(third)}.includes(row.querySelector('.name').textContent)]`), [true, 'false', true]);
   await app.run(`top().querySelector('[data-panel=category]').focus()`); await app.key('Enter');
   assert.equal(await app.run(`return document.activeElement.getAttribute('aria-pressed')`), 'true');
   await app.run(`btn('Cancel').click(); await tick();`);

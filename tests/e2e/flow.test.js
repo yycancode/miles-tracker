@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { withApp, addAccountsAndCards, addExpense } from './browser.js';
+import { withApp, addAccountsAndCards, addExpense, openCard } from './browser.js';
 
 test('caps, paying a bill, editing and search', { timeout: 60000 }, () => withApp(async (app) => {
   await app.go('miles');
@@ -13,13 +13,13 @@ test('caps, paying a bill, editing and search', { timeout: 60000 }, () => withAp
   await addExpense(app, '88.80', { how: 'online', payWith: 'Citi Rewards' });
   await addExpense(app, '120', { daysAgo: 40, merchant: 'Older' });
   await addExpense(app, '12.50', { payWith: 'Cash', merchant: 'Hawker' });
-  assert.match(await app.go('miles'), /Cap used/);
+  assert.match(await openCard(app, 'UOB Preferred'), /Cap used/);
 
   await app.go('accounts');
   await app.run(`[...document.querySelectorAll('.bill')].find((x) => x.textContent.includes('120.00')).querySelector('.btn').click(); await tick(); if (top().querySelector('.amount').value !== '120.00') throw Error('Wrong amount'); btn('Save').click();`);
   assert.match(await app.go('accounts'), /4,880\.50/);
   assert.match(await app.go('transactions'), /Payment to UOB Preferred Visa/);
-  assert.match(await app.go('miles'), /Paid/);
+  assert.match(await openCard(app, 'UOB Preferred', 'statements'), /Paid/);
 
   await app.go('transactions');
   assert.equal(await app.run(`return document.querySelectorAll('main img, main b').length`), 0);
@@ -70,7 +70,7 @@ test('a card set to pay on its statement date can be paid that day', { timeout: 
   assert.doesNotMatch(await app.go('accounts'), /Ready to pay/);
   assert.match(await app.go('accounts'), /Bills\s+S\$920\.00/);
   await addExpense(app, '5');
-  assert.match(await app.go('miles'), /S\$5\.00 left to pay/);
+  assert.match(await openCard(app, 'UOB Preferred'), /S\$5\.00 left to pay/);
   assert.deepEqual(app.errors, []);
 }));
 
@@ -82,8 +82,8 @@ test('fast entry: keypad sums, steps, own categories, suggestions, favourites an
   await app.run(`document.getElementById('add').click(); await tick();
     for (const k of ['1', '2', '.', '5', '+', '3', '×', '2']) btn(k).click();
     if (!top().querySelector('.sum').textContent.includes('18.50')) throw Error('Sum: ' + top().querySelector('.sum').textContent);
-    btn('Done').click(); choose('Dining'); choose('Kopi'); choose('UOB PRVI'); set('Merchant', 'Ya Kun'); btn('Save').click(); await tick();`);
-  assert.match(await app.go('transactions'), /Kopi\s+Ya Kun\s+UOB PRVI Miles\s+S\$18\.50/);
+    btn('Done').click(); choose('Kopi'); choose('UOB PRVI'); set('Merchant', 'Ya Kun'); btn('Save').click(); await tick();`);
+  assert.match(await app.go('transactions'), /Ya Kun\s+Kopi · UOB PRVI Miles\s+S\$18\.50/);
   assert.match(await app.go('stats'), /100%\s+Dining\s+S\$18\.50/);
   assert.match(await app.go('category/dining'), /Kopi\s+S\$18\.50/);
   // A suggestion fills in the category and card; then save it as a favourite that repeats monthly.
@@ -153,7 +153,7 @@ test('miles finder adds place and card miles, and records the purchase', { timeo
   const text = await app.run(`set('Where', 'pelago:kris'); set('Amount', '100'); set('Miles per', '5'); return text()`);
   assert.match(text, /KrisFlyer miles\s+500/); assert.match(text, /Estimated total\s+6[0-9]{2}/);
   await app.run(`btn('Record this purchase').click(); await tick(); btn('Save').click(); await tick();`);
-  assert.match(await app.go('transactions'), /Flights & hotels\s+Pelago\s+UOB PRVI Miles\s+S\$100\.00/);
+  assert.match(await app.go('transactions'), /Pelago\s+Flights & hotels · UOB PRVI Miles\s+S\$100\.00/);
   assert.match(await app.run(`location.hash = 'finder'; await tick(); set('Where', 'heymax:voucher'); return text()`), /Max Miles\s+100/);
   assert.deepEqual(app.errors, []);
 }));
