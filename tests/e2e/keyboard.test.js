@@ -42,9 +42,9 @@ test('messages are visible, and everything works with a keyboard', { timeout: 60
   await app.run(`set('Name', 'Snacks'); btn('Save').click(); await tick();`);
   assert.equal(await focused(app), 'New Category');
 
-  // The amount stays visible above the keypad on a short screen.
+  // The amount stays in view beside the keypad on a phone held sideways.
   await app.size(844, 390); await app.run(`document.getElementById('add').click(); await tick();`);
-  assert.ok(await app.run(`const a = top().querySelector('.amount').getBoundingClientRect(); return a.bottom <= top().querySelector('.dock').getBoundingClientRect().top + 1`));
+  assert.ok(await app.run(`const a = top().querySelector('.amount'); const r = a.getBoundingClientRect(); const d = top().querySelector('.dock').getBoundingClientRect(); return [r.top + 2, r.bottom - 2].every((y) => document.elementFromPoint(r.left + 9, y) === a) && r.right <= d.left + 1 && d.bottom <= innerHeight`));
   await app.run(`btn('Cancel').click(); await tick();`);
 
   // Category names have room on an iPad held upright, and large text doesn't spill sideways.

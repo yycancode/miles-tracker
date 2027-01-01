@@ -17,9 +17,9 @@ test('a usual expense takes the amount and three taps, and another can follow', 
   await addAccountsAndCards(app);
   await app.run(`document.getElementById('add').click(); await tick(); for (const k of ['1', '2']) btn(k).click(); [...top().querySelectorAll('.often .cat-key')][1].click(); await tick(); [...top().querySelectorAll('.choice')][0].querySelector('input').click(); btn('Save').click(); await tick();`);
   assert.deepEqual(await openSheets(app), []);
-  assert.match(await app.go('transactions'), /S\$12\.00/);
+  assert.match(await app.go('transactions'), /12\.00/);
   // Save and Add Another keeps the day.
-  await app.run(`document.getElementById('add').click(); await tick(); set(top().querySelector('.amount'), '7'); btn('Yesterday').click(); btn('Save and Add Another').click(); await tick();`);
+  await app.run(`document.getElementById('add').click(); await tick(); set(top().querySelector('.amount'), '7'); btn('Yesterday').click(); btn('Save and Add').click(); await tick();`);
   assert.deepEqual(await openSheets(app), ['Add Entry']);
   assert.deepEqual(await app.run(`const d = await import('/js/domain/dates.js'); return [top().querySelector('.amount').value, ctl('Date').value === d.addDays(d.today(), -1), document.activeElement.className]`), ['', true, 'amount']);
   await app.run(`btn('Cancel').click(); await tick();`);
@@ -54,17 +54,17 @@ test('movement follows the Reduce Motion setting, and back returns to your place
     await app.go('transactions'); await app.sleep(500);
     const sheet = await app.run(`document.getElementById('add').click(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const n = ${running}; btn('Cancel').click(); return n`); await app.sleep(500);
     await app.go('miles'); await app.sleep(100);
-    const page = await app.run(`document.querySelector('.face').click(); await new Promise((r) => setTimeout(r, 150)); return ${running}`); await app.sleep(500);
+    const page = await app.run(`document.querySelector('.card-row').click(); await new Promise((r) => setTimeout(r, 150)); return ${running}`); await app.sleep(500);
     return [sheet > 0, page > 0];
   };
   assert.deepEqual(await moves(), [false, false]);
   await app.colours('light', 'no-preference');
   assert.deepEqual(await moves(), [true, true]);
   // Scroll down, open a card, and come back to the same place.
-  await app.size(390, 500); await app.go('miles'); await app.sleep(500);
+  await app.size(390, 320); await app.go('miles'); await app.sleep(500);
   const at = await app.run(`window.scrollTo(0, 120); await new Promise((r) => setTimeout(r, 200)); return scrollY`);
   assert.ok(at > 50);
-  await app.run(`document.querySelectorAll('.face')[1].click()`); await app.sleep(600); assert.equal(await app.run('return scrollY'), 0);
+  await app.run(`document.querySelectorAll('.card-row')[1].click()`); await app.sleep(600); assert.equal(await app.run('return scrollY'), 0);
   await app.run(`document.querySelector('#back button').click()`); await app.sleep(600); assert.equal(await app.run('return scrollY'), at);
   assert.deepEqual(app.errors, []);
 }));
@@ -96,10 +96,10 @@ test('text has enough contrast in light and dark', { timeout: 60000 }, () => wit
     const rgba = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
     const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3]));
     const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
-    const base = (el) => { const up = []; for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); const c = e.classList.contains('face') ? s.getPropertyValue('--card') : s.backgroundColor; up.push(rgba(c)); if (e.localName === 'dialog') break; } return up.reverse().reduce((b, c) => over(c, b), [255, 255, 255]); };
+    const base = (el) => { const up = []; for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); const c = s.backgroundColor; up.push(rgba(c)); if (e.localName === 'dialog') break; } return up.reverse().reduce((b, c) => over(c, b), [255, 255, 255]); };
     const root = top() === document ? document.body : top(); const out = [];
     for (const el of root.querySelectorAll('*')) {
-      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || !el.checkVisibility({ opacityProperty: true }) || el.closest('.cell, option, :disabled')) continue;
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || !el.checkVisibility({ opacityProperty: true }) || el.closest('.cell, option, svg, :disabled')) continue;
       const s = getComputedStyle(el); const b = base(el); const f = over(rgba(s.color), b); const [x, y] = [lum(f), lum(b)].sort((p, q) => q - p); const ratio = (x + .05) / (y + .05);
       const large = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.66 && s.fontWeight >= 700);
       if (ratio < (large ? 3 : 4.5)) out.push(ratio.toFixed(2) + ' ' + el.textContent.trim().slice(0, 30));
@@ -110,26 +110,26 @@ test('text has enough contrast in light and dark', { timeout: 60000 }, () => wit
     await app.colours(mode);
     for (const view of ['transactions', 'stats', 'accounts', 'miles', 'more', 'finder', `card/${card}`, 'category/groceries']) { await app.go(view); assert.deepEqual(await app.run(weak), [], `${view} in ${mode}`); }
     await app.run(`document.getElementById('add').click(); await tick(); set(top().querySelector('.amount'), '5');`); assert.deepEqual(await app.run(weak), [], `keypad in ${mode}`);
-    await app.run(`btn('Done').click(); await tick();`); assert.deepEqual(await app.run(weak), [], `categories in ${mode}`);
-    await app.run(`pick('Paid With'); await tick();`); assert.deepEqual(await app.run(weak), [], `cards in ${mode}`);
+    await app.run(`btn('Next').click(); await tick();`); assert.deepEqual(await app.run(weak), [], `categories in ${mode}`);
+    await app.run(`pick('Account'); await tick();`); assert.deepEqual(await app.run(weak), [], `cards in ${mode}`);
     await app.run(`btn('Cancel').click(); await tick();`);
   }
 }));
 
 test('a category can be added while adding an entry, without losing it', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app);
-  await app.run(`document.getElementById('add').click(); await tick(); for (const k of ['9', '.', '5']) btn(k).click(); btn('Done').click(); await tick(); btn('New Category').click(); await tick();
+  await app.run(`document.getElementById('add').click(); await tick(); for (const k of ['9', '.', '5']) btn(k).click(); btn('Next').click(); await tick(); btn('New Category').click(); await tick();
     const box = top().querySelector('[name=icon]').closest('[role=radiogroup]').getBoundingClientRect(); const spots = [...top().querySelectorAll('[name=icon]')].map((x) => x.getBoundingClientRect());
     if (box.width < 300 || spots.some((r) => r.width < 44 || r.height < 44 || r.bottom > box.bottom + 1) || new Set(spots.map((r) => Math.round(r.left) + ',' + Math.round(r.top))).size !== spots.length) throw Error('icon choices overlap');
     set('Name', 'Pet food'); if (ctl('Counts for Miles').value !== 'dining') throw Error('guess: ' + ctl('Counts for Miles').value);
     set('Counts for Miles', 'shopping'); top().querySelector('[name=icon][value=pet]').click(); top().querySelector('[name=tone][value=teal]').click(); btn('Save').click(); await tick();`);
   assert.deepEqual(await app.run(`return [top().querySelector('.amount').value, top().querySelector('[data-panel=category] .name').textContent, top().querySelector('[data-panel=category] .tile').classList.contains('tone-teal'), top().querySelector('[data-panel=account]').getAttribute('aria-expanded')]`), ['9.5', 'Pet food', true, 'true']);
   await app.run(`btn('Save').click(); await tick();`);
-  assert.match(await app.go('transactions'), /Pet food\s+UOB Preferred Visa\s+S\$9\.50/);
+  assert.match(await app.go('transactions'), /Pet food\s+UOB Preferred Visa\s+9\.50/);
   await app.reload();
   assert.deepEqual(await app.run(`const c = JSON.parse(localStorage['mmt.data']).categories.find((x) => x.name === 'Pet food'); return [c.icon, c.tone, c.milesType]`), ['pet', 'teal', 'shopping']);
   // It shows in Stats with the same colour.
-  await app.go('stats'); assert.ok(await app.run(`return !!document.querySelector('.pie .tone-teal') && !!document.querySelector('.breakdown .tile.tone-teal')`));
+  await app.go('stats'); assert.ok(await app.run(`return !!document.querySelector('.pie .tone-teal') && !!document.querySelector('.breakdown .badge.tone-teal')`));
   assert.deepEqual(app.errors, []);
 }));
 
@@ -142,7 +142,7 @@ test('a card shows only what’s late as overdue, and the budget row opens budge
     return money(model().cards.find((c) => c.id === citi).statements.filter((s) => s.status === 'overdue').reduce((n, s) => n + s.remainingCents, 0));`);
   const page = await app.go('accounts');
   assert.ok(page.includes(`${late} overdue`), `${late}: ${page}`);
-  await app.go('transactions'); await app.run(`[...document.querySelectorAll('.notice')].find((x) => x.textContent.startsWith('Budget')).click(); await tick();`);
+  await app.go('transactions'); await app.run(`[...document.querySelectorAll('.status a')].find((x) => x.textContent.startsWith('Budget')).click(); await tick();`);
   assert.equal(await app.run(`return btn('Budget').getAttribute('aria-pressed')`), 'true');
   assert.deepEqual(app.errors, []);
 }));

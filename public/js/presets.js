@@ -52,7 +52,7 @@ const MM = 'https://mainlymiles.com';
 
 export const PRESETS = [
   {
-    id: 'uob-pv', name: 'UOB Preferred Visa', color: '#1f3f77',
+    id: 'uob-pv', name: 'UOB Preferred Visa', picture: 'uob-pv.jpg', color: '#1f3f77',
     sources: [`${ML}/03/29/review-uob-preferred-platinum-visa-card/`, `${MM}/review/uob-preferred-visa`],
     notes: ['Formerly UOB Preferred Platinum Visa.', 'Tapping the physical card earns only the base rate. Use your phone or watch.',
       'Bus and MRT fares are assumed to share the phone tap cap and are rounded on the monthly total.',
@@ -67,7 +67,7 @@ export const PRESETS = [
       ] },
   },
   {
-    id: 'citi-rewards', name: 'Citi Rewards Mastercard', color: '#0d6a8b',
+    id: 'citi-rewards', name: 'Citi Rewards Mastercard', picture: 'citi-rewards.jpg', color: '#0d6a8b',
     sources: [`${ML}/12/21/review-citi-rewards-credit-card/`],
     notes: ['The cap resets with your statement, so the statement day must be right.',
       'The reviews don’t say whether the cap goes by transaction or posting date. Posting date is assumed.',
@@ -91,7 +91,7 @@ export const PRESETS = [
       bonuses: [{ id: 'online', name: 'Online', rate: 2, capId: 'online', methods: ['online', 'inapp'], categories: '*', except: [] }] },
   },
   {
-    id: 'hsbc-revo', name: 'HSBC Revolution', color: '#a3302b',
+    id: 'hsbc-revo', name: 'HSBC Revolution', picture: 'hsbc-revo.jpg', color: '#a3302b',
     sources: [`${MM}/review/hsbc-revo`],
     notes: ['Miles use the KrisFlyer rate of 3 points to 1 mile, so the advertised 4 mpd works out to about 3.33. For partners at 2.5 points, change the conversion to 5 points = 2 miles.',
       'Physical card payments are assumed to be tapped. Inserting the chip earns only the base rate.',
@@ -103,18 +103,18 @@ export const PRESETS = [
         categories: ['dining', 'delivery', 'fashion', 'shopping', 'ride', 'travel'], except: [] }] },
   },
   {
-    id: 'uob-prvi', name: 'UOB PRVI Miles', color: '#3c3a6e',
+    id: 'uob-prvi', name: 'UOB PRVI Miles', picture: 'uob-prvi.jpg', color: '#3c3a6e',
     sources: [`${MM}/2026/10/09/uob-prvi-miles-review-2026/`],
     notes: ['Spend in IDR, MYR, THB or VND earns 3 mpd. Enter the exact miles on those expenses.',
       'Foreign charges processed in Singapore earn the local rate.'],
     rules: { ...common, pointName: 'UNI$', base: { local: 0.7, foreign: 1.2 }, ratio: { points: 1, miles: 2 } },
   },
   {
-    id: 'uob-ladys', name: 'UOB Lady’s Card', ...LADYS,
+    id: 'uob-ladys', name: 'UOB Lady’s Card', picture: 'uob-ladys.jpg', ...LADYS,
     rules: { ...common, pointName: 'UNI$', base: { local: 0.2, foreign: 0.2 }, ratio: { points: 1, miles: 2 }, ...chosen(1, 100000) },
   },
   {
-    id: 'uob-ladys-solitaire', name: 'UOB Lady’s Solitaire Card', ...LADYS, color: '#3b3338',
+    id: 'uob-ladys-solitaire', name: 'UOB Lady’s Solitaire Card', picture: 'uob-ladys-solitaire.jpg', ...LADYS, color: '#3b3338',
     rules: { ...common, pointName: 'UNI$', base: { local: 0.2, foreign: 0.2 }, ratio: { points: 1, miles: 2 }, ...chosen(2, 75000) },
   },
   {
@@ -123,7 +123,7 @@ export const PRESETS = [
     rules: { ...common, pointName: 'DBS Points', base: { local: 0.65, foreign: 1.1 }, ratio: { points: 1, miles: 2 }, blockCents: 1 },
   },
   {
-    id: 'citi-pm', name: 'Citi PremierMiles', color: '#22604f',
+    id: 'citi-pm', name: 'Citi PremierMiles', picture: 'citi-pm.jpg', color: '#22604f',
     sources: [`${MM}/2026/04/29/citi-premiermiles-card-review-2026/`], notes: ['Citi Miles don’t expire while the card is active.'],
     rules: { ...common, pointName: 'Citi Miles', base: { local: 1.2, foreign: 2.2 }, ratio: { points: 1, miles: 1 },
       blockCents: 100, pointRounding: 'nearest' },

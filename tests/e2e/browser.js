@@ -21,12 +21,12 @@ async function until(what, fn) {
 const IN_PAGE = `
 const top = () => [...document.querySelectorAll('dialog[open]')].at(-1) || document;
 const tick = () => new Promise((r) => setTimeout(r, 60));
-const btn = (t) => { const b = [...top().querySelectorAll('button')].find((x) => x.textContent.trim() === t); if (!b) throw Error('No button: ' + t); return b; };
+const btn = (t) => { const b = [...top().querySelectorAll('button')].find((x) => x.textContent.trim() === t || (x.querySelector('small') && x.firstElementChild.textContent === t)); if (!b) throw Error('No button: ' + t); return b; };
 const ctl = (l) => { const e = [...top().querySelectorAll('label')].find((x) => x.textContent.trim().startsWith(l)); if (!e) throw Error('No field: ' + l); return e.htmlFor ? document.getElementById(e.htmlFor) : e.querySelector('input'); };
 const set = (l, v) => { const e = typeof l === 'string' ? ctl(l) : l; e.value = v; for (const n of ['input', 'change']) e.dispatchEvent(new Event(n, { bubbles: true })); };
 const pick = (l) => { const b = [...top().querySelectorAll('.pick')].find((x) => x.textContent.startsWith(l)); if (!b) throw Error('No row: ' + l); if (b.getAttribute('aria-expanded') === 'false') b.click(); };
 const choose = (t) => { const e = [...top().querySelectorAll('.choice, .cat-key')].find((x) => x.textContent.includes(t)); if (!e) throw Error('No choice: ' + t); (e.querySelector('input') || e).click(); };
-const text = () => document.querySelector('main').innerText;`;
+const text = () => document.querySelector('.page').innerText;`;
 
 export async function withApp(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'miles-e2e-'));
@@ -107,5 +107,5 @@ export const addExpense = (app, amount, { merchant = 'Shop', daysAgo = 0, how = 
   set(top().querySelector('.amount'), '${amount}'); set('Merchant', ${JSON.stringify(merchant)}); set('Date', d.addDays(d.today(), ${-daysAgo}));
   top().querySelector('[name=method][value=${how}]').click();
   ${category ? `pick('Category'); choose('${category}');` : ''}
-  pick('Paid With'); choose('${payWith}');
+  pick('Account'); choose('${payWith}');
   ${save ? `btn('Save').click(); if (document.querySelector('dialog[open]')) throw Error(top().querySelector('.error').textContent);` : ''}`);

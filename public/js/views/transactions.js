@@ -1,7 +1,7 @@
-import { h, icon, input, select, empty, button, iconButton, tabs, bar, tile } from '../ui.js';
+import { h, input, select, empty, button, iconButton, tabs, bar } from '../ui.js';
 import { model, store } from '../model.js';
-import { money } from '../domain/money.js';
-import { monthOf, addMonths, addDays, weeksOf, showMonthShort, showDay } from '../domain/dates.js';
+import { money, plain } from '../domain/money.js';
+import { monthOf, addMonths, addDays, diffDays, weeksOf, showMonthShort, showDay } from '../domain/dates.js';
 import { flow, billsToPay } from '../domain/ledger.js';
 import { backupDue } from '../store.js';
 import { period, monthNav, swipe, flowTotals, dayGroups, title } from './shared.js';
@@ -20,17 +20,16 @@ const short = (c) => { const n = Math.abs(c) / 100; return (c < 0 ? '−' : '') 
 export function transactions(redraw) {
   const m = model();
   if (!m.accounts.length && !m.debits.length && !m.cards.length && !m.txns.length) return welcome();
-  const actions = [iconButton('search', view.search ? 'Close search' : 'Search', () => { view.search = !view.search; view.text = ''; redraw(); document.querySelector('#main [type=search]')?.focus(); }, { 'aria-pressed': String(view.search) }),
-    iconButton('star', 'Favourites', () => openFavourites())];
-  if (view.search) return { actions, body: search(m) };
+  const left = [iconButton('search', view.search ? 'Close search' : 'Search', () => { view.search = !view.search; view.text = ''; redraw(); document.querySelector('#main [type=search]')?.focus(); }, { 'aria-pressed': String(view.search) })];
+  const actions = [iconButton('star', 'Favourites', () => openFavourites())];
+  if (view.search) return { left, actions, title: 'Search', tab: 'transactions', body: search(m) };
   const yearly = view.tab === 'monthly';
   const year = period.value.slice(0, 4);
   const shown = m.txns.filter((t) => (yearly ? t.date.slice(0, 4) === year : monthOf(t.date) === period.value));
   const body = { daily, calendar, weekly, monthly }[view.tab](m, shown, redraw);
-  return { actions, body: [notices(m),
-    swipe(h('div', { class: 'ledger' }, monthNav(redraw, yearly ? 12 : 1, yearly ? year : undefined),
-      tabs('View', [['daily', 'Daily'], ['calendar', 'Calendar'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], view.tab, (v) => { view.tab = v; redraw(); }),
-      flowTotals(shown), body), redraw, yearly ? 12 : 1)] };
+  return { left, actions, month: monthNav(redraw, yearly ? 12 : 1, yearly ? year : undefined),
+    tabs: tabs('View', [['daily', 'Daily'], ['calendar', 'Calendar'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], view.tab, (v) => { view.tab = v; redraw(); }),
+    body: swipe(h('div', { class: 'ledger' }, h('div', { class: 'summary' }, flowTotals(shown, m), status(m), notices(m)), body), redraw, yearly ? 12 : 1) };
 }
 
 const welcome = () => h('div', { class: 'welcome' }, h('h2', {}, 'Start With a Card or Account'),
@@ -38,19 +37,21 @@ const welcome = () => h('div', { class: 'welcome' }, h('h2', {}, 'Start With a C
   h('div', { class: 'row' }, button('Add Card', () => openCard(), 'primary'), button('Add Account', () => openAccount())),
   h('p', { class: 'hint' }, 'On iPhone or iPad, add this app to your Home Screen before entering anything. Data is saved only on this device. To bring data from another device, import a backup under More. To bring in past spending from Money Manager, use Import Entries there.'));
 
-function notices(m) {
-  const { ready } = billsToPay(m.cards);
+/** One line under the totals: what's left of the budget, and the next bill. */
+function status(m) {
+  const { ready } = billsToPay(m.cards); const next = ready[0]?.statement;
   const limit = m.budgets.find((b) => b.category === '_total')?.limitCents;
   const spent = flow(m.txns.filter((t) => monthOf(t.date) === period.value)).spent;
-  const go = icon('right');
-  const rows = [
-    ready.length > 0 && h('a', { class: 'notice', href: '#accounts' }, tile(['calendar', 'indigo']), h('span', { class: 'grow' }, `${ready.length} ${ready.length === 1 ? 'bill' : 'bills'} ready to pay`), h('strong', { class: 'num' }, money(ready.reduce((n, b) => n + b.statement.remainingCents, 0))), go),
-    limit && view.tab !== 'monthly' && h('a', { class: 'notice', href: '#stats', onclick: showBudget }, tile(['budget', 'purple']), h('span', { class: 'bar-row' }, h('span', { class: 'between' }, h('span', {}, 'Budget'), h('span', { class: `num ${spent > limit ? 'warn' : ''}` }, spent > limit ? `${money(spent - limit)} over` : `${money(limit - spent)} left`)), bar(spent / limit, 'Monthly budget used', spent > limit ? 'over' : '')), icon('right')),
-    ...chaseNotices(m),
-    backupDue(store.state, store.meta) && h('div', { class: 'notice' }, tile(['insurance', 'grey']), h('span', { class: 'grow' }, 'No backup for over a week'), button('Back Up', exportBackup, 'small')),
+  const late = ready.some((b) => diffDays(m.today, b.statement.dueDate) < 0);
+  const cells = [
+    limit && view.tab !== 'monthly' && h('a', { href: '#stats', onclick: showBudget }, h('span', {}, 'Budget'), h('strong', { class: `num ${spent > limit ? 'warn' : ''}` }, spent > limit ? `${money(spent - limit)} over` : `${money(limit - spent)} left`), bar(spent / limit, 'Monthly budget used', spent > limit ? 'over' : '')),
+    next && h('a', { href: '#accounts' }, h('span', { class: late ? 'warn' : '' }, late ? 'Overdue' : ready.length > 1 ? `${ready.length} Bills` : `Pay by ${showDay(next.dueDate).split(', ')[1]}`), h('strong', { class: 'num' }, money(ready.reduce((n, b) => n + b.statement.remainingCents, 0)))),
   ].filter(Boolean);
-  return rows.length > 0 && h('div', { class: 'list summary' }, rows);
+  return cells.length > 0 && h('div', { class: 'status' }, cells);
 }
+
+const notices = (m) => [...chaseNotices(m),
+  backupDue(store.state, store.meta) && h('div', { class: 'notice' }, h('span', { class: 'grow' }, 'No backup for over a week'), button('Back Up', exportBackup, 'small'))];
 
 const addFirst = (m) => empty(m.txns.length ? 'Nothing recorded in this period.' : 'Nothing recorded yet.', button('Add Entry', () => openTxn(), 'primary'));
 const daily = (m, shown) => (shown.length ? dayGroups(shown, m) : addFirst(m));
@@ -70,7 +71,7 @@ function calendar(m, shown, redraw) {
   list.length ? dayGroups(list, m) : h('p', { class: 'muted' }, `Nothing recorded on ${showDay(day)}.`), button('Add Entry for This Day', () => openTxn(null, { date: day }))];
 }
 
-const sums = (txns) => { const f = flow(txns); return !f.income && !f.spent ? h('span', { class: 'num muted' }, money(0)) : h('span', { class: 'sums num' }, h('span', { class: f.income ? 'in' : 'muted' }, money(f.income)), h('span', { class: f.spent ? 'out' : 'muted' }, money(f.spent)), h('small', {}, money(f.net))); };
+const sums = (txns) => { const f = flow(txns); return !f.income && !f.spent ? h('span', { class: 'num muted' }, plain(0)) : h('span', { class: 'sums num' }, h('span', { class: f.income ? 'in' : 'muted' }, plain(f.income)), h('span', { class: f.spent ? 'out' : 'muted' }, plain(f.spent)), h('small', {}, plain(f.net))); };
 
 function weekly(m) {
   const weeks = weeksOf(period.value).reverse().map(([from, to]) => ({ from, to, list: m.txns.filter((t) => t.date >= from && t.date <= to) }));
@@ -98,7 +99,7 @@ function search(m) {
       && (!view.category || t.category === view.category || (t.category && m.book.root(t.category) === view.category))
       && (!q || `${title(t, m)} ${t.note || ''} ${m.name(t.accountId)} ${t.category ? m.book.fullName(t.category) : ''} ${(Math.abs(t.amountCents) / 100).toFixed(2)}`.toLowerCase().includes(q)))
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
-    out.replaceChildren(h('p', { class: 'muted' }, `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}`), rows.length ? flowTotals(rows) : empty('No entries match.'),
+    out.replaceChildren(h('p', { class: 'muted' }, `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}`), rows.length ? flowTotals(rows, m) : empty('No entries match.'),
       ...dayGroups(rows.slice(0, limit), m, { withMonth: true }), ...(rows.length > limit ? [button('Show More', () => { limit += PAGE; draw(); }, 'wide')] : []));
   };
   const pick = (key, options, label) => select(options, view[key], { 'aria-label': label, onchange: (e) => { view[key] = e.target.value; limit = PAGE; draw(); } });

@@ -1,4 +1,4 @@
-import { h, icon, iconButton, toast } from './ui.js';
+import { h, icon, iconButton, toast, setTextSize } from './ui.js';
 import { store, addDueEntries } from './model.js';
 import { today } from './domain/dates.js';
 import { transactions } from './views/transactions.js';
@@ -18,7 +18,7 @@ const PAGES = { account, card: cardPage, statements: statementsPage, category, c
 const MOVED = { home: 'transactions', expenses: 'transactions', cards: 'miles', budget: 'stats', settings: 'more' };
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
-const top = { title: document.getElementById('title'), back: document.getElementById('back'), actions: document.getElementById('actions'), small: document.getElementById('bar-title') };
+const top = { title: document.getElementById('title'), back: document.getElementById('back'), actions: document.getElementById('actions'), month: document.getElementById('month'), tabs: document.getElementById('tabs') };
 
 nav.append(...Object.entries(TABS).map(([id, [name]]) => h('a', { href: `#${id}`, 'data-id': id }, icon(id), h('span', {}, name))));
 document.getElementById('add').append(icon('plus'), h('span', {}, 'Add Entry'));
@@ -37,14 +37,14 @@ function render() {
   const name = view.title || TABS[id][0];
   const key = document.activeElement?.dataset?.key;
   document.title = `${name} · Miles & Money`;
-  top.title.textContent = name; top.small.textContent = name;
-  // Screens opened from a tab use the small title in the bar, as iPhone apps do.
-  document.body.classList.toggle('inner', !!view.back);
-  top.back.replaceChildren(...(view.back ? [iconButton('left', `Back to ${TABS[view.back]?.[0] || 'card'}`, () => { location.hash = view.back; })] : []));
+  top.title.textContent = name;
+  // Where the month is the heading, the screen's own name is still there for screen readers.
+  top.title.classList.toggle('sr', !!view.month); top.month.replaceChildren(...(view.month ? [view.month] : [])); top.tabs.replaceChildren(...(view.tabs ? [view.tabs] : []));
+  top.back.replaceChildren(...(view.back ? [iconButton('left', `Back to ${TABS[view.back]?.[0] || 'card'}`, () => { location.hash = view.back; })] : view.left || []));
   top.actions.replaceChildren(...(view.actions || []));
   for (const a of nav.children) { if (a.dataset.id === (view.tab || view.back || id)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   main.replaceChildren(...[view.body].flat(Infinity).filter(Boolean));
-  if (key) main.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+  if (key) document.querySelector(`.page [data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
 function catchUp() { try { addDueEntries(); } catch (e) { toast(e.message); } }
 
@@ -61,10 +61,9 @@ window.addEventListener('hashchange', () => {
   document.documentElement.dataset.move = level > was ? 'in' : 'out';
   document.startViewTransition(show).finished.finally(() => { delete document.documentElement.dataset.move; });
 });
-// The large title moves up into the bar as you scroll.
-new IntersectionObserver(([e]) => document.body.classList.toggle('scrolled', !e.isIntersecting), { rootMargin: '-52px 0px 0px 0px' }).observe(top.title);
 window.addEventListener('storage', (e) => { if (store.isOurs(e.key)) store.refresh(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && day !== today()) { day = today(); catchUp(); render(); } });
+setTextSize(store.meta.size);
 catchUp();
 store.subscribe(render);
 render();

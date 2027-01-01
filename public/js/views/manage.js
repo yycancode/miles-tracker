@@ -18,13 +18,12 @@ export function categories(redraw) {
     attempt(() => store.put(...order.flatMap((c, n) => (c.order === n ? [] : ['categories', { ...c, order: n }]))));
   };
   const row = (c, i, list, sub) => h('li', { class: `item ${sub ? 'sub-item' : ''}` },
-    h('button', { type: 'button', class: 'grow plain', onclick: () => openCategory(c) }, tile(categoryLook(c.id, book), sub ? 'small' : ''), h('span', {}, c.name, c.hidden && h('small', {}, 'Hidden'))),
+    h('button', { type: 'button', class: 'grow plain', onclick: () => openCategory(c) }, tile(categoryLook(c.id, book)), h('span', {}, c.name, c.hidden && h('small', {}, 'Hidden'))),
     iconButton('up', `Move ${c.name} up`, move(list, i, -1), { disabled: i === 0, 'data-key': `up-${c.id}` }), iconButton('down', `Move ${c.name} down`, move(list, i, 1), { disabled: i === list.length - 1, 'data-key': `down-${c.id}` }));
   const top = book.top(kind, true);
-  return { title: 'Categories', back: 'more', body: [
-    tabs('Kind', [['expense', 'Expenses'], ['income', 'Income']], kind, (v) => { kind = v; redraw(); }, 'switcher'),
+  return { title: 'Categories', back: 'more', tabs: tabs('Kind', [['expense', 'Expenses'], ['income', 'Income']], kind, (v) => { kind = v; redraw(); }), body: [
     !top.length ? empty(kind === 'income' ? 'No income categories yet.' : 'No categories yet. Add your own, such as Hawker or Groceries.') : h('ul', { class: 'list' }, top.flatMap((c, i) => { const subs = book.children(c.id, true); return [row(c, i, top, false), ...subs.map((x, n) => row(x, n, subs, true))]; })),
-    button('New Category', () => openCategory(null, { wanted: kind }), 'primary')] };
+    h('div', { class: 'toolbar' }, button('New Category', () => openCategory(null, { wanted: kind }), 'primary'))] };
 }
 
 /** Adds or edits a category. `wanted` sets the kind and name for a new one, and `onDone` gets its id. */
@@ -80,10 +79,10 @@ export function openCategory(c, { wanted = kind, onDone } = {}) {
 const describe = (t, m) => [t.amountCents ? money(t.amountCents) : 'Amount not set', t.type === 'transfer' ? `${m.name(t.accountId)} to ${m.name(t.toId)}` : m.name(t.accountId)].join(', ');
 
 /** Favourites as a quick list: tap to start an entry from one. */
-export function openFavourites() {
+export function openFavourites(use = (template) => openTxn(null, template)) {
   const m = model();
   const ref = sheet({ title: 'Favourites', body: m.favourites.length
-    ? [h('ul', { class: 'list' }, m.favourites.map((f) => h('li', {}, h('button', { type: 'button', class: 'item', onclick: () => { ref.close(); openTxn(null, f.template); } }, h('span', { class: 'grow' }, h('strong', {}, f.name), h('small', {}, describe(f.template, m))))))), h('a', { href: '#favourites', onclick: () => ref.close() }, 'Edit Favourites')]
+    ? [h('ul', { class: 'list' }, m.favourites.map((f) => h('li', {}, h('button', { type: 'button', class: 'item', onclick: () => { ref.close(); use(f.template); } }, h('span', { class: 'grow' }, h('strong', {}, f.name), h('small', {}, describe(f.template, m))))))), h('a', { href: '#favourites', onclick: () => ref.close() }, 'Edit Favourites')]
     : h('p', {}, 'No favourites yet. While adding an entry, open More Options and choose Save as Favourite.') });
 }
 export function favourites() {

@@ -14,7 +14,7 @@ describe('nothing overflows sideways', { concurrency: 2 }, () => SIZES.forEach((
   await app.run(`pick('Split With'); await tick(); for (const n of ['Ben', 'Siti with a longer name', 'Wei']) { set(top().querySelector('.add-row input'), n); btn('Add').click(); } btn('Done').click(); btn('Save').click(); await tick();`);
   const friend = await app.run(`return JSON.parse(localStorage['mmt.data']).accounts.find((a) => a.name === 'Ben').id`);
   await app.go('stats');
-  await app.run(`btn('Budget').click(); btn('Set Budgets').click(); set('Everything', '700'); btn('Save').click(); await tick(); btn('Month').click();`);
+  await app.run(`btn('Budget').click(); btn('Set Budgets').click(); set('Everything', '700'); btn('Save').click(); await tick(); btn('Expenses').click();`);
   await app.run(`document.querySelectorAll('.toast').forEach((x) => x.remove())`);
   const card = await app.run(`return JSON.parse(localStorage['mmt.data']).cards[0].id`);
   const check = async (name) => { await app.shot(name); assert.ok(await app.overflow() <= 0, `${name} overflows`); };

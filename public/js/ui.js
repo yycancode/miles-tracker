@@ -61,15 +61,22 @@ export const bar = (fraction, label, tone = '') => h('div', { class: `meter ${to
   'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(Math.min(1, Math.max(0, fraction)) * 100) },
 h('div', { vars: { width: `${Math.min(100, Math.max(0, fraction * 100))}%` } }));
 
-/** A category or account icon on a coloured tile. The text beside it says what it is. */
+/** Sets the size of all text on this device. */
+export const SIZES = [['s', 'Small'], ['', 'Standard'], ['l', 'Large'], ['xl', 'Extra Large']];
+export const setTextSize = (size) => { if (size && SIZES.some(([k]) => k === size)) document.documentElement.dataset.size = size; else delete document.documentElement.dataset.size; };
+
+/** A category or account icon in its colour. The text beside it says what it is. */
 export const tile = ([name, tone], cls = '') => h('span', { class: `tile tone-${tone} ${cls}`, 'aria-hidden': 'true' }, icon(name));
-/** A small picture of a card in its own colour. */
-export const miniCard = (color) => h('span', { class: 'mini', vars: { '--card': color }, 'aria-hidden': 'true' });
+/** A card drawn in its own colour, for cards without a picture. The large one carries the card's name. */
+const drawnCard = (preset, cls) => h('span', { class: `art drawn ${cls}`, vars: { '--card': preset.color }, 'aria-hidden': 'true' }, cls === 'big' && h('span', {}, preset.name));
+/** The bank's picture of a card, from public/cards/. Deleting a picture there is safe, as the drawn one takes its place. */
+export const cardArt = (preset, cls = 'thumb') => (preset.picture
+  ? h('img', { class: `art ${cls}`, src: `/cards/${preset.picture}`, alt: '', width: 344, height: 217, onerror: (e) => e.target.replaceWith(drawnCard(preset, cls)) }) : drawnCard(preset, cls));
 
 export const button = (text, onclick, cls = '') => h('button', { type: 'button', class: `btn ${cls}`, onclick }, text);
 export const iconButton = (name, label, onclick, props = {}) => h('button', { type: 'button', class: 'icon-btn', 'aria-label': label, onclick, ...props }, icon(name));
 /** A row of tabs. Keys let the page put keyboard focus back after it redraws. */
-export const tabs = (label, options, value, onpick, cls = 'tabs') => h('div', { class: cls, role: 'group', 'aria-label': label }, options.map(([v, text]) => h('button', { type: 'button', 'aria-pressed': String(v === value), 'data-key': `${label}-${v}`, onclick: () => onpick(v) }, text)));
+export const tabs = (label, options, value, onpick) => h('div', { class: 'tabs', role: 'group', 'aria-label': label }, options.map(([v, text, figure]) => h('button', { type: 'button', 'aria-pressed': String(v === value), 'data-key': `${label}-${v}`, onclick: () => onpick(v) }, figure == null ? text : [h('span', {}, text), h('small', { class: 'num' }, figure)])));
 export const section = (title, action, ...kids) => h('section', {}, h('div', { class: 'section-head' }, h('h2', {}, title), action), ...kids);
 export const empty = (text, action) => h('div', { class: 'empty' }, h('p', {}, text), action);
 
@@ -124,7 +131,7 @@ function pullDown(dlg, handle, leave) {
 }
 
 /** Opens a form sheet. onSave returns an error message to keep it open, or nothing to close. */
-export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, deleteLabel = 'Delete', footer, cls = '' }) {
+export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, deleteLabel = 'Delete', end, footer, cls = '' }) {
   const error = h('p', { class: 'error', role: 'alert' });
   const dlg = h('dialog', { 'aria-label': title, class: `sheet ${cls}` });
   const close = () => dlg.close();
@@ -136,7 +143,7 @@ export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, delet
   let typed = false;
   /** For gestures that are easy to make by accident. Cancel itself is a clear choice, so it doesn't ask. */
   const leave = async () => { if (!typed || !onSave || await ask('Discard your changes?', 'What you’ve entered here hasn’t been saved.', 'Discard')) close(); };
-  const head = h('header', {}, button('Cancel', close, 'quiet'), h('h2', {}, title), onSave ? h('button', { type: 'submit', class: 'btn save' }, saveLabel) : h('span'));
+  const head = h('header', {}, button('Cancel', close, 'quiet'), h('h2', {}, title), end || (onSave ? h('button', { type: 'submit', class: 'btn save' }, saveLabel) : h('span')));
   const form = h('form', { novalidate: true, oninput: () => { typed = true; }, onsubmit: (e) => {
     e.preventDefault();
     error.textContent = '';
@@ -144,7 +151,7 @@ export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, delet
       const problem = onSave?.();
       if (problem) fail(problem); else close();
     } catch (err) { fail(err.message); }
-  } }, head, content, footer);
+  } }, head, content, ...[footer].flat().filter(Boolean));
   dlg.append(form);
   pullDown(dlg, head, leave);
   dlg.addEventListener('cancel', (e) => { if (e.target === dlg && typed && onSave) { e.preventDefault(); leave(); } });

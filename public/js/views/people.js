@@ -1,6 +1,6 @@
-import { h, tile, sheet, field, input, button, section, ask, attempt, toast } from '../ui.js';
+import { h, sheet, field, input, button, section, ask, attempt, toast } from '../ui.js';
 import { model, store, newId } from '../model.js';
-import { money } from '../domain/money.js';
+import { money, plain } from '../domain/money.js';
 import { addDays, isDate, showDate, showDay } from '../domain/dates.js';
 import { outstanding, personEffect } from '../domain/split.js';
 import { openTxn } from './txn-form.js';
@@ -9,12 +9,12 @@ import { dayGroups, title } from './shared.js';
 const link = (p) => `#account/${encodeURIComponent(p.id)}`;
 const save = ({ balance, ...p }, changes) => store.put('accounts', { ...p, ...changes });
 
-export const personRow = (p) => h('li', {}, h('a', { class: 'item', href: link(p) }, tile(['person', 'grey']), h('span', { class: 'grow' }, p.name, p.balance > 0 && p.chaseOn && h('small', {}, `Ask on ${showDay(p.chaseOn)}`)),
-  h('span', { class: 'right num' }, h('span', { class: p.balance > 0 ? 'in' : p.balance < 0 ? '' : 'muted' }, money(Math.abs(p.balance))), h('small', {}, p.balance > 0 ? 'owes you' : p.balance < 0 ? 'you owe' : 'settled'))));
+export const personRow = (p) => h('li', {}, h('a', { class: 'item', href: link(p) }, h('span', { class: 'grow' }, p.name, p.balance > 0 && p.chaseOn && h('small', {}, `Ask on ${showDay(p.chaseOn)}`)),
+  h('span', { class: 'right num' }, h('span', { class: p.balance > 0 ? 'in' : p.balance < 0 ? 'out' : 'muted' }, plain(Math.abs(p.balance))), h('small', {}, p.balance > 0 ? 'owes you' : p.balance < 0 ? 'you owe' : 'settled'))));
 
 /** Friends whose reminder date has come, shown above your transactions. */
 export const chaseNotices = (m) => m.people.filter((p) => p.balance > 0 && p.chaseOn && p.chaseOn <= m.today)
-  .map((p) => h('div', { class: 'notice' }, tile(['person', 'grey']), h('a', { class: 'grow', href: link(p) }, `${p.name} owes you ${money(p.balance)}`), button('Remind', () => remind(p), 'small')));
+  .map((p) => h('div', { class: 'notice' }, h('a', { class: 'grow', href: link(p) }, `${p.name} owes you ${money(p.balance)}`), button('Remind', () => remind(p), 'small')));
 
 /** Opens the share sheet with a message to send. Falls back to copying it. */
 async function remind(p) {
@@ -41,7 +41,7 @@ export function personPage(p) {
       p.balance < 0 && button('Pay Back', () => openTxn(null, { type: 'transfer', accountId: own, toId: p.id, amountCents: -p.balance }), 'primary'),
       button('They Paid for Me', () => openTxn(null, { type: 'expense', accountId: p.id }))),
     p.balance > 0 && p.chaseOn && h('p', { class: 'muted' }, `You’ll be reminded on ${showDate(p.chaseOn)}.`),
-    open.length > 0 && section('Still to Be Repaid', null, h('ul', { class: 'list' }, open.map(({ t, cents }) => h('li', { class: 'item' }, h('span', { class: 'grow' }, title(t, m), h('small', {}, showDate(t.date))), h('span', { class: 'num' }, money(cents)))))),
+    open.length > 0 && section('Still to Be Repaid', null, h('ul', { class: 'list' }, open.map(({ t, cents }) => h('li', { class: 'item' }, h('span', { class: 'grow' }, title(t, m), h('small', {}, showDate(t.date))), h('span', { class: 'num' }, plain(cents)))))),
     list.length ? section('History', null, h('div', { class: 'ledger' }, dayGroups(list, m, { withMonth: true, forId: p.id }))) : h('p', { class: 'muted' }, 'Nothing shared yet. Split an expense to add one.')] };
 }
 

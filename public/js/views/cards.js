@@ -1,4 +1,4 @@
-import { h, icon, tile, section, sheet, field, input, moneyInput, select, checks, button, empty, ask, attempt, toast } from '../ui.js';
+import { h, icon, bar, cardArt, section, sheet, field, input, moneyInput, select, checks, button, empty, ask, attempt, toast } from '../ui.js';
 import { model, store, newId } from '../model.js';
 import { PRESETS, CATEGORIES, GROUPS, METHODS, presetById, presetRules, LAST_CHECKED } from '../presets.js';
 import { money, count, parseCents, centsInput } from '../domain/money.js';
@@ -13,17 +13,19 @@ import { period, monthNav, swipe, totals, dayGroups } from './shared.js';
 
 const STATUS = { open: 'In Progress', upcoming: 'Coming Up', ready: 'Ready to Pay', overdue: 'Overdue', paid: 'Paid' };
 
-/** A card drawn in its own colour. In the stack, only the top edge of each shows until the last. */
-const face = (c, tag = 'div', props = {}) => h(tag, { class: 'face', vars: { '--card': presetById(c.presetId).color }, ...props },
-  h('span', { class: 'between' }, h('span', { class: 'grow' }, h('strong', {}, c.name), h('small', {}, c.last4 ? `Ending ${c.last4}` : 'Credit Card')), h('span', { class: 'right num' }, h('strong', {}, count(c.miles)), h('small', {}, 'miles'))),
-  h('span', { class: 'between' }, h('small', {}, 'Owed'), h('strong', { class: 'num' }, money(c.owed))));
-
 export function miles() {
   const m = model();
-  const find = h('div', { class: 'list' }, h('a', { class: 'item entry', href: '#finder' }, tile(['search', 'blue']), h('span', { class: 'grow' }, 'Miles Finder', h('small', {}, 'Extra miles from Pelago, Kris+, HeyMax and more')), icon('right')));
+  const find = h('div', { class: 'list' }, h('a', { class: 'item', href: '#finder' }, h('span', { class: 'grow' }, 'Miles Finder', h('small', {}, 'Extra miles from Pelago, Kris+, HeyMax and more')), icon('right')));
   if (!m.cards.length) return [empty('No cards yet. Add one to track its miles, caps and due dates.', button('Add Card', () => openCard(), 'primary')), find];
-  return [h('p', { class: 'lead' }, h('strong', { class: 'num' }, count(m.cards.reduce((n, c) => n + c.miles, 0))), ' estimated miles'),
-    h('ul', { class: 'wallet' }, m.cards.map((c) => h('li', {}, face(c, 'a', { href: `#card/${encodeURIComponent(c.id)}` })))), find,
+  /** One card, with the cap that's closest to being used up. */
+  const row = (c) => {
+    const cap = c.caps.filter((x) => x.used > 0).sort((a, b) => b.used / b.limitCents - a.used / a.limitCents)[0];
+    return h('li', {}, h('a', { class: 'item card-row', href: `#card/${encodeURIComponent(c.id)}` }, cardArt(presetById(c.presetId)),
+      h('span', { class: 'grow' }, h('strong', {}, c.name), h('small', {}, `${money(c.owed)} owed`)), h('span', { class: 'right num' }, h('strong', {}, count(c.miles)), h('small', {}, 'est. miles')), icon('right'),
+      cap && h('span', { class: 'cap-line' }, h('small', { class: 'between' }, h('span', {}, cap.name), h('span', { class: 'num' }, cap.left ? `${money(cap.left)} left` : 'Cap used')), bar(cap.limitCents ? cap.used / cap.limitCents : 1, `${c.name}, ${cap.name} cap used`, cap.left ? '' : 'full'))));
+  };
+  return [h('div', { class: 'net' }, h('p', { class: 'muted' }, 'Estimated Miles'), h('p', { class: 'figure num' }, count(m.cards.reduce((n, c) => n + c.miles, 0)))),
+    section('Cards', null, h('ul', { class: 'list' }, m.cards.map(row))), section('Earn More', null, find),
     h('div', { class: 'toolbar' }, button('Add Card', () => openCard()))];
 }
 
@@ -38,12 +40,13 @@ export function cardPage(redraw, id, back = 'miles') {
   const list = m.txns.filter((t) => monthOf(t.date) === period.value && (t.accountId === id || t.toId === id));
   const changes = list.map((t) => effect(id, t)); const sum = (f) => Math.abs(changes.filter(f).reduce((a, b) => a + b, 0));
   const due = c.statements.filter((s) => s.open || s.remainingCents > 0);
-  return { title: c.name, back, actions: [button('Edit', () => openCard(c), 'quiet')], body: h('div', { class: 'card-page' }, face(c),
-    section('To Pay', null, h('ul', { class: 'list' }, due.map((s) => statementRow(c, s)), h('li', {}, h('a', { class: 'item', href: `#statements/${encodeURIComponent(id)}` }, h('span', { class: 'grow' }, 'All Statements'), icon('right'))))),
+  return { title: c.name, back, actions: [button('Edit', () => openCard(c), 'quiet')], body: [h('div', { class: 'stage' }, cardArt(presetById(c.presetId), 'big'), c.last4 && h('p', { class: 'muted' }, `Ending ${c.last4}`)),
+    totals([['Owed', c.owed, 'out'], ['To Pay', c.statements.filter((s) => !s.open).reduce((n, s) => n + s.remainingCents, 0), 'out'], ['Est. Miles', 0, '', count(c.miles)]]),
     bonusLine(c, m),
+    section('To Pay', null, h('ul', { class: 'list' }, due.map((s) => statementRow(c, s)), h('li', {}, h('a', { class: 'item', href: `#statements/${encodeURIComponent(id)}` }, h('span', { class: 'grow' }, 'All Statements'), icon('right'))))),
     c.caps.length > 0 && section('Bonus Caps', null, h('div', { class: 'list' }, capBars(c)), h('p', { class: 'hint inset' }, c.rules.capPeriod === 'statement' ? `Caps reset after ${showDay(closeFor(m.today, c.statementDay))}.` : 'Caps reset on the 1st of the month.')),
     section('Entries', null, swipe(h('div', { class: 'ledger' }, monthNav(redraw), totals([['Payments & Refunds', sum((n) => n > 0), 'in'], ['Purchases', sum((n) => n < 0), 'out']]),
-      list.length ? dayGroups(list, m, { forId: id }) : h('p', { class: 'muted' }, 'Nothing recorded this month.')), redraw))) };
+      list.length ? dayGroups(list, m, { forId: id }) : h('p', { class: 'muted' }, 'Nothing recorded this month.')), redraw))] };
 }
 
 /** Every statement a card has had, newest first. */
@@ -60,7 +63,7 @@ const groupNames = (ids) => ids.map((g) => GROUPS[g]?.[0]).filter(Boolean).join(
 function bonusLine(c, m) {
   const own = c.presetId === 'custom' && c.rules.bonuses[0];
   if (!c.rules.choose && !own) return null;
-  const line = (value, detail, onclick) => h('section', {}, h('ul', { class: 'list' }, h('li', {}, h('button', { type: 'button', class: 'item', onclick }, h('span', { class: 'grow' }, 'Bonus Categories', h('small', {}, value), detail && h('small', {}, detail)), icon('right')))));
+  const line = (value, detail, onclick) => h('ul', { class: 'list' }, h('li', {}, h('button', { type: 'button', class: 'item', onclick }, h('span', { class: 'grow' }, 'Bonus Categories', h('small', {}, value), detail && h('small', {}, detail)), icon('right'))));
   if (own) return line(own.categories === '*' ? 'Everything' : CATEGORIES.filter((x) => own.categories.includes(x.id)).map((x) => x.name).join(', ') || 'None chosen yet', null, () => openOwnBonus(c));
   const next = (c.picks || []).find((p) => p.from > m.today);
   return line(groupNames(picksAt(c.picks, m.today)) || 'None chosen yet', next && `${groupNames(next.groups)} from ${showDate(next.from)}`, () => openPicks(c));

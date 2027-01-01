@@ -1,7 +1,7 @@
 import { h, tile, sheet, field, moneyInput, bar, button } from '../ui.js';
 import { model, store } from '../model.js';
 import { categoryLook } from '../icons.js';
-import { money, parseCents, centsInput } from '../domain/money.js';
+import { money, plain, parseCents, centsInput } from '../domain/money.js';
 import { monthSpend } from '../domain/ledger.js';
 
 /** Budget rows for one month. Subcategories count towards their main category. */
@@ -11,11 +11,11 @@ export function budget(month) {
   const limits = new Map(m.budgets.map((b) => [b.category, b.limitCents]));
   const rows = [{ id: '_total', name: 'Everything', spent: spend.total }, ...m.book.top('expense', true).map((c) => ({ ...c, spent: spend.byCategory.get(c.id) || 0 }))
     .filter((c) => c.spent || limits.has(c.id)).sort((a, b) => limits.has(b.id) - limits.has(a.id) || b.spent - a.spent)];
-  return [h('div', { class: 'budget' }, rows.map((r) => {
+  return [h('div', { class: 'budget list' }, rows.map((r) => {
     const limit = limits.get(r.id);
-    return h('div', { class: r.id === '_total' ? 'budget-row total' : 'budget-row' }, h('div', { class: 'between' }, h('span', { class: 'named' }, r.id !== '_total' && tile(categoryLook(r.id, m.book), 'small'), h('strong', {}, r.name)), h('span', { class: 'num' }, limit ? `${money(r.spent)} of ${money(limit)}` : money(r.spent))),
+    return h('div', { class: r.id === '_total' ? 'budget-row total' : 'budget-row' }, h('div', { class: 'between' }, h('span', { class: 'named' }, r.id !== '_total' && tile(categoryLook(r.id, m.book)), h('strong', {}, r.name)), h('span', { class: 'num' }, limit ? `${plain(r.spent)} of ${plain(limit)}` : plain(r.spent))),
       limit ? [bar(r.spent / limit, `${r.name} budget used`, r.spent > limit ? 'over' : ''), h('p', { class: r.spent > limit ? 'warn' : 'muted' }, r.spent > limit ? `${money(r.spent - limit)} over` : `${money(limit - r.spent)} left`)] : null);
-  })), button('Set Budgets', () => openBudgets(limits, m.book), 'primary')];
+  })), h('div', { class: 'toolbar' }, button('Set Budgets', () => openBudgets(limits, m.book), 'primary'))];
 }
 
 function openBudgets(limits, book) {

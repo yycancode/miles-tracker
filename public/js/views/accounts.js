@@ -1,8 +1,7 @@
-import { h, icon, tile, miniCard, sheet, field, input, moneyInput, select, button, empty, ask, attempt, toast, section } from '../ui.js';
+import { h, icon, cardArt, sheet, field, input, moneyInput, select, button, empty, ask, attempt, toast, section } from '../ui.js';
 import { model, store, newId } from '../model.js';
 import { ACCOUNT_KINDS, presetById } from '../presets.js';
-import { kindLook } from '../icons.js';
-import { money, parseCents, centsInput } from '../domain/money.js';
+import { money, plain, parseCents, centsInput } from '../domain/money.js';
 import { monthOf } from '../domain/dates.js';
 import { billsToPay, effect, moved } from '../domain/ledger.js';
 import { openTxn } from './txn-form.js';
@@ -18,24 +17,23 @@ export function accounts() {
   const assets = m.accounts.filter((a) => a.kind !== 'loan').reduce((n, a) => n + a.balance, owedToMe);
   const debts = m.accounts.filter((a) => a.kind === 'loan').reduce((n, a) => n - a.balance, 0) + m.cards.reduce((n, c) => n + c.owed, iOwe);
   const bills = billsToPay(m.cards);
-  const link = (x, picture, detail, cents) => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(x.id)}` }, picture, h('span', { class: 'grow' }, x.name, detail), h('span', { class: 'num' }, money(cents)), icon('right')));
+  const link = (x, picture, detail, cents, tone = '') => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(x.id)}` }, picture, h('span', { class: 'grow' }, x.name, detail), cents != null && h('span', { class: `num ${tone}` }, plain(cents)), icon('right')));
   const groups = ACCOUNT_KINDS.map(([kind, name]) => ({ kind, name, list: m.accounts.filter((a) => a.kind === kind) })).filter((g) => g.list.length);
-  const group = (name, cents, rows) => h('section', { class: 'group' }, h('header', { class: 'between' }, h('h2', {}, name), h('span', { class: 'num' }, money(cents))), h('ul', { class: 'list' }, rows));
+  const group = (name, cents, rows) => section(name, h('span', { class: 'num' }, money(cents)), h('ul', { class: 'list' }, rows));
   /** What's late on a card, in red, or else what its closed statements still need. */
   const due = (c) => {
     const left = (ok) => c.statements.filter((s) => !s.open && ok(s)).reduce((n, s) => n + s.remainingCents, 0);
     const late = left((s) => s.status === 'overdue'); const n = late || left(() => true);
     return n > 0 && h('small', { class: late ? 'warn' : '' }, `${money(n)} ${late ? 'overdue' : 'to pay'}`);
   };
-  return [h('div', { class: 'net' }, h('p', { class: 'muted' }, 'Net Total'), h('p', { class: 'figure num' }, money(assets - debts)), h('dl', { class: 'pair' }, h('div', {}, h('dt', {}, 'You Have'), h('dd', { class: 'num' }, money(assets))), h('div', {}, h('dt', {}, 'You Owe'), h('dd', { class: 'num' }, money(debts))))),
+  return [totals([['You Have', assets, 'in'], ['You Owe', debts, 'out'], ['Net Total', assets - debts]]),
     bills.ready.length > 0 && section('Ready to Pay', null, h('ul', { class: 'list' }, bills.ready.map((b) => billRow(b, m.today)))),
-    h('div', { class: 'groups' },
-      m.cards.length > 0 && group('Cards, Total Owed', m.cards.reduce((n, c) => n + c.owed, 0), m.cards.map((c) => link(c, miniCard(presetById(c.presetId).color), due(c), c.owed))),
-      groups.map((g) => group(g.name, g.list.reduce((n, a) => n + a.balance, 0), g.list.map((a) => link(a, tile(kindLook(g.kind)), null, a.balance)))),
-      m.debits.length > 0 && h('section', { class: 'group' }, h('header', {}, h('h2', {}, 'Debit Cards')), h('ul', { class: 'list' }, m.debits.map((d) => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(d.id)}` }, tile(kindLook('debit')), h('span', { class: 'grow' }, d.name, h('small', { class: d.bankId ? '' : 'warn' }, d.bankId ? `From ${m.name(d.bankId)}` : 'Link a bank account to use it')), icon('right')))))),
-      m.people.length > 0 && group('Owed to Me', owedToMe, m.people.map(personRow))),
+    groups.map((g) => group(g.name, g.list.reduce((n, a) => n + a.balance, 0), g.list.map((a) => link(a, null, null, a.balance, a.balance < 0 ? 'out' : '')))),
+    m.cards.length > 0 && group('Credit Cards, Total Owed', m.cards.reduce((n, c) => n + c.owed, 0), m.cards.map((c) => link(c, cardArt(presetById(c.presetId)), due(c), c.owed, c.owed > 0 ? 'out' : ''))),
+    m.debits.length > 0 && section('Debit Cards', null, h('ul', { class: 'list' }, m.debits.map((d) => link(d, null, h('small', { class: d.bankId ? '' : 'warn' }, d.bankId ? `From ${m.name(d.bankId)}` : 'Link a bank account to use it'))))),
+    m.people.length > 0 && group('Owed to Me', owedToMe, m.people.map(personRow)),
     bills.upcoming.length > 0 && section('Coming Up', null, h('ul', { class: 'list' }, bills.upcoming.map((b) => billRow(b, m.today)))),
-    m.closed.length > 0 && h('details', {}, h('summary', {}, `Closed Accounts (${m.closed.length})`), h('ul', { class: 'list' }, m.closed.map((a) => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(a.id)}` }, tile(kindLook(a.kind)), h('span', { class: 'grow' }, a.name), icon('right')))))),
+    m.closed.length > 0 && h('details', { class: 'band' }, h('summary', {}, `Closed Accounts (${m.closed.length})`), h('ul', { class: 'list' }, m.closed.map((a) => link(a)))),
     h('div', { class: 'toolbar' }, m.accounts.length > 0 && button('Transfer', () => openTxn(null, { type: 'transfer' })), button('Add Account', () => openAccount()), button('Add Card', () => openCard()), button('Add Friend', () => openPerson()))];
 }
 
