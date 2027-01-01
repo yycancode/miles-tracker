@@ -1,4 +1,4 @@
-import { h, input, select, empty, button, iconButton, tabs, bar } from '../ui.js';
+import { h, icon, input, select, empty, button, iconButton, tabs, bar, tile } from '../ui.js';
 import { model, store } from '../model.js';
 import { money } from '../domain/money.js';
 import { monthOf, addMonths, addDays, weeksOf, showMonthShort, showDay } from '../domain/dates.js';
@@ -41,12 +41,14 @@ function notices(m) {
   const { ready } = billsToPay(m.cards);
   const limit = m.budgets.find((b) => b.category === '_total')?.limitCents;
   const spent = flow(m.txns.filter((t) => monthOf(t.date) === period.value)).spent;
-  return [
-    ready.length > 0 && h('a', { class: 'notice', href: '#accounts' }, h('span', {}, `${ready.length} ${ready.length === 1 ? 'bill' : 'bills'} ready to pay`), h('strong', { class: 'num' }, money(ready.reduce((n, b) => n + b.statement.remainingCents, 0)))),
-    chaseNotices(m),
-    backupDue(store.state, store.meta) && h('div', { class: 'notice' }, h('span', {}, 'Your entries haven’t been backed up for over a week.'), button('Back up', exportBackup, 'small')),
-    limit && view.tab !== 'monthly' && h('a', { class: 'budget-line', href: '#stats' }, h('span', { class: 'between' }, h('span', {}, 'Budget'), h('span', { class: `num ${spent > limit ? 'warn' : ''}` }, spent > limit ? `${money(spent - limit)} over` : `${money(limit - spent)} left`)), bar(spent / limit, 'Monthly budget used', spent > limit ? 'over' : '')),
-  ];
+  const go = icon('right');
+  const rows = [
+    ready.length > 0 && h('a', { class: 'notice', href: '#accounts' }, tile(['calendar', 'indigo']), h('span', { class: 'grow' }, `${ready.length} ${ready.length === 1 ? 'bill' : 'bills'} ready to pay`), h('strong', { class: 'num' }, money(ready.reduce((n, b) => n + b.statement.remainingCents, 0))), go),
+    limit && view.tab !== 'monthly' && h('a', { class: 'notice', href: '#stats' }, tile(['budget', 'purple']), h('span', { class: 'bar-row' }, h('span', { class: 'between' }, h('span', {}, 'Budget'), h('span', { class: `num ${spent > limit ? 'warn' : ''}` }, spent > limit ? `${money(spent - limit)} over` : `${money(limit - spent)} left`)), bar(spent / limit, 'Monthly budget used', spent > limit ? 'over' : '')), icon('right')),
+    ...chaseNotices(m),
+    backupDue(store.state, store.meta) && h('div', { class: 'notice' }, tile(['insurance', 'grey']), h('span', { class: 'grow' }, 'No backup for over a week'), button('Back up', exportBackup, 'small')),
+  ].filter(Boolean);
+  return rows.length > 0 && h('div', { class: 'list summary' }, rows);
 }
 
 const addFirst = (m) => empty(m.txns.length ? 'Nothing recorded in this period.' : 'Nothing recorded yet.', button('Add entry', () => openTxn(), 'primary'));

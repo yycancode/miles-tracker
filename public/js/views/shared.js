@@ -1,8 +1,9 @@
-import { h, iconButton } from '../ui.js';
+import { h, iconButton, tile } from '../ui.js';
+import { categoryLook } from '../icons.js';
 import { model } from '../model.js';
 import { money, count } from '../domain/money.js';
 import { flow, effect } from '../domain/ledger.js';
-import { monthOf, addMonths, showMonth, showWeekday } from '../domain/dates.js';
+import { monthOf, addMonths, addDays, showMonth, showWeekday, showDay, showDate } from '../domain/dates.js';
 import { friendsPart, personEffect } from '../domain/split.js';
 import { wholeMiles } from '../domain/miles.js';
 import { openTxn } from './txn-form.js';
@@ -39,20 +40,22 @@ export function title(t, m) {
   return t.merchant || (t.type === 'income' && !t.category ? 'Income' : m.book.name(t.category));
 }
 const KIND = { transfer: 'Transfer', adjustment: 'Adjusted', refund: 'Refund' };
+const look = (t, m) => (t.type === 'adjustment' ? ['adjust', 'grey'] : t.type !== 'transfer' ? categoryLook(t.category || 'other', m.book)
+  : m.people.some((p) => p.id === t.accountId || p.id === t.toId) ? ['person', 'grey'] : m.cards.some((c) => c.id === t.toId) ? ['card', 'grey'] : ['transfer', 'grey']);
 
-/** One entry. With `forId`, the amount shows how it changed that account. */
+/** One entry. With `forId`, the amount shows how it changed that account. Money in has a plus sign and its own colour. */
 export function txnRow(t, m, forId) {
   const miles = m.cards.find((c) => c.id === t.accountId)?.earned.byTxn.get(t.id)?.miles;
   const isPerson = m.people.some((p) => p.id === forId);
   const change = forId ? (isPerson ? personEffect : effect)(forId, t) : null;
   const shared = friendsPart(t);
-  const tone = forId ? (change > 0 ? 'in' : 'out') : t.type === 'income' || t.type === 'refund' ? 'in' : t.type === 'expense' ? 'out' : '';
+  const gain = forId ? change > 0 : t.type === 'income' || t.type === 'refund';
   const amount = forId ? change : t.amountCents - shared;
-  const label = KIND[t.type] || (t.category ? m.book.name(t.category) : 'Income');
-  return h('li', {}, h('button', { type: 'button', class: 'item entry', onclick: () => openTxn(t) },
-    h('small', { class: 'cat' }, label),
-    h('span', { class: 'grow' }, h('strong', {}, title(t, m)), h('small', {}, m.name(t.accountId)), shared ? h('small', {}, forId ? 'Split' : `Your share of ${money(t.amountCents)}`) : null),
-    h('span', { class: 'right num' }, h('span', { class: tone }, `${t.type === 'refund' && !forId ? '+' : ''}${money(amount)}`), miles ? h('small', {}, `${count(wholeMiles(miles))} miles`) : null)));
+  const name = title(t, m);
+  const about = [KIND[t.type] || (t.category ? m.book.name(t.category) : 'Income'), t.accountId !== forId && m.name(t.accountId)].filter((x) => x && x !== name).join(' · ');
+  return h('li', {}, h('button', { type: 'button', class: 'item entry', onclick: () => openTxn(t) }, tile(look(t, m)),
+    h('span', { class: 'grow' }, h('strong', {}, name), about && h('small', {}, about), shared ? h('small', {}, forId ? 'Split' : `Your share of ${money(t.amountCents)}`) : null),
+    h('span', { class: 'right num' }, h('span', { class: gain ? 'in' : '' }, `${gain ? '+' : ''}${money(amount)}`), miles ? h('small', {}, `${count(wholeMiles(miles))} miles`) : null)));
 }
 
 export const newestFirst = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt);
@@ -63,8 +66,9 @@ export function dayGroups(txns, m, { withMonth = false, forId } = {}) {
   for (const t of [...txns].sort(newestFirst)) { if (!days.has(t.date)) days.set(t.date, []); days.get(t.date).push(t); }
   return [...days].map(([d, list]) => {
     const f = flow(list);
-    return h('section', { class: 'day' }, h('header', {}, h('h3', {}, h('span', { class: 'date' }, String(Number(d.slice(8)))), h('span', { class: 'weekday' }, showWeekday(d)), (withMonth || d.slice(0, 7) !== period.value) && h('small', {}, showMonth(d.slice(0, 7)))),
-      !forId && h('span', { class: 'num in' }, f.income ? money(f.income) : ''), !forId && h('span', { class: 'num out' }, f.spent ? money(f.spent) : '')),
+    const name = d === m.today ? 'Today' : d === addDays(m.today, -1) ? 'Yesterday' : withMonth ? showDate(d) : `${showWeekday(d)}, ${showDay(d)}`;
+    return h('section', { class: 'day' }, h('header', {}, h('h3', {}, name),
+      !forId && h('span', { class: 'num in' }, f.income ? `+${money(f.income)}` : ''), !forId && h('span', { class: 'num' }, f.spent ? money(f.spent) : '')),
     h('ul', { class: 'list' }, list.map((t) => txnRow(t, m, forId))));
   });
 }

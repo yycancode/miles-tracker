@@ -5,7 +5,7 @@ import { money, parseCents, centsInput } from '../domain/money.js';
 import { monthOf } from '../domain/dates.js';
 import { billsToPay, effect } from '../domain/ledger.js';
 import { openTxn } from './txn-form.js';
-import { openCard, statementList } from './cards.js';
+import { openCard, cardPage } from './cards.js';
 import { personPage, personRow, openPerson } from './people.js';
 import { billRow } from './bills.js';
 import { period, monthNav, swipe, totals, dayGroups } from './shared.js';
@@ -30,21 +30,20 @@ export function accounts() {
     bills.upcoming.length > 0 && section('Coming up', null, h('ul', { class: 'list' }, bills.upcoming.map((b) => billRow(b, m.today))))];
 }
 
-/** One account or card: its balance, and how each entry this month changed it. */
+/** One account: its balance, and how each entry this month changed it. */
 export function account(redraw, id) {
   const m = model();
   const friend = m.people.find((p) => p.id === id);
   if (friend) return personPage(friend);
-  const card = m.cards.find((c) => c.id === id);
-  const acc = card || m.accounts.find((a) => a.id === id);
+  if (m.cards.some((c) => c.id === id)) return cardPage(redraw, id, 'accounts');
+  const acc = m.accounts.find((a) => a.id === id);
   if (!acc) return { title: 'Accounts', back: 'accounts', body: empty('This account was deleted.') };
   const list = m.txns.filter((t) => monthOf(t.date) === period.value && (t.accountId === id || t.toId === id));
   const changes = list.map((t) => effect(id, t));
   const up = changes.filter((n) => n > 0).reduce((a, b) => a + b, 0); const down = -changes.filter((n) => n < 0).reduce((a, b) => a + b, 0);
   return { title: acc.name, back: 'accounts', body: [
-    h('div', { class: 'between balance' }, h('div', {}, h('p', { class: 'muted' }, card || acc.kind === 'loan' ? 'Owed' : 'Balance'), h('p', { class: 'figure num' }, money(card ? card.owed : acc.kind === 'loan' ? -acc.balance : acc.balance))), button('Edit', () => (card ? openCard(card) : openAccount(acc)))),
-    card && section('Statements', null, statementList(card)),
-    swipe(h('div', { class: 'ledger' }, monthNav(redraw), totals(card ? [['Payments & refunds', up, 'in'], ['Purchases', down, 'out']] : [['Money in', up, 'in'], ['Money out', down, 'out'], ['Change', up - down]]),
+    h('div', { class: 'between balance' }, h('div', {}, h('p', { class: 'muted' }, acc.kind === 'loan' ? 'Owed' : 'Balance'), h('p', { class: 'figure num' }, money(acc.kind === 'loan' ? -acc.balance : acc.balance))), button('Edit', () => openAccount(acc))),
+    swipe(h('div', { class: 'ledger' }, monthNav(redraw), totals([['Money in', up, 'in'], ['Money out', down, 'out'], ['Change', up - down]]),
       list.length ? dayGroups(list, m, { forId: id }) : h('p', { class: 'muted' }, 'Nothing recorded this month.')), redraw)] };
 }
 

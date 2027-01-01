@@ -1,43 +1,66 @@
-import { h, icon, sheet, field, input, moneyInput, select, checks, button, empty, ask, attempt, toast } from '../ui.js';
+import { h, icon, tile, section, sheet, field, input, moneyInput, select, checks, button, empty, ask, attempt, toast } from '../ui.js';
 import { model, store, newId } from '../model.js';
 import { PRESETS, CATEGORIES, METHODS, presetById, presetRules, LAST_CHECKED } from '../presets.js';
 import { money, count, parseCents, centsInput } from '../domain/money.js';
-import { showDate, showDay, isDate } from '../domain/dates.js';
+import { monthOf, showDate, showDay, isDate } from '../domain/dates.js';
 import { mpd } from '../domain/miles.js';
 import { closeFor } from '../domain/cycles.js';
 import { openTxn, payPreset } from './txn-form.js';
 import { capBars, billDates } from './bills.js';
+import { effect } from '../domain/ledger.js';
+import { period, monthNav, swipe, totals, dayGroups } from './shared.js';
 
 const STATUS = { open: 'In progress', upcoming: 'Coming up', ready: 'Ready to pay', overdue: 'Overdue', paid: 'Paid' };
 
+/** A card drawn in its own colour. In the stack, only the top edge of each shows until the last. */
+const face = (c, tag = 'div', props = {}) => h(tag, { class: 'face', vars: { '--card': presetById(c.presetId).color }, ...props },
+  h('span', { class: 'between' }, h('span', { class: 'grow' }, h('strong', {}, c.name), h('small', {}, c.last4 ? `Ending ${c.last4}` : 'Credit card')), h('span', { class: 'right num' }, h('strong', {}, count(c.miles)), h('small', {}, 'miles'))),
+  h('span', { class: 'between' }, h('small', {}, 'Owed'), h('strong', { class: 'num' }, money(c.owed))));
+
 export function miles() {
   const m = model();
-  const find = h('a', { class: 'notice', href: '#finder' }, h('span', {}, h('strong', {}, 'Miles finder'), h('small', {}, 'Extra miles from Pelago, Kris+, HeyMax and more')), icon('right'));
+  const find = h('div', { class: 'list' }, h('a', { class: 'item entry', href: '#finder' }, tile(['search', 'blue']), h('span', { class: 'grow' }, 'Miles finder', h('small', {}, 'Extra miles from Pelago, Kris+, HeyMax and more')), icon('right')));
   if (!m.cards.length) return [empty('No cards yet. Add one to track its miles, caps and due dates.', button('Add card', () => openCard(), 'primary')), find];
-  return [h('div', { class: 'hero' }, h('p', {}, 'Estimated miles'), h('p', { class: 'big num' }, count(m.cards.reduce((n, c) => n + c.miles, 0)))), find,
-    h('div', { class: 'card-grid' }, m.cards.map(cardPanel)), h('div', { class: 'toolbar' }, button('Add card', () => openCard()))];
+  return [h('p', { class: 'lead' }, h('strong', { class: 'num' }, count(m.cards.reduce((n, c) => n + c.miles, 0))), ' estimated miles'),
+    h('ul', { class: 'wallet' }, m.cards.map((c) => h('li', {}, face(c, 'a', { href: `#card/${encodeURIComponent(c.id)}` })))), find,
+    h('div', { class: 'toolbar' }, button('Add card', () => openCard()))];
 }
 
-/** A card's statements with Pay buttons, newest first. */
-export function statementList(c) {
+const gone = (back) => ({ title: 'Card', back, body: empty('This card was deleted.') });
+/** Which tab a card was opened from, so its statements lead back the same way. */
+let home = 'miles';
+/** One card: what to pay, caps left, then this month's entries. */
+export function cardPage(redraw, id, back = 'miles') {
+  const m = model(); const c = m.cards.find((x) => x.id === id);
+  if (!c) return gone(back);
+  home = back;
+  const list = m.txns.filter((t) => monthOf(t.date) === period.value && (t.accountId === id || t.toId === id));
+  const changes = list.map((t) => effect(id, t)); const sum = (f) => Math.abs(changes.filter(f).reduce((a, b) => a + b, 0));
+  const due = c.statements.filter((s) => s.open || s.remainingCents > 0);
+  return { title: c.name, back, actions: [button('Edit', () => openCard(c), 'quiet')], body: h('div', { class: 'card-page' }, face(c),
+    section('To pay', null, h('ul', { class: 'list' }, due.map((s) => statementRow(c, s)), h('li', {}, h('a', { class: 'item', href: `#statements/${encodeURIComponent(id)}` }, h('span', { class: 'grow' }, 'All statements'), icon('right'))))),
+    c.caps.length > 0 && section('Bonus caps', null, h('div', { class: 'list' }, capBars(c)), h('p', { class: 'hint inset' }, c.rules.capPeriod === 'statement' ? `Caps reset after ${showDay(closeFor(m.today, c.statementDay))}.` : 'Caps reset on the 1st of the month.')),
+    section('Entries', null, swipe(h('div', { class: 'ledger' }, monthNav(redraw), totals([['Payments & refunds', sum((n) => n > 0), 'in'], ['Purchases', sum((n) => n < 0), 'out']]),
+      list.length ? dayGroups(list, m, { forId: id }) : h('p', { class: 'muted' }, 'Nothing recorded this month.')), redraw))) };
+}
+
+/** Every statement a card has had, newest first. */
+export function statementsPage(redraw, id) {
+  const c = model().cards.find((x) => x.id === id);
+  if (!c) return gone('miles');
   const shown = c.statements.filter((s) => s.open || s.remainingCents > 0 || s.amountCents);
-  const note = (s) => (s.remainingCents > 0 && s.paidCents > 0 ? `${money(s.remainingCents)} left to pay` : s.status === 'upcoming' ? `Pay on ${showDay(s.payDate)}` : s.open && s.paidCents > 0 ? 'Paid so far' : STATUS[s.status]);
-  const ready = (s) => s.status === 'ready' || s.status === 'overdue';
-  const row = (s) => h('li', { class: 'item bill' },
-    h('span', { class: 'grow' }, h('strong', { class: s.status === 'overdue' ? 'warn' : '' }, s.status === 'overdue' ? 'Overdue' : note(s)),
-      s.status === 'overdue' && s.paidCents > 0 && h('small', {}, note(s)), billDates(s)),
-    h('button', { type: 'button', class: 'link num', onclick: () => openStatement(c, s), 'aria-label': `${money(s.amountCents)}, edit billed amount` }, money(s.amountCents), h('small', {}, s.billedCents == null ? 'Estimated' : 'Billed')),
-    s.remainingCents > 0 && button(ready(s) ? 'Pay' : 'Pay early', () => openTxn(null, payPreset(c, s)), ready(s) ? 'small primary' : 'small'));
-  return [h('ul', { class: 'list' }, shown.slice(0, 3).map(row)),
-    shown.length > 3 && h('details', { class: 'pad' }, h('summary', {}, `${shown.length - 3} older`), h('ul', { class: 'list' }, shown.slice(3).map(row)))];
+  return { title: 'Statements', back: `${home === 'accounts' ? 'account' : 'card'}/${encodeURIComponent(id)}`, tab: home, body: [
+    h('p', { class: 'muted' }, `${c.name}. Tap an amount to enter what the bank billed.`), h('ul', { class: 'list' }, shown.map((s) => statementRow(c, s)))] };
 }
 
-function cardPanel(c) {
-  return h('article', { class: 'card', vars: { '--card': presetById(c.presetId).color } },
-    h('header', {}, h('div', { class: 'grow' }, h('h2', {}, c.name), c.last4 && h('p', {}, `Ending ${c.last4}`)), button('Edit', () => openCard(c), 'on-card')),
-    h('dl', { class: 'pair' }, h('div', {}, h('dt', {}, 'Owed'), h('dd', { class: 'num' }, money(c.owed))), h('div', {}, h('dt', {}, 'Estimated miles'), h('dd', { class: 'num' }, count(c.miles)))),
-    c.caps.length > 0 && h('div', { class: 'pad' }, capBars(c), h('p', { class: 'muted' }, c.rules.capPeriod === 'statement' ? `Caps reset after ${showDay(closeFor(model().today, c.statementDay))}` : 'Caps reset on the 1st of the month')),
-    h('h3', { class: 'pad' }, 'Statements'), statementList(c));
+function statementRow(c, s) {
+  const ready = s.status === 'ready' || s.status === 'overdue';
+  const note = s.remainingCents > 0 && s.paidCents > 0 ? `${money(s.remainingCents)} left to pay` : s.status === 'upcoming' ? `Pay on ${showDay(s.payDate)}` : s.open && s.paidCents > 0 ? 'Paid so far' : STATUS[s.status];
+  return h('li', { class: 'item bill' },
+    h('span', { class: 'grow' }, h('strong', { class: s.status === 'overdue' ? 'warn' : '' }, s.status === 'overdue' ? 'Overdue' : note),
+      s.status === 'overdue' && s.paidCents > 0 && h('small', {}, note), billDates(s)),
+    h('button', { type: 'button', class: 'link num', onclick: () => openStatement(c, s), 'aria-label': `${money(s.amountCents)}, edit billed amount` }, money(s.amountCents), h('small', {}, s.billedCents == null ? 'Estimated' : 'Billed')),
+    s.remainingCents > 0 && button(ready ? 'Pay' : 'Pay early', () => openTxn(null, payPreset(c, s)), ready ? 'small primary' : 'small'));
 }
 
 function openStatement(c, s) {

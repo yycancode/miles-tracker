@@ -1,4 +1,4 @@
-import { h, sheet, field, input, button, section, ask, attempt, toast } from '../ui.js';
+import { h, tile, sheet, field, input, button, section, ask, attempt, toast } from '../ui.js';
 import { model, store, newId } from '../model.js';
 import { money } from '../domain/money.js';
 import { addDays, isDate, showDate, showDay } from '../domain/dates.js';
@@ -14,7 +14,7 @@ export const personRow = (p) => h('li', {}, h('a', { class: 'item', href: link(p
 
 /** Friends whose reminder date has come, shown above your transactions. */
 export const chaseNotices = (m) => m.people.filter((p) => p.balance > 0 && p.chaseOn && p.chaseOn <= m.today)
-  .map((p) => h('div', { class: 'notice' }, h('a', { href: link(p) }, `${p.name} owes you ${money(p.balance)}`), button('Remind', () => remind(p), 'small')));
+  .map((p) => h('div', { class: 'notice' }, tile(['person', 'grey']), h('a', { class: 'grow', href: link(p) }, `${p.name} owes you ${money(p.balance)}`), button('Remind', () => remind(p), 'small')));
 
 /** Opens the share sheet with a message to send. Falls back to copying it. */
 async function remind(p) {

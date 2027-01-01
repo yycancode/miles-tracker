@@ -4,7 +4,7 @@ import { today } from './domain/dates.js';
 import { transactions } from './views/transactions.js';
 import { stats, category } from './views/stats.js';
 import { accounts, account } from './views/accounts.js';
-import { miles } from './views/cards.js';
+import { miles, cardPage, statementsPage } from './views/cards.js';
 import { more, exportDamaged } from './views/settings.js';
 import { categories, favourites, repeats } from './views/manage.js';
 import { finder } from './views/finder.js';
@@ -12,12 +12,12 @@ import { openTxn } from './views/txn-form.js';
 
 const TABS = { transactions: ['Transactions', transactions], stats: ['Stats', stats], accounts: ['Accounts', accounts], miles: ['Miles', miles], more: ['More', more] };
 /** Screens reached from a tab. Each names the tab it belongs to. */
-const PAGES = { account, category, categories, favourites, repeats, finder };
+const PAGES = { account, card: cardPage, statements: statementsPage, category, categories, favourites, repeats, finder };
 // Links from before the redesign, kept for bookmarks.
 const MOVED = { home: 'transactions', expenses: 'transactions', cards: 'miles', budget: 'stats', settings: 'more' };
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
-const top = { title: document.getElementById('title'), back: document.getElementById('back'), actions: document.getElementById('actions') };
+const top = { title: document.getElementById('title'), back: document.getElementById('back'), actions: document.getElementById('actions'), small: document.getElementById('bar-title') };
 
 nav.append(...Object.entries(TABS).map(([id, [name]]) => h('a', { href: `#${id}`, 'data-id': id }, icon(id), h('span', {}, name))));
 document.getElementById('add').append(icon('plus'), h('span', {}, 'Add entry'));
@@ -36,17 +36,32 @@ function render() {
   const name = view.title || TABS[id][0];
   const key = document.activeElement?.dataset?.key;
   document.title = `${name} · Miles & Money`;
-  top.title.textContent = name;
-  top.back.replaceChildren(...(view.back ? [iconButton('left', `Back to ${TABS[view.back][0]}`, () => { location.hash = view.back; })] : []));
+  top.title.textContent = name; top.small.textContent = name;
+  // Screens opened from a tab use the small title in the bar, as iPhone apps do.
+  document.body.classList.toggle('inner', !!view.back);
+  top.back.replaceChildren(...(view.back ? [iconButton('left', `Back to ${TABS[view.back]?.[0] || 'card'}`, () => { location.hash = view.back; })] : []));
   top.actions.replaceChildren(...(view.actions || []));
-  for (const a of nav.children) { if (a.dataset.id === (view.back || id)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  for (const a of nav.children) { if (a.dataset.id === (view.tab || view.back || id)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   main.replaceChildren(...[view.body].flat(Infinity).filter(Boolean));
   if (key) main.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
 function catchUp() { try { addDueEntries(); } catch (e) { toast(e.message); } }
 
 let day = today();
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+// Opening a screen slides it in, going back slides it out, and changing tab is instant. Going back returns to where you were.
+const places = new Map(); let here = location.hash; const depth = () => { const { id } = route(); return id === 'statements' ? 2 : Object.hasOwn(PAGES, id) ? 1 : 0; }; let level = depth();
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+let lastY = 0;
+window.addEventListener('scroll', () => { lastY = window.scrollY; }, { passive: true });
+window.addEventListener('hashchange', () => {
+  places.set(here, lastY); const was = level; level = depth(); here = location.hash;
+  const show = () => { render(); window.scrollTo(0, level < was ? places.get(here) || 0 : 0); };
+  if (level === was || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { show(); return; }
+  document.documentElement.dataset.move = level > was ? 'in' : 'out';
+  document.startViewTransition(show).finished.finally(() => { delete document.documentElement.dataset.move; });
+});
+// The large title moves up into the bar as you scroll.
+new IntersectionObserver(([e]) => document.body.classList.toggle('scrolled', !e.isIntersecting), { rootMargin: '-52px 0px 0px 0px' }).observe(top.title);
 window.addEventListener('storage', (e) => { if (store.isOurs(e.key)) store.refresh(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && day !== today()) { day = today(); catchUp(); render(); } });
 catchUp();
