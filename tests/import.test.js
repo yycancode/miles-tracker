@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { groupNames, matchAll, buildImport } from '../public/js/domain/import.js';
 import { parseTable, findColumns, readEntries, withColumn } from '../public/js/domain/csv.js';
 import { emptyState, validateState, mergeStates } from '../public/js/backup.js';
-import { categoryBook } from '../public/js/domain/categories.js';
+import { categoryBook, seedCategories } from '../public/js/domain/categories.js';
 import { accountBalance, flow } from '../public/js/domain/ledger.js';
 import { personEffect } from '../public/js/domain/split.js';
 
@@ -15,7 +15,7 @@ const FILE = `Date,Account,Category,Subcategory,Note,Amount,Income/Expense,Descr
 2026-01-16,DBS,Old Bank,,,100,Transfer-Out,
 2026-01-15,DBS,Groceries,,NTUC,40,Exp.,`;
 const entriesOf = (text) => { const t = parseTable(text); return readEntries(t, findColumns(t), 'any').entries; };
-const start = () => { const s = emptyState(); s.accounts = [{ id: 'dbs', name: 'dbs', kind: 'bank', openingCents: 50000, updatedAt: 5 }]; return s; };
+const start = () => { const s = emptyState(); s.categories = seedCategories(); s.accounts = [{ id: 'dbs', name: 'dbs', kind: 'bank', openingCents: 50000, updatedAt: 5 }]; return s; };
 const run = (state, text = FILE, picked = {}, options = {}) => {
   const entries = entriesOf(text); const names = groupNames(entries); const book = categoryBook(state.categories);
   const choices = matchAll(names, { accounts: state.accounts.filter((a) => !a.deleted), book }, picked);

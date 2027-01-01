@@ -5,12 +5,15 @@ import { friendsPart } from './split.js';
 
 export const alive = (list) => list.filter((r) => !r.deleted);
 
-/** How one entry changes an account's or card's balance. Imported history doesn't: today's balances already include it. */
-export const effect = (id, t) => (t.history ? 0 : moved(id, t));
-/** The same, but also for history, to show what an entry did. */
+/**
+ * How one entry changes an account's or card's balance. Imported history doesn't: today's balances already include it.
+ * A debit card purchase comes out of the bank account saved on it, and not out of the card as well.
+ */
+export const effect = (id, t) => (t.history || (t.bankId && t.accountId === id) ? 0 : moved(id, t));
+/** What an entry did on one page, including history and a debit card's own purchases. */
 export function moved(id, t) {
   let n = 0;
-  if (t.accountId === id) n += t.type === 'expense' || t.type === 'transfer' ? -t.amountCents : t.amountCents; // adjustments are signed
+  if (t.accountId === id || (t.bankId && t.bankId === id)) n += t.type === 'expense' || t.type === 'transfer' ? -t.amountCents : t.amountCents; // adjustments are signed
   if (t.type === 'transfer' && t.toId === id) n += t.amountCents;
   return n;
 }

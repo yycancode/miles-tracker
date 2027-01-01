@@ -2,25 +2,29 @@ export const LAST_CHECKED = '2027-01-01';
 
 /** Built-in spending types. Card rules refer to these; your own categories each point at one. */
 export const CATEGORIES = [
-  ['dining', 'Dining'], ['delivery', 'Food delivery'], ['groceries', 'Groceries'],
-  ['fashion', 'Department stores & clothing'], ['shopping', 'Other shopping'],
-  ['ride', 'Taxi & ride-hailing'], ['transit', 'Bus & MRT'], ['petrol', 'Petrol'],
-  ['travel', 'Flights & hotels'], ['entertainment', 'Entertainment'], ['subscriptions', 'Subscriptions'],
-  ['telco', 'Phone & internet'], ['health', 'Health & pharmacy'], ['home', 'Home'],
+  ['dining', 'Dining'], ['delivery', 'Food Delivery'], ['groceries', 'Groceries'],
+  ['fashion', 'Department Stores & Clothing'], ['shopping', 'Other Shopping'],
+  ['ride', 'Taxi & Ride-Hailing'], ['transit', 'Bus & MRT'], ['petrol', 'Petrol'],
+  ['travel', 'Flights & Hotels'], ['entertainment', 'Entertainment'], ['subscriptions', 'Subscriptions'],
+  ['telco', 'Phone & Internet'], ['health', 'Health & Pharmacy'], ['beauty', 'Beauty & Hair'], ['home', 'Home'],
   ['utilities', 'Utilities'], ['insurance', 'Insurance'], ['hospital', 'Hospital'],
-  ['education', 'Education'], ['government', 'Tax & government'], ['rent', 'Rent'],
-  ['donations', 'Donations'], ['topup', 'Wallet top-ups'], ['other', 'Other'],
+  ['education', 'Education'], ['government', 'Tax & Government'], ['rent', 'Rent'],
+  ['donations', 'Donations'], ['topup', 'Wallet Top-Ups'], ['other', 'Other'],
 ].map(([id, name]) => ({ id, name }));
 
+/** Kinds of account: the group's heading, then what one is called. */
 export const ACCOUNT_KINDS = [
-  ['cash', 'Cash'], ['bank', 'Bank accounts'], ['savings', 'Savings'], ['ewallet', 'E-wallets'],
-  ['investment', 'Investments'], ['cpf', 'CPF'], ['other', 'Other'], ['loan', 'Loans'],
+  ['cash', 'Cash', 'Cash'], ['bank', 'Bank Accounts', 'Bank Account'], ['savings', 'Savings', 'Savings'], ['debit', 'Debit Cards', 'Debit Card'], ['ewallet', 'E-Wallets', 'E-Wallet'],
+  ['investment', 'Investments', 'Investment'], ['cpf', 'CPF', 'CPF'], ['other', 'Other', 'Other'], ['loan', 'Loans', 'Loan'],
 ];
 
 export const METHODS = [
-  { id: 'tap', name: 'Phone tap' }, { id: 'online', name: 'Online' },
-  { id: 'card', name: 'Physical card' }, { id: 'inapp', name: 'In-app wallet' },
+  { id: 'tap', name: 'Phone Tap' }, { id: 'online', name: 'Online' },
+  { id: 'card', name: 'Physical Card' }, { id: 'inapp', name: 'In-App Wallet' },
 ];
+
+/** What earlier versions called these, so cards saved back then can be updated. */
+export const RENAMED = { 'Phone tap': 'Phone Tap', 'Selected online': 'Selected Online', 'Online & fashion': 'Online & Fashion', 'Department stores & clothing': 'Department Stores & Clothing', 'Bonus spend': 'Bonus Spend', 'Bonus categories': 'Bonus Categories' };
 
 const EXCLUDED = ['utilities', 'insurance', 'hospital', 'education', 'government', 'rent', 'donations', 'topup'];
 const common = {
@@ -39,10 +43,10 @@ export const PRESETS = [
       'Petrol at Shell and SPC, and recurring online payments, are reported as excluded. Set those expenses yourself.'],
     rules: { ...common, pointName: 'UNI$', base: { local: 0.2, foreign: 0.2 }, ratio: { points: 1, miles: 2 },
       monthlyCategories: ['transit'],
-      caps: [{ id: 'tap', name: 'Phone tap', limitCents: 60000 }, { id: 'online', name: 'Selected online', limitCents: 60000 }],
+      caps: [{ id: 'tap', name: 'Phone Tap', limitCents: 60000 }, { id: 'online', name: 'Selected Online', limitCents: 60000 }],
       bonuses: [
-        { id: 'tap', name: 'Phone tap', rate: 2, capId: 'tap', methods: ['tap'], categories: '*', except: [] },
-        { id: 'online', name: 'Selected online', rate: 2, capId: 'online', methods: ['online', 'inapp'],
+        { id: 'tap', name: 'Phone Tap', rate: 2, capId: 'tap', methods: ['tap'], categories: '*', except: [] },
+        { id: 'online', name: 'Selected Online', rate: 2, capId: 'online', methods: ['online', 'inapp'],
           categories: ['dining', 'delivery', 'groceries', 'fashion', 'shopping', 'entertainment'], except: [] },
       ] },
   },
@@ -54,9 +58,9 @@ export const PRESETS = [
       'Some recurring payments may not earn the bonus.', 'A batch of Citi Rewards Visa cards retires on 24 Feb 2027.'],
     rules: { ...common, pointName: 'ThankYou Points', base: { local: 1, foreign: 1 }, ratio: { points: 5, miles: 2 },
       blockCents: 100, capPeriod: 'statement',
-      caps: [{ id: 'main', name: 'Online & fashion', limitCents: 100000 }],
+      caps: [{ id: 'main', name: 'Online & Fashion', limitCents: 100000 }],
       bonuses: [
-        { id: 'fashion', name: 'Department stores & clothing', rate: 10, capId: 'main', methods: ['online', 'tap', 'card'], categories: ['fashion'], except: [] },
+        { id: 'fashion', name: 'Department Stores & Clothing', rate: 10, capId: 'main', methods: ['online', 'tap', 'card'], categories: ['fashion'], except: [] },
         { id: 'online', name: 'Online', rate: 10, capId: 'main', methods: ['online'], categories: '*', except: ['travel', 'transit'] },
       ] },
   },
@@ -78,8 +82,8 @@ export const PRESETS = [
       'Fast food and supermarkets don’t earn the bonus. The higher rate for S$50,000 deposits isn’t included.'],
     rules: { ...common, pointName: 'HSBC points', base: { local: 1, foreign: 1 }, ratio: { points: 3, miles: 1 },
       blockCents: 100, roundMonthly: true,
-      caps: [{ id: 'main', name: 'Bonus spend', limitCents: 100000 }],
-      bonuses: [{ id: 'main', name: 'Bonus categories', rate: 10, capId: 'main', methods: ['online', 'inapp', 'tap', 'card'],
+      caps: [{ id: 'main', name: 'Bonus Spend', limitCents: 100000 }],
+      bonuses: [{ id: 'main', name: 'Bonus Categories', rate: 10, capId: 'main', methods: ['online', 'inapp', 'tap', 'card'],
         categories: ['dining', 'delivery', 'fashion', 'shopping', 'ride', 'travel'], except: [] }] },
   },
   {
@@ -101,10 +105,10 @@ export const PRESETS = [
       blockCents: 100, pointRounding: 'nearest' },
   },
   {
-    id: 'custom', name: 'Another card', color: '#565b63', sources: [], notes: ['Set this card’s rates under Miles rules.'],
+    id: 'custom', name: 'Another Card', color: '#565b63', sources: [], notes: ['Set this card’s rates under Miles rules.'],
     rules: { ...common, pointName: 'points', base: { local: 1, foreign: 1 }, ratio: { points: 1, miles: 1 }, blockCents: 100,
-      caps: [{ id: 'main', name: 'Bonus spend', limitCents: 100000 }],
-      bonuses: [{ id: 'main', name: 'Bonus spend', rate: 4, capId: 'main', methods: ['online'], categories: [], except: [] }] },
+      caps: [{ id: 'main', name: 'Bonus Spend', limitCents: 100000 }],
+      bonuses: [{ id: 'main', name: 'Bonus Spend', rate: 4, capId: 'main', methods: ['online'], categories: [], except: [] }] },
   },
 ];
 export const presetById = (id) => PRESETS.find((p) => p.id === id) || PRESETS.at(-1);

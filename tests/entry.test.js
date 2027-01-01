@@ -19,7 +19,7 @@ test('categories: names, parents, miles type, hidden and unknown ids', () => {
   assert.equal(b.root('kopi'), 'dining');
   assert.equal(b.milesType('kopi'), 'dining');
   assert.equal(b.milesType('gym'), 'health');
-  assert.equal(b.name('gone'), 'Other');
+  assert.equal(b.name('gone'), 'No Category');
   assert.equal(b.top('expense').some((c) => c.id === 'gym'), false);
   assert.deepEqual(b.children('dining').map((c) => c.id), ['kopi']);
 });

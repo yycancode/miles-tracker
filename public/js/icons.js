@@ -115,11 +115,11 @@ export const COLOURS = [['blue', 'Blue'], ['indigo', 'Indigo'], ['purple', 'Purp
 /** Each spending type's tile colour. Related types share one. */
 const TONES = {
   dining: 'orange', delivery: 'orange', groceries: 'green', fashion: 'pink', shopping: 'pink', ride: 'indigo', transit: 'indigo', petrol: 'red',
-  travel: 'blue', entertainment: 'purple', subscriptions: 'purple', telco: 'teal', health: 'red', home: 'brown', utilities: 'teal', insurance: 'blue',
+  travel: 'blue', entertainment: 'purple', subscriptions: 'purple', telco: 'teal', health: 'red', beauty: 'pink', home: 'brown', utilities: 'teal', insurance: 'blue',
   hospital: 'red', education: 'brown', government: 'grey', rent: 'brown', donations: 'pink', topup: 'grey', other: 'grey',
 };
 const INCOME = { salary: 'work', bonus: 'donations', allowance: 'wallet', interest: 'growth' };
-const KINDS = { cash: ['cash', 'green'], bank: ['accounts', 'blue'], savings: ['accounts', 'teal'], ewallet: ['telco', 'purple'], investment: ['growth', 'indigo'], cpf: ['insurance', 'brown'], other: ['other', 'grey'], loan: ['home', 'red'], person: ['person', 'grey'] };
+const KINDS = { cash: ['cash', 'green'], bank: ['accounts', 'blue'], debit: ['card', 'blue'], savings: ['accounts', 'teal'], ewallet: ['telco', 'purple'], investment: ['growth', 'indigo'], cpf: ['insurance', 'brown'], other: ['other', 'grey'], loan: ['home', 'red'], person: ['person', 'grey'] };
 
 /** Icon and colour for a category: its own choice, then its main category's, then those of the type it counts as. */
 export function categoryLook(id, book) {

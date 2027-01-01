@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { emptyState, mergeStates, parseBackup, serialize, validateState } from '../public/js/backup.js';
 import { createStore, backupDue } from '../public/js/store.js';
 import { PRESETS } from '../public/js/presets.js';
+import { seedCategories } from '../public/js/domain/categories.js';
 import { card, txn } from './helpers.js';
 
 const memory = (limit = Infinity) => {
@@ -77,13 +78,38 @@ test('version 1 data upgrades without changing entries, and the original is kept
   const before = structuredClone(V1);
   const s = validateState(V1);
   for (const k of ['accounts', 'cards', 'txns', 'budgets']) assert.deepEqual(s[k], before[k]);
-  assert.equal(s.version, 3);
+  assert.equal(s.version, 4);
   assert.equal(s.categories.find((c) => c.id === 'dining').name, 'Dining');
   assert.deepEqual(V1, before);
   const m = memory(); m.setItem('mmt.data', JSON.stringify(V1));
   createStore(m).put('txns', txn(1));
   assert.deepEqual(JSON.parse(m.getItem('mmt.before-upgrade')), before);
   assert.equal(JSON.parse(m.getItem('mmt.data')).txns.length, 3);
+});
+const V3 = () => ({ ...emptyState(), version: 3, categories: seedCategories() });
+test('a new app has no categories, and an upgrade removes only starting ones nothing uses', () => {
+  assert.deepEqual(emptyState().categories, []);
+  const s = V3(); s.cards = [card('uob-pv')]; const at = (id) => s.categories.findIndex((c) => c.id === id);
+  s.txns = [txn(500, { category: 'dining' }), txn(5, { category: 'petrol', deleted: true })];
+  s.budgets = [{ id: 'budget:rent', category: 'rent', limitCents: 100, updatedAt: 9 }];
+  s.favourites = [{ id: 'f', name: 'Bus', template: { type: 'expense', accountId: 'c1', category: 'transit', method: 'tap' }, updatedAt: 9 }];
+  s.repeats = [{ id: 'r', every: 'month', start: '2027-01-01', template: { type: 'income', amountCents: 5, accountId: 'c1', category: 'salary' }, updatedAt: 9 }];
+  s.categories[at('home')] = { ...s.categories[at('home')], name: 'House', updatedAt: 50 };
+  s.categories.push({ id: 'vet', name: 'Vet', kind: 'expense', parentId: 'health', order: 1, updatedAt: 50 });
+  const before = structuredClone(s); const up = validateState(s);
+  assert.deepEqual(up.categories.map((c) => c.id).sort(), ['dining', 'health', 'home', 'rent', 'salary', 'transit', 'vet']);
+  for (const k of ['txns', 'cards', 'budgets', 'favourites', 'repeats']) assert.deepEqual(up[k].filter((r) => !r.deleted), before[k].filter((r) => !r.deleted));
+  // Once upgraded, nothing more is removed.
+  assert.deepEqual(validateState(up), up);
+});
+test('an upgrade writes the app’s own cap names in capitals, but not names it doesn’t know', () => {
+  const s = V3(); const c = structuredClone(card('citi-rewards')); c.rules.caps[0].name = 'Online & fashion'; c.rules.bonuses[0].name = 'My own name'; c.rules.bonuses[1].categories = ['health', 'other'];
+  s.cards = [c]; const up = validateState(s).cards[0].rules;
+  assert.equal(up.caps[0].name, 'Online & Fashion'); assert.equal(up.bonuses[0].name, 'My own name');
+  assert.deepEqual(up.bonuses[1].categories, ['health', 'other', 'beauty']);
+});
+test('broken older files still give a readable message', () => {
+  for (const extra of [{ txns: null }, { categories: [null] }, { cards: [{ id: 'x', rules: 5 }] }, { favourites: [{ id: 'f' }] }]) assert.throws(() => validateState({ ...V3(), ...extra }), /backup is/);
 });
 test('merging an old backup doesn’t undo category changes', () => {
   const mine = validateState(V1); const i = mine.categories.findIndex((c) => c.id === 'dining');
@@ -113,7 +139,7 @@ const small = (limit) => {
     setItem: (k, v) => { if (total() - (m.get(k)?.length || 0) + v.length > limit) throw new Error('quota'); m.set(k, v); } };
 };
 test('an undo copy gives way when a new entry needs the room', () => {
-  const m = small(Infinity); const s = createStore(m); s.put('txns', txn(1)); s.replaceAll(s.state);
+  const m = small(Infinity); const s = createStore(m); s.put('txns', txn(1, { note: 'x'.repeat(1000) })); s.replaceAll(s.state);
   m.grow(m.getItem('mmt.data').length * 2 + 50);
   s.put('txns', txn(2, { note: 'x'.repeat(200) }));
   assert.equal(s.state.txns.length, 2); assert.equal(s.canUndo, false);

@@ -1,12 +1,12 @@
 import { isDate } from './domain/dates.js';
-import { ACCOUNT_KINDS, CATEGORIES, METHODS } from './presets.js';
-import { seedCategories } from './domain/categories.js';
+import { ACCOUNT_KINDS, CATEGORIES, METHODS, RENAMED } from './presets.js';
+import { seedCategories, tidySeeds } from './domain/categories.js';
 import { EVERY } from './domain/repeats.js';
 
-export const SCHEMA = 3;
+export const SCHEMA = 4;
 export const COLLECTIONS = ['accounts', 'cards', 'txns', 'statements', 'budgets', 'categories', 'favourites', 'repeats'];
 const blank = () => ({ version: SCHEMA, ...Object.fromEntries(COLLECTIONS.map((c) => [c, []])) });
-export const emptyState = () => ({ ...blank(), categories: seedCategories() });
+export const emptyState = blank;
 
 const str = (v, max = 300) => typeof v === 'string' && v.length <= max;
 const id = (v) => str(v, 120) && v.length > 0 && !/\p{Surrogate}/u.test(v); // broken characters can't go in a link
@@ -41,7 +41,8 @@ const split = (t) => (x) => ['expense', 'refund'].includes(t.type) && shape({ mo
   && new Set(x.people.map((p) => p.id)).size === x.people.length && x.people.reduce((n, p) => n + p.cents, 0) <= t.amountCents;
 
 const SPECS = {
-  accounts: shape({ name: str, kind: oneOf('person', ...ACCOUNT_KINDS.map(([k]) => k)), openingCents: cents, chaseOn: opt(isDate), closed: opt((v) => typeof v === 'boolean') }),
+  accounts: shape({ name: str, kind: oneOf('person', ...ACCOUNT_KINDS.map(([k]) => k)), openingCents: cents, chaseOn: opt(isDate), closed: opt((v) => typeof v === 'boolean'),
+    last4: opt((v) => /^\d{0,4}$/.test(v)), bankId: opt(id) }),
   cards: (c) => (c.payOn !== 'custom' || day(c.payDay)) && shape({ name: str, presetId: id, last4: opt((v) => /^\d{0,4}$/.test(v)), statementDay: day,
     dueMode: oneOf('days', 'fixed'), dueValue: (v) => Number.isInteger(v) && v >= 1 && v <= 60,
     payOn: opt(oneOf('statement', 'due', 'custom')), payDay: (v) => opt(day)(v), payFromId: opt(id),
@@ -49,7 +50,7 @@ const SPECS = {
   txns: (v) => shape({
     type: oneOf('expense', 'refund', 'income', 'transfer', 'adjustment'),
     amountCents: (x) => cents(x) && (v.type === 'adjustment' || x > 0),
-    date: isDate, postDate: opt(isDate), accountId: id, toId: v.type === 'transfer' ? id : opt(id),
+    date: isDate, postDate: opt(isDate), accountId: id, bankId: opt(id), milesType: opt(category), toId: v.type === 'transfer' ? id : opt(id),
     statementId: opt(id), merchant: opt(str), note: opt((x) => str(x, 2000)), createdAt: Number.isFinite,
     category: ['expense', 'refund'].includes(v.type) ? id : opt(id), method: opt(method),
     foreign: opt((x) => typeof x === 'boolean'), milesMode: opt(oneOf('auto', 'bonus', 'base', 'none', 'exact')),
@@ -69,14 +70,24 @@ Object.assign(SPECS, {
 });
 const LABEL = { categories: 'category', favourites: 'favourite', repeats: 'repeating entry', accounts: 'account', cards: 'card', txns: 'transaction', statements: 'statement', budgets: 'budget' };
 
+const rename = (card) => {
+  const r = card?.rules; if (!Array.isArray(r?.caps) || !Array.isArray(r.bonuses)) return card;
+  const fix = (x) => (typeof x?.name === 'string' && Object.hasOwn(RENAMED, x.name) ? { ...x, name: RENAMED[x.name] } : x);
+  // Beauty used to count as health, so a list with one gets the other.
+  const beauty = (b) => (Array.isArray(b?.categories) && b.categories.includes('health') && !b.categories.includes('beauty') ? { ...b, categories: [...b.categories, 'beauty'] } : b);
+  return { ...card, rules: { ...r, caps: r.caps.map(fix), bonuses: r.bonuses.map(fix).map(beauty) } };
+};
+
 /**
  * Brings older data up to the current version. Version 1 had fixed categories, and no favourites or repeats.
  * Version 2 had no friends or split bills, so nothing needs changing.
+ * Version 3 started with a set of categories, had no debit cards, and named caps differently.
  */
 export function upgrade(data) {
   let d = data;
   if (d?.version === 1) d = { ...d, version: 2, categories: seedCategories(), favourites: [], repeats: [] };
   if (d?.version === 2) d = { ...d, version: 3 };
+  if (d?.version === 3) d = { ...d, version: 4, ...(Array.isArray(d.categories) && { categories: tidySeeds(d) }), ...(Array.isArray(d.cards) && { cards: d.cards.map(rename) }) };
   return d;
 }
 
