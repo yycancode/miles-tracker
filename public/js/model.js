@@ -1,6 +1,8 @@
 import { createStore } from './store.js';
 import { alive, accountBalance, cardStatements, cardOwed } from './domain/ledger.js';
 import { computeMiles, capStatus, sumMiles } from './domain/miles.js';
+import { categoryBook } from './domain/categories.js';
+import { dueEntries } from './domain/repeats.js';
 import { today } from './domain/dates.js';
 
 export const store = createStore(window.localStorage);
@@ -12,7 +14,8 @@ export function model() {
   const day = today();
   if (cache && cacheKey.state === store.state && cacheKey.day === day) return cache;
   const s = store.state;
-  const txns = alive(s.txns);
+  const book = categoryBook(s.categories);
+  const txns = alive(s.txns).map((t) => (t.category ? { ...t, milesType: book.milesType(t.category) } : t));
   const accounts = alive(s.accounts).map((a) => ({ ...a, balance: accountBalance(a, txns) }));
   const cards = alive(s.cards).map((c) => {
     const statements = cardStatements(c, txns, alive(s.statements), day);
@@ -20,7 +23,17 @@ export function model() {
     return { ...c, statements, earned, owed: cardOwed(c, txns, statements), caps: capStatus(c, earned, day), miles: c.openingMiles + sumMiles(earned) };
   });
   const names = new Map([...s.accounts, ...s.cards].map((r) => [r.id, r.deleted ? 'Deleted account' : r.name]));
-  cache = { today: day, txns, accounts, cards, budgets: alive(s.budgets), name: (id) => names.get(id) || 'Deleted account' };
+  cache = { today: day, book, favourites: alive(s.favourites), repeats: alive(s.repeats), txns, accounts, cards, budgets: alive(s.budgets), name: (id) => names.get(id) || 'Deleted account' };
   cacheKey = { state: s, day };
   return cache;
+}
+
+/** Adds repeating entries that have come due. Safe to call often. */
+export function addDueEntries() {
+  const s = store.state;
+  const live = new Set([...alive(s.accounts), ...alive(s.cards)].map((r) => r.id));
+  const usable = (t) => live.has(t.accountId) && (t.type !== 'transfer' || live.has(t.toId));
+  const due = dueEntries(alive(s.repeats), new Set(s.txns.map((t) => t.id)), usable, today());
+  store.addGenerated(due);
+  return due.length;
 }

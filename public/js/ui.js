@@ -13,16 +13,29 @@ export function h(tag, props = {}, ...kids) {
 }
 
 const ICONS = {
-  home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
-  expenses: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
-  cards: 'M3 6h18v12H3zM3 10h18M7 15h3',
+  transactions: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  miles: 'M21 3L3 10.5l6.5 3L12.5 21zM21 3L9.5 13.5',
   accounts: 'M3 9l9-5 9 5zM5 9v9M10 9v9M14 9v9M19 9v9M3 20h18',
-  budget: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z',
+  stats: 'M4 20V11h4v9M10 20V4h4v16M16 20v-6h4v6M3 20h18',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4',
+  star: 'M12 4l2.5 5.2 5.7.8-4.1 4 1 5.700L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.800z',
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
+  up: 'M5 15l7-7 7 7',
+  down: 'M5 9l7 7 7-7',
+  erase: 'M9 6h11v12H9l-6-6zM12 10l4 4M16 10l-4 4',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   plus: 'M12 5v14M5 12h14',
 };
+const NS = 'http://www.w3.org/2000/svg';
+export function s(tag, attrs = {}, ...kids) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) el.setAttribute(k, v);
+  el.append(...kids.flat());
+  return el;
+}
 export function icon(name) {
-  const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.classList.add('icon');
   const p = document.createElementNS(NS, 'path'); p.setAttribute('d', ICONS[name]); svg.append(p);
@@ -58,6 +71,9 @@ export const bar = (fraction, label, tone = '') => h('div', { class: `bar ${tone
 h('div', { vars: { width: `${Math.min(100, Math.max(0, fraction * 100))}%` } }));
 
 export const button = (text, onclick, cls = '') => h('button', { type: 'button', class: `btn ${cls}`, onclick }, text);
+export const iconButton = (name, label, onclick, props = {}) => h('button', { type: 'button', class: 'icon-btn', 'aria-label': label, onclick, ...props }, icon(name));
+/** A row of tabs. Keys let the page put keyboard focus back after it redraws. */
+export const tabs = (label, options, value, onpick, cls = 'tabs') => h('div', { class: cls, role: 'group', 'aria-label': label }, options.map(([v, text]) => h('button', { type: 'button', 'aria-pressed': String(v === value), 'data-key': `${label}-${v}`, onclick: () => onpick(v) }, text)));
 export const section = (title, action, ...kids) => h('section', {}, h('div', { class: 'section-head' }, h('h2', {}, title), action), ...kids);
 export const empty = (text, action) => h('div', { class: 'empty' }, h('p', {}, text), action);
 

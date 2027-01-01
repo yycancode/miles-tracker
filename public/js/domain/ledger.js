@@ -4,17 +4,14 @@ import { postDate } from './miles.js';
 
 export const alive = (list) => list.filter((r) => !r.deleted);
 
-export function accountBalance(account, txns) {
-  let n = account.openingCents;
-  for (const t of txns) {
-    if (t.accountId === account.id) {
-      if (t.type === 'expense' || t.type === 'transfer') n -= t.amountCents;
-      else n += t.amountCents; // income, refund, and signed adjustments
-    }
-    if (t.type === 'transfer' && t.toId === account.id) n += t.amountCents;
-  }
+/** How one entry changes an account's or card's balance. */
+export function effect(id, t) {
+  let n = 0;
+  if (t.accountId === id) n += t.type === 'expense' || t.type === 'transfer' ? -t.amountCents : t.amountCents; // adjustments are signed
+  if (t.type === 'transfer' && t.toId === id) n += t.amountCents;
   return n;
 }
+export const accountBalance = (account, txns) => txns.reduce((n, t) => n + effect(account.id, t), account.openingCents);
 
 export const charge = (t) => (t.type === 'refund' ? -t.amountCents : t.type === 'expense' ? t.amountCents : 0);
 export const statementId = (cardId, close) => `stmt:${cardId}:${close}`;

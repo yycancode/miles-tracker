@@ -6,18 +6,19 @@ import { showDate, showDay, isDate } from '../domain/dates.js';
 import { mpd } from '../domain/miles.js';
 import { closeFor } from '../domain/cycles.js';
 import { openTxn, payPreset } from './txn-form.js';
-import { capBars, billDates } from './home.js';
+import { capBars, billDates } from './bills.js';
 
 const STATUS = { open: 'In progress', upcoming: 'Coming up', ready: 'Ready to pay', overdue: 'Overdue', paid: 'Paid' };
 
-export function cards() {
+export function miles() {
   const m = model();
-  const add = button('Add card', () => openCard(), m.cards.length ? '' : 'primary');
-  if (!m.cards.length) return empty('No cards yet. Add one to track its miles, caps and due dates.', add);
-  return [h('div', { class: 'toolbar' }, add), h('div', { class: 'card-grid' }, m.cards.map(cardPanel))];
+  if (!m.cards.length) return empty('No cards yet. Add one to track its miles, caps and due dates.', button('Add card', () => openCard(), 'primary'));
+  return [h('div', { class: 'hero' }, h('p', {}, 'Estimated miles'), h('p', { class: 'big num' }, count(m.cards.reduce((n, c) => n + c.miles, 0)))),
+    h('div', { class: 'card-grid' }, m.cards.map(cardPanel)), h('div', { class: 'toolbar' }, button('Add card', () => openCard()))];
 }
 
-function cardPanel(c) {
+/** A card's statements with Pay buttons, newest first. */
+export function statementList(c) {
   const shown = c.statements.filter((s) => s.open || s.remainingCents > 0 || s.amountCents);
   const note = (s) => (s.remainingCents > 0 && s.paidCents > 0 ? `${money(s.remainingCents)} left to pay` : s.status === 'upcoming' ? `Pay on ${showDay(s.payDate)}` : s.open && s.paidCents > 0 ? 'Paid so far' : STATUS[s.status]);
   const ready = (s) => s.status === 'ready' || s.status === 'overdue';
@@ -26,12 +27,16 @@ function cardPanel(c) {
       s.status === 'overdue' && s.paidCents > 0 && h('small', {}, note(s)), billDates(s)),
     h('button', { type: 'button', class: 'link num', onclick: () => openStatement(c, s), 'aria-label': `${money(s.amountCents)}, edit billed amount` }, money(s.amountCents), h('small', {}, s.billedCents == null ? 'Estimated' : 'Billed')),
     s.remainingCents > 0 && button(ready(s) ? 'Pay' : 'Pay early', () => openTxn(null, payPreset(c, s)), ready(s) ? 'small primary' : 'small'));
+  return [h('ul', { class: 'list' }, shown.slice(0, 3).map(row)),
+    shown.length > 3 && h('details', { class: 'pad' }, h('summary', {}, `${shown.length - 3} older`), h('ul', { class: 'list' }, shown.slice(3).map(row)))];
+}
+
+function cardPanel(c) {
   return h('article', { class: 'card', vars: { '--card': presetById(c.presetId).color } },
     h('header', {}, h('div', { class: 'grow' }, h('h2', {}, c.name), c.last4 && h('p', {}, `Ending ${c.last4}`)), button('Edit', () => openCard(c), 'on-card')),
     h('dl', { class: 'pair' }, h('div', {}, h('dt', {}, 'Owed'), h('dd', { class: 'num' }, money(c.owed))), h('div', {}, h('dt', {}, 'Estimated miles'), h('dd', { class: 'num' }, count(c.miles)))),
     c.caps.length > 0 && h('div', { class: 'pad' }, capBars(c), h('p', { class: 'muted' }, c.rules.capPeriod === 'statement' ? `Caps reset after ${showDay(closeFor(model().today, c.statementDay))}` : 'Caps reset on the 1st of the month')),
-    h('h3', { class: 'pad' }, 'Statements'), h('ul', { class: 'list' }, shown.slice(0, 3).map(row)),
-    shown.length > 3 && h('details', { class: 'pad' }, h('summary', {}, `${shown.length - 3} older`), h('ul', { class: 'list' }, shown.slice(3).map(row))));
+    h('h3', { class: 'pad' }, 'Statements'), statementList(c));
 }
 
 function openStatement(c, s) {
