@@ -1,5 +1,5 @@
 import { closeFor, nextClose, cycleStart, dueDate, payDate } from './cycles.js';
-import { monthOf } from './dates.js';
+import { addDays, monthOf } from './dates.js';
 import { postDate } from './miles.js';
 import { friendsPart } from './split.js';
 
@@ -39,25 +39,30 @@ export function cardStatements(card, txns, records, today) {
   for (const t of txns) {
     if (t.accountId === card.id && billed(t)) at(closeFor(postDate(t), card.statementDay)).estimatedCents += billed(t);
   }
-  const byId = new Map();
   for (const r of records) {
     if (r.cardId !== card.id || r.billedCents == null) continue;
-    // Re-derive the closing date so a changed statement day doesn't create a second statement.
-    const s = at(closeFor(r.closeDate, card.statementDay));
-    s.billedCents = r.billedCents;
-    byId.set(r.id, s);
+    const close = closeFor(r.closeDate, card.statementDay);
+    if (close === r.closeDate) { at(close).billedCents = r.billedCents; continue; }
+    // The statement day has changed since, so statements now cover other dates. Keep only the bank's correction.
+    // A month-end date is read as day 31, as short months move later days there.
+    const oldDay = monthOf(addDays(r.closeDate, 1)) === monthOf(r.closeDate) ? Number(r.closeDate.slice(8)) : 31;
+    const start = cycleStart(r.closeDate, oldDay);
+    const inside = (date) => date >= start && date <= r.closeDate;
+    let estimate = card.openingOwedCents && inside(card.openingDate) ? card.openingOwedCents : 0;
+    for (const t of txns) if (t.accountId === card.id && inside(postDate(t))) estimate += billed(t);
+    at(close).estimatedCents += r.billedCents - estimate;
   }
   // Fill months with no activity so history has no gaps.
   let c = [...map.keys()].sort()[0];
   while (c < current) { at(c); c = nextClose(c, card.statementDay); }
 
   const list = [...map.values()].sort((a, b) => (a.closeDate < b.closeDate ? -1 : 1));
-  for (const s of list) byId.set(s.id, s);
+  const byId = new Map(list.map((s) => [s.id, s]));
   let pool = 0;
   for (const t of txns) {
     if (t.type !== 'transfer' || t.toId !== card.id) continue;
-    const s = t.statementId && (byId.get(t.statementId)
-      || map.get(closeFor(t.statementId.slice(-10), card.statementDay)));
+    // A payment for a statement that no longer exists clears the oldest first, like any other.
+    const s = t.statementId && byId.get(t.statementId);
     if (s) s.paidCents += t.amountCents; else pool += t.amountCents;
   }
   for (const s of list) {

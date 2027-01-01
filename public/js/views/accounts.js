@@ -50,8 +50,14 @@ export function account(redraw, id) {
 
 export function openAccount(a) {
   const name = input({ value: a?.name || '', maxlength: 60, placeholder: 'For example, DBS Multiplier' });
-  const kind = select(ACCOUNT_KINDS, a?.kind || 'bank', { onchange: () => label() });
-  const balance = moneyInput({ value: a ? centsInput(a.kind === 'loan' ? -a.balance : a.balance) : '' });
+  let loan = a?.kind === 'loan';
+  const kind = select(ACCOUNT_KINDS, a?.kind || 'bank', { onchange: () => {
+    // The box shows what you owe on a loan, so flip it to keep the same real balance.
+    const v = a && loan !== (kind.value === 'loan') && parseCents(balance.value, { allowNegative: true });
+    if (v) balance.value = centsInput(-v);
+    loan = kind.value === 'loan'; label();
+  } });
+  const balance = moneyInput({ value: a ? centsInput(loan ? -a.balance : a.balance) : '' });
   const balanceField = field('Current balance', balance, a && 'Changing this adds an adjustment, which isn’t counted as spending.');
   const label = () => { balanceField.querySelector('label').textContent = kind.value === 'loan' ? 'Amount you owe' : 'Current balance'; };
   label();
@@ -63,7 +69,9 @@ export function openAccount(a) {
       if (v == null) return 'Enter a balance, such as 2500.00.';
       if (kind.value === 'loan' && v) v = -v;
       const rec = { id: a?.id || newId(), name: name.value.trim(), kind: kind.value, openingCents: a ? a.openingCents : v };
-      const diff = a ? v - a.balance : 0;
+      // Unchanged means no adjustment. Otherwise compare with the balance now, as entries may have been added since this opened.
+      const now = a && v !== a.balance ? model().accounts.find((x) => x.id === a.id)?.balance ?? a.balance : v;
+      const diff = a ? v - now : 0;
       if (diff) store.put('accounts', rec, 'txns', { id: newId(), type: 'adjustment', amountCents: diff, date: model().today, accountId: a.id, createdAt: Date.now() });
       else store.put('accounts', rec);
       toast(a ? 'Account updated' : 'Account added');

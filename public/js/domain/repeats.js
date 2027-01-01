@@ -9,7 +9,8 @@ export function repeatDate({ start, every }, n) {
   const [y, m] = addMonths(start.slice(0, 7), every === 'year' ? n * 12 : n).split('-').map(Number);
   return makeDate(y, m, Number(start.slice(8)));
 }
-export const nextRepeat = (rep, today) => { let n = 0; while (repeatDate(rep, n) <= today && n < 20000) n++; return repeatDate(rep, n); };
+const MOST = 20000; // over 50 years of daily entries
+export const nextRepeat = (rep, today) => { let n = 0; while (repeatDate(rep, n) <= today && n < MOST) n++; return repeatDate(rep, n); };
 export const repeatTxnId = (rep, date) => `rep:${rep.id}:${date}`;
 
 /**
@@ -20,7 +21,7 @@ export function dueEntries(repeats, existingIds, usable, today) {
   const out = [];
   for (const rep of repeats) {
     if (!usable(rep.template)) continue;
-    for (let n = 0; n < 2000; n++) {
+    for (let n = 0; n < MOST; n++) {
       const date = repeatDate(rep, n);
       if (date > today) break;
       const id = repeatTxnId(rep, date);

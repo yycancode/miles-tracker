@@ -53,7 +53,7 @@ catchUp();
 store.subscribe(render);
 render();
 
-if (store.damaged) toast('Saved data on this device couldn’t be read. A copy has been kept.', { label: 'Save copy', run: exportDamaged, sticky: true });
+if (store.damaged) toast('Saved data on this device couldn’t be read. Save a copy of it.', { label: 'Save copy', run: exportDamaged, sticky: true });
 // Ask the browser not to clear this data when space runs low. It may decline.
 navigator.storage?.persist?.().catch(() => {});
 

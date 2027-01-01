@@ -5,6 +5,7 @@ import { money } from '../domain/money.js';
 import { EVERY, nextRepeat } from '../domain/repeats.js';
 import { showDate, isDate, addDays } from '../domain/dates.js';
 import { calcCents } from '../domain/calc.js';
+import { friendsPart, shareOut } from '../domain/split.js';
 import { openTxn } from './txn-form.js';
 
 let kind = 'expense';
@@ -87,9 +88,11 @@ function editRepeat(r) {
     onSave() {
       const amountCents = calcCents(amount.value); if (!(amountCents > 0)) return 'Enter an amount above zero, such as 12.50.';
       if (!isDate(date.value) || date.value <= m.today) return 'Choose a date after today.';
+      const split = r.template.split && shareOut(amountCents, r.template.split);
+      if (split && friendsPart({ split }) > amountCents) return 'Friends’ shares add up to more than this. Stop this repeat and add a new one with the split you want.';
       // Keep the original start unless the schedule changed, so the 31st stays the 31st.
       const start = date.value === next && every.value === r.every ? r.start : date.value;
-      store.put('repeats', { ...r, every: every.value, start, template: { ...r.template, amountCents } });
+      store.put('repeats', { ...r, every: every.value, start, template: { ...r.template, amountCents, ...(split && { split }) } });
     },
     onDelete: async () => await ask('Stop repeating?', 'Entries already added stay.', 'Stop repeating') && attempt(() => store.remove('repeats', r.id)), deleteLabel: 'Stop repeating' });
 }

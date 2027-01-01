@@ -34,10 +34,15 @@ export function openTxn(existing, preset = {}) {
     toId: null, statementId: null, createdAt: Date.now(), ...preset, ...existing,
   };
   if (t.type === 'adjustment') return openAdjustment(t);
+  // An old entry may use an account that's been deleted. It stays as it was unless you change it.
+  const original = (key, id) => !!existing && !!id && t.type === existing.type && id === existing[key];
+  const usable = (key, id) => known(id) || original(key, id);
+  // A new entry made from a favourite can only be split with friends you still have.
+  if (!existing && t.split) { const people = t.split.people.filter((p) => person(p.id)); t.split = people.length ? { ...t.split, people } : null; }
   const spend = () => t.type === 'expense' || t.type === 'refund';
   // Each type remembers its own choices while you switch between them.
   const cat = { expense: spend() && t.category ? t.category : 'dining', income: t.type === 'income' ? t.category || null : 'salary' };
-  const payer = { spend: t.accountId, own: isAccount(t.accountId) || (t.type === 'transfer' && known(t.accountId)) ? t.accountId : m.accounts[0]?.id };
+  const payer = { spend: t.accountId, own: isAccount(t.accountId) || (t.type === 'transfer' && known(t.accountId)) || (!spend() && original('accountId', t.accountId)) ? t.accountId : m.accounts[0]?.id };
   let chaseDays = null;
   const fresh = !existing && !preset.amountCents && !preset.category;
   let steps = fresh;
@@ -78,8 +83,8 @@ export function openTxn(existing, preset = {}) {
     sum.textContent = isSum(amount.value) && cents() != null ? `= ${money(cents())}` : '';
     if (spend()) {
       const r = ranked(); const mine = r.find((x) => x.c.id === payer.spend);
-      setValue('account', known(payer.spend) ? model().name(payer.spend) : 'Choose', mine && showMiles() && h('small', {}, `${count(mine.miles)} miles${r[0].miles > mine.miles ? `. ${r[0].c.name} earns ${count(r[0].miles)}` : ''}`));
-    } else { setValue('account', payer.own ? model().name(payer.own) : 'Choose'); setValue('to', t.toId ? m.name(t.toId) : 'Choose'); }
+      setValue('account', usable('accountId', payer.spend) ? model().name(payer.spend) : 'Choose', mine && showMiles() && h('small', {}, `${count(mine.miles)} miles${r[0].miles > mine.miles ? `. ${r[0].c.name} earns ${count(r[0].miles)}` : ''}`));
+    } else { setValue('account', usable('accountId', payer.own) ? model().name(payer.own) : 'Choose'); setValue('to', usable('toId', t.toId) ? m.name(t.toId) : 'Choose'); }
     // Equal and by-shares splits follow the amount as it changes.
     if (t.split && cents() > 0) t.split = shareOut(cents(), t.split);
     const friends = t.split?.people.length;
@@ -165,11 +170,11 @@ export function openTxn(existing, preset = {}) {
       h('button', { type: 'button', class: 'pick', 'data-panel': 'split', onclick: editSplit }, h('span', { class: 'label' }, 'Split with friends'), values.split = h('span', { class: 'value' })),
       h('label', { class: 'switch' }, h('span', {}, 'Foreign currency', h('small', {}, 'Enter the amount billed in Singapore dollars')),
         h('input', { type: 'checkbox', checked: t.foreign, onchange: (e) => { t.foreign = e.target.checked; refresh(); } })));
-    else if (t.type === 'income' && !isAccount(payer.own)) payer.own = m.accounts[0]?.id;
+    else if (t.type === 'income' && !isAccount(payer.own) && !original('accountId', payer.own)) payer.own = m.accounts[0]?.id;
     if (spend()) { /* rows added above */ } else if (!m.accounts.length) parts.push(h('p', { class: 'hint' }, 'Add a bank, cash or e-wallet account first.'));
     else if (t.type === 'income') parts.push(row('category', 'Category'), row('account', accountLabel()));
     else {
-      if (!known(t.toId)) t.toId = m.cards[0]?.id || m.accounts.find((a) => a.id !== payer.own)?.id || null;
+      if (!usable('toId', t.toId)) t.toId = m.cards[0]?.id || m.accounts.find((a) => a.id !== payer.own)?.id || null;
       parts.push(row('account', accountLabel()), row('to', 'To'));
     }
     if (t.type !== 'transfer') parts.push(h('div', {}, field(t.type === 'income' ? 'From' : 'Merchant', merchant), suggestions));
@@ -193,7 +198,7 @@ export function openTxn(existing, preset = {}) {
     if (!isDate(date.value)) return 'Choose a date.';
     if (!spend() && !m.accounts.length) return 'Add a bank, cash or e-wallet account first.';
     const accountId = spend() ? payer.spend : payer.own;
-    if (!known(accountId)) return 'Choose how this was paid.';
+    if (!usable('accountId', accountId)) return 'Choose how this was paid.';
     const rec = { id: t.id, type: t.type, amountCents, date: date.value, accountId, note: note.value.trim(), createdAt: t.createdAt };
     if (spend()) {
       if (post.value && (!isDate(post.value) || post.value < date.value)) return 'The posting date can’t be before the purchase date.';
@@ -210,7 +215,7 @@ export function openTxn(existing, preset = {}) {
         else rec.split = t.split;
       }
     } else if (t.type === 'transfer') {
-      if (!known(t.toId)) return 'Choose where the money goes.';
+      if (!usable('toId', t.toId)) return 'Choose where the money goes.';
       if (accountId === t.toId) return 'Choose two different accounts.';
       Object.assign(rec, { toId: t.toId, statementId: t.statementId });
     } else Object.assign(rec, { merchant: merchant.value.trim(), category: cat.income });

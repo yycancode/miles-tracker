@@ -88,3 +88,9 @@ test('displayed mpd', () => {
   assert.equal(mpd(10, card('hsbc-revo').rules), 3.33);
   assert.equal(mpd(2, card('uob-pv').rules), 4);
 });
+test('a refund in a later month takes back the bonus miles too, without adding room to that month’s cap', () => {
+  const c = card('uob-pv');
+  const r = computeMiles(c, [txn(60000, { date: '2027-01-05' }), txn(60000, { date: '2027-02-15', type: 'refund' })]);
+  assert.equal(sumMiles(r), 0);
+  assert.ok(capStatus(c, r, '2027-02-20').every((x) => x.used === 0 && x.left === x.limitCents));
+});

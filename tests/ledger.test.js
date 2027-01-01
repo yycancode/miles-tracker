@@ -91,3 +91,15 @@ test('bills are split into ready and coming up, soonest due first', () => {
   assert.deepEqual(b.ready.map((x) => x.card.id), ['d', 'a']);
   assert.deepEqual(b.upcoming.map((x) => x.card.id), ['b', 'c']);
 });
+test('changing the statement day never double counts, hides or misplaces what you owe', () => {
+  const pay = (cents, close) => txn(cents, { type: 'transfer', accountId: 'a', toId: 'c1', statementId: statementId('c1', close), date: '2027-01-15' });
+  const rec = (billedCents) => ({ id: statementId('c1', '2027-01-11'), cardId: 'c1', closeDate: '2027-01-11', billedCents });
+  const jan = txn(30000, { date: '2027-01-03' });
+  const owed = (day, txns, recs) => { const c = card('uob-pv', { statementDay: day }); return cardOwed(c, txns, cardStatements(c, txns, recs, '2027-01-25')); };
+  assert.equal(owed(5, [jan], [rec(30000)]), 30000);
+  assert.equal(owed(20, [jan, txn(5000, { date: '2027-01-15' })], [rec(30000)]), 35000);
+  for (const day of [5, 11, 20, 31]) assert.equal(owed(day, [jan], [rec(31000)]), 31000, `the bank's correction is kept on day ${day}`);
+  const c = card('uob-pv', { statementDay: 5, dueValue: 10 });
+  const s = cardStatements(c, [jan, txn(25000, { date: '2027-01-20' }), pay(30000, '2027-01-11')], [], '2027-01-25');
+  assert.deepEqual(s.map((x) => [x.closeDate, x.remainingCents]), [['2027-02-05', 25000], ['2027-01-05', 0]]);
+});

@@ -106,3 +106,31 @@ test('generated entries aren’t added twice, and your edit beats a regenerated 
   assert.equal(mergeStates({ ...emptyState(), txns: [{ ...g, updatedAt: 1 }] }, s.state).state.txns[0].amountCents, 700);
   s.remove('txns', g.id); s.addGenerated([g]); assert.equal(s.state.txns[0].deleted, true);
 });
+/** Storage with a limit on everything together, as in a real browser. */
+const small = (limit) => {
+  const m = new Map(); const total = () => [...m.values()].reduce((n, v) => n + v.length, 0);
+  return { getItem: (k) => m.get(k) ?? null, removeItem: (k) => m.delete(k), grow: (n) => { limit = n; },
+    setItem: (k, v) => { if (total() - (m.get(k)?.length || 0) + v.length > limit) throw new Error('quota'); m.set(k, v); } };
+};
+test('an undo copy gives way when a new entry needs the room', () => {
+  const m = small(Infinity); const s = createStore(m); s.put('txns', txn(1)); s.replaceAll(s.state);
+  m.grow(m.getItem('mmt.data').length * 2 + 50);
+  s.put('txns', txn(2, { note: 'x'.repeat(200) }));
+  assert.equal(s.state.txns.length, 2); assert.equal(s.canUndo, false);
+});
+test('an import that doesn’t fit changes nothing, including the last undo copy', () => {
+  const m = small(Infinity); const s = createStore(m); s.put('txns', txn(1)); s.replaceAll(s.state); const undo = m.getItem('mmt.undo');
+  s.put('txns', txn(2)); m.grow(m.getItem('mmt.data').length * 3);
+  assert.throws(() => s.replaceAll({ ...s.state, txns: [txn(3, { note: 'x'.repeat(20000) })] }), /storage|room/);
+  assert.equal(m.getItem('mmt.undo'), undo); assert.equal(s.state.txns.length, 2);
+});
+test('a copy of damaged data stays available after a restart', () => {
+  const m = memory(); m.setItem('mmt.data', '{broken'); createStore(m).put('txns', txn(1)); const s = createStore(m);
+  assert.equal(s.damaged, false); assert.equal(s.hasDamaged, true); assert.equal(s.damagedText(), '{broken'); s.erase(); assert.equal(s.hasDamaged, false);
+});
+test('with no room to copy damaged data, the app opens, won’t save over it, and can still export or erase it', () => {
+  const m = small(Infinity); const bad = `{broken${'x'.repeat(20000)}`; m.setItem('mmt.data', bad); m.grow(bad.length + 10); const s = createStore(m);
+  assert.equal(s.damaged, true); assert.equal(s.damagedText(), bad);
+  assert.throws(() => s.put('txns', txn(1)), /can’t be read/); assert.equal(m.getItem('mmt.data'), bad);
+  s.erase(); s.put('txns', txn(1)); assert.equal(s.state.txns.length, 1);
+});

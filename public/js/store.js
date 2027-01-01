@@ -9,6 +9,7 @@ const OLD = 'mmt.before-upgrade';
 export function createStore(storage) {
   const listeners = new Set();
   let damaged = false;
+  let stuck = false; // damaged data is still in place because there was no room for a copy
   const read = () => {
     const text = storage.getItem(KEY);
     if (!text) return emptyState();
@@ -21,16 +22,22 @@ export function createStore(storage) {
     } catch {
       // Never overwrite unreadable data silently: keep the original text aside.
       damaged = true;
-      storage.setItem(DAMAGED, text);
+      try { storage.setItem(DAMAGED, text); stuck = false; } catch { stuck = true; }
       return emptyState();
     }
   };
   const readMeta = () => { try { return JSON.parse(storage.getItem(META)) || {}; } catch { return {}; } };
   let state = read();
 
-  const write = (next) => {
-    try { storage.setItem(KEY, JSON.stringify(next)); } catch {
-      throw new Error('Couldn’t save. This device’s storage for the app is full or turned off.');
+  /** If there's no room, gives up the spare copies one at a time before failing. */
+  const write = (next, spare = [OLD, UNDO]) => {
+    if (stuck) throw new Error('The saved data can’t be read and there’s no room to copy it. Under More, save a copy, then erase all data.');
+    const text = JSON.stringify(next); const left = spare.filter((k) => storage.getItem(k));
+    for (;;) {
+      try { storage.setItem(KEY, text); break; } catch {
+        if (!left.length) throw new Error('Couldn’t save. This device’s storage for the app is full or turned off.');
+        storage.removeItem(left.shift());
+      }
     }
     state = next;
     listeners.forEach((f) => f());
@@ -40,7 +47,9 @@ export function createStore(storage) {
   return {
     get state() { return state; },
     get damaged() { return damaged; },
-    damagedText: () => storage.getItem(DAMAGED),
+    /** True while a copy of unreadable data is kept, including after a restart. */
+    get hasDamaged() { return stuck || !!storage.getItem(DAMAGED); },
+    damagedText: () => storage.getItem(stuck ? KEY : DAMAGED),
     subscribe(f) { listeners.add(f); },
     refresh() { state = read(); listeners.forEach((f) => f()); },
     /** Inserts or updates records: put('txns', record, 'cards', record, ...) in one save. */
@@ -69,9 +78,12 @@ export function createStore(storage) {
     },
     /** Replaces everything, keeping one undo copy. */
     replaceAll(next) {
-      const before = JSON.stringify(read());
+      const before = JSON.stringify(read()); const earlier = storage.getItem(UNDO);
       try { storage.setItem(UNDO, before); } catch { throw new Error('Couldn’t import. There isn’t room to keep an undo copy.'); }
-      write(next);
+      try { write(next, [OLD]); } catch (e) {
+        storage.removeItem(UNDO); if (earlier) storage.setItem(UNDO, earlier);
+        throw e;
+      }
     },
     get canUndo() { return !!storage.getItem(UNDO); },
     undoImport() {
@@ -82,7 +94,7 @@ export function createStore(storage) {
     },
     erase() {
       for (const k of [UNDO, META, DAMAGED, OLD]) storage.removeItem(k);
-      damaged = false;
+      damaged = false; stuck = false;
       write(emptyState());
     },
     get meta() { return readMeta(); },

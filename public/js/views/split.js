@@ -76,6 +76,7 @@ export function openSplit({ total, split, ask, onDone }) {
   }
 
   for (const p of model().people) rowFor(p, was.has(p.id));
+  for (const id of was.keys()) if (!rows.has(id)) rowFor({ id, name: 'Deleted friend' }, true);
   sheet({ title: 'Split bill', saveLabel: 'Done',
     body: h('div', { class: 'stack split' }, h('div', { class: 'between' }, h('span', {}, 'Total'), h('strong', { class: 'num' }, money(total))),
       radios('split-mode', MODES, mode, (v) => { mode = v; draw(); }, 'segmented', 'How to split'), list, message,

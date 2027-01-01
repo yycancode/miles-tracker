@@ -50,3 +50,7 @@ test('merchant suggestions use the latest entry and put the best match first', (
   assert.deepEqual(s.map((t) => t.merchant), ['kopi stall', 'My Kopi']);
   assert.equal(s[0].category, 'delivery');
 });
+test('a daily repeat carries on for many years', () => {
+  const rep = { id: 'd', every: 'day', start: '2021-01-01', template: { type: 'expense', amountCents: 500, accountId: 'c1' } };
+  assert.equal(dueEntries([rep], new Set(), () => true, '2027-01-01').at(-1).date, '2027-01-01');
+});

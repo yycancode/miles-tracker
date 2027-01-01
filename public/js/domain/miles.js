@@ -80,9 +80,9 @@ export function computeMiles(card, txns) {
       if (cap) {
         const k = `${periodKey(card, capDate(t))}|${cap.id}`;
         const before = capTotals.get(k) || 0;
-        const after = Math.max(0, before + eligible);
-        capTotals.set(k, after);
-        part = Math.min(after, cap.limitCents) - Math.min(before, cap.limitCents);
+        // A refund of an earlier period's purchase takes back its bonus, but doesn't add room to this period.
+        capTotals.set(k, Math.max(0, before + eligible));
+        part = Math.min(before + eligible, cap.limitCents) - Math.min(before, cap.limitCents);
       }
       bonusPts = round(part / 100 * Math.max(0, bonus.rate - baseRate));
       if (eligible && !part) label = 'Cap used, base rate';
