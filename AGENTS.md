@@ -1,0 +1,42 @@
+# Miles & Money: guide for coding agents
+
+A web app for iPhone, iPad and Mac that tracks Singapore credit card miles, bills, accounts and budgets. Plain HTML, CSS and JavaScript modules, with no framework, build step or runtime dependencies. Cloudflare Pages serves `public/`.
+
+## Commands
+```
+npm start          # preview at http://localhost:8080, with the live site's security headers
+npm run stamp      # run after any change in public/, or devices won't get the update
+npm test           # unit tests
+npm run test:e2e   # browser tests, needs Google Chrome
+```
+Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside the repo.
+
+## Structure
+- `public/js/domain/`: money, dates, statements, miles and balances. Pure functions, no page or storage access.
+- `public/js/presets.js`: card rules, categories and payment methods.
+- `public/js/store.js`, `backup.js`: saving, validation, export and merge.
+- `public/js/model.js`: works out everything the screens show.
+- `public/js/ui.js`, `views/`: shared controls and one file per screen.
+
+## Data rules
+- Money is integer cents. Dates are `YYYY-MM-DD` strings in Singapore time. Use `money.js` and `dates.js`.
+- Calculate balances, amounts owed, caps and miles from transactions. Never store them.
+- Paying a card bill is a transfer, not spending.
+- Save only through `store.put`, `remove` or `replaceAll`. Deletions keep a marker so merging works.
+- Saved data and old backups must keep working. Changing the data's shape needs a higher `SCHEMA`, an upgrade step and a test with an old backup.
+- Insert text with `h()`, never `innerHTML`. Keep the security policy in `_headers` strict.
+
+## Card rules
+Banks change terms often. Before editing a preset, check a current source, add its link, update `LAST_CHECKED`, and add a worked example to `tests/miles.test.js`. Say when a source doesn't state something; don't guess. Presets are copied into a card when it's added, so edits don't reach existing cards.
+
+## Interface
+- Design for iPhone first, then iPad and Mac, in light and dark.
+- Touch targets are at least 44px. Form text is at least 16px, so iPhones don't zoom in.
+- Use plain words. Label miles as estimated.
+
+## Before finishing
+1. `npm run stamp`, `npm test` and `npm run test:e2e` pass.
+2. Look at screenshots at iPhone, iPad and Mac sizes in light and dark.
+3. Commit in small steps on a branch. **Ask before pushing to `main`: it updates the live app.**
+
+Never commit real financial data or backup files. Safari and real iPhones aren't covered by the tests, so say so when it matters.
