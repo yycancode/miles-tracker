@@ -74,6 +74,9 @@ test('the bar never covers the end of a screen, and everything is big enough to 
   for (let i = 0; i < 9; i++) await addExpense(app, String(1000 + i), { daysAgo: i % 3 });
   for (const width of [320, 390]) {
     await app.size(width, 700);
+    // The whole keypad fits, down to the smallest iPhone, without scrolling.
+    for (const height of [568, 844]) { await app.size(width, height); assert.ok(await app.run(`document.getElementById('add').click(); await tick(); const b = top().querySelector('.dock-body'); const fits = b.scrollHeight <= b.clientHeight && top().querySelector('.amount').getBoundingClientRect().bottom <= top().querySelector('.dock').getBoundingClientRect().top; btn('Cancel').click(); await tick(); return fits`), `keypad at ${width} by ${height}`); }
+    await app.size(width, 700);
     for (const view of ['transactions', 'stats', 'accounts', 'miles', 'more']) {
       await app.go(view); await app.run(`window.scrollTo(0, 99999); await tick();`);
       assert.ok(await app.run(`return document.querySelector('main').getBoundingClientRect().bottom <= document.querySelector('.tabbar').getBoundingClientRect().top`), `${view} at ${width}`);

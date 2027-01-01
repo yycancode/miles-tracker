@@ -75,7 +75,7 @@ section > * + * { margin-top: 8px; } .section-head { display: flex; justify-cont
 .panel { display: grid; gap: 12px; justify-items: start; padding: 16px; } .panel.stack { justify-items: stretch; } .panel > .cap { width: 100%; }
 .empty, .welcome { display: grid; gap: 16px; justify-items: start; padding: 24px; }
 .summary > * { position: relative; } .notice { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; color: inherit; text-decoration: none; } .notice > :first-child:not(.tile) { flex: 1; } .notice > .btn { flex: none; } .notice > a { color: inherit; text-decoration: none; } .notice .icon { flex: none; } .notice > .icon { width: 16px; height: 16px; stroke-width: 2.6; color: var(--muted); } a.notice:not(.summary *) { background: var(--surface); border-radius: var(--group); }
-.summary .bar-row { flex: 1; min-width: 0; } .summary .meter { margin: 6px 0 2px; }
+.summary .bar-row { flex: 1; min-width: 0; } .bar-row .between { flex-wrap: wrap; gap: 0 12px; } .summary .meter { margin: 6px 0 2px; }
 .figure { font-size: 2.125rem; line-height: 1.15; font-weight: 700; } .sub-item { padding-left: 40px; }
 
 /* Month, views and totals */
@@ -97,7 +97,7 @@ section > * + * { margin-top: 8px; } .section-head { display: flex; justify-cont
 
 /* Bank cards */
 .face { position: relative; display: flex; flex-direction: column; justify-content: space-between; width: 100%; aspect-ratio: 1.586; padding: 16px 18px; border-radius: 18px; background: linear-gradient(155deg, #ffffff26, #ffffff00 45%), var(--card); color: #fff; text-decoration: none; box-shadow: 0 -1px 0 #ffffff33 inset, 0 -3px 12px #00000038; transition: translate .25s var(--ease); }
-.face .between { align-items: baseline; } .face strong { font-size: 1.125rem; } .face small { color: #ffffffd9; } .face .right { flex: none; }
+.face .between { align-items: baseline; } .face strong { font-size: 1.125rem; } .face small { color: #ffffffd9; } .face .right { flex: none; } .wallet .face .grow > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wallet { display: grid; max-width: 420px; } .wallet > * { min-width: 0; } .wallet li + li { margin-top: calc(-63.05% + 4.25rem); } .wallet a:active { translate: 0 -6px; } .wallet a:focus-visible { outline-color: #fff; outline-offset: -5px; }
 .card-page { display: grid; gap: 24px; } .card-page > .face { max-width: 420px; justify-self: center; }
 .lead { color: var(--muted); } .lead strong { color: var(--ink); font-size: 1.25rem; }
@@ -132,7 +132,7 @@ input[type=date] { -webkit-appearance: none; appearance: none; text-align: left;
 input.amount:not([type=radio]) { width: calc(var(--len, 4) * 1ch + 6px); max-width: 76%; min-height: 56px; padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: 3rem; font-weight: 700; font-variant-numeric: tabular-nums; caret-color: var(--accent); } input.amount.long:not([type=radio]) { font-size: 1.75rem; } input.amount:focus-visible { outline: none; }
 .keypad, .cat-grid { display: grid; gap: 6px; } .keypad { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; } .cat-grid.subs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; padding-bottom: 12px; border-bottom: .5px solid var(--line); } .cat-grid.subs .cat-key { min-height: 44px; padding: 4px 14px; border-radius: 22px; background: var(--fill); font-size: .9375rem; }
 .key { display: grid; place-items: center; min-height: 48px; padding: 4px; border: 0; border-radius: var(--control); background: var(--surface); font-size: 1.5rem; transition: opacity .1s, scale .1s; } .key.op { background: var(--fill); } .key.done { grid-column: 1 / -1; background: var(--accent); color: var(--on-accent); font-size: 1.0625rem; font-weight: 600; }
-.cat-key { align-content: start; gap: 6px; padding: 8px 2px; background: none; font-size: .8125rem; line-height: 1.15; overflow-wrap: break-word; hyphens: auto; } .cat-key .tile { width: 40px; height: 40px; border-radius: 12px; } .cat-key[aria-pressed=true] { background: var(--tint); color: var(--accent); font-weight: 600; } .often { padding-bottom: 4px; } .often .cat-key { min-height: 60px; }
+.cat-key { align-content: start; gap: 6px; padding: 8px 2px; background: none; font-size: .8125rem; line-height: 1.15; overflow-wrap: break-word; hyphens: auto; } .cat-key .tile { width: 40px; height: 40px; border-radius: 12px; } .cat-key[aria-pressed=true] { background: var(--tint); color: var(--accent); font-weight: 600; } .often { padding-bottom: 4px; } .often .cat-key { min-height: 60px; } .often .cat-key > :last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .choices { background: var(--surface); border-radius: var(--group); overflow: hidden; } .choice { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; cursor: pointer; } .choice + .choice { border-top: .5px solid var(--line); } .choice strong { font-weight: 400; } .choice:has(:checked) { background: var(--tint); } .choice:active { background: var(--press); } .choice input { order: 9; }
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
 .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; } .checks label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .9375rem; }
@@ -154,7 +154,7 @@ dialog { color: inherit; background: var(--bg); border: 0; padding: 0; width: 10
 .toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin-top: 8px; padding: 8px 20px; border-radius: 26px; background: #2c2c2e; color: #fff; box-shadow: 0 6px 24px #0000004d; } .toast .btn { background: none; color: #a9bdff; margin-right: -12px; }
 /* The entry sheet keeps its keypad and pickers in one place at the bottom, so the form never jumps. */
 .entry-sheet { overflow: hidden; } .entry-sheet form { display: flex; flex-direction: column; height: calc(100dvh - env(safe-area-inset-top) - 10px); } .entry-sheet .sheet-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.dock:not(:empty) { flex: none; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); border-top: .5px solid var(--line); } .dock-head { align-items: center; min-height: 44px; padding: 0 4px; } .dock-body { overflow: auto; overscroll-behavior: contain; } .often { margin-bottom: 6px; } .dock-body { height: 352px; } .dock-head + .dock-body { height: 308px; }
+.dock:not(:empty) { flex: none; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); border-top: .5px solid var(--line); } .dock-head { align-items: center; min-height: 44px; padding: 0 4px; } .dock-body { overflow: auto; overscroll-behavior: contain; } .often { margin-bottom: 6px; } .dock-body { height: 368px; } .dock-head + .dock-body { height: 324px; }
 
 /* Movement. Everything here is skipped when the phone asks for less. */
 @media (prefers-reduced-motion: no-preference) {
@@ -187,5 +187,5 @@ dialog { color: inherit; background: var(--bg); border: 0; padding: 0; width: 10
 @media (min-width: 1100px) { .page { max-width: 960px; } .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } .breakdown { grid-template-columns: 300px minmax(0, 1fr); align-items: start; } }
 @media (max-width: 359px) { nav a { font-size: 9px; } .tabbar { inset-inline: 8px; gap: 6px; } .tabs button { padding-inline: 4px; } .cat-grid:not(.subs, .often) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* Short screens: smaller keys, then a keypad that scrolls with the form instead of covering the amount. */
-@media (max-height: 700px) { .keypad .key { min-height: 44px; } .dock-body { height: 324px; } .dock-head + .dock-body { height: 280px; } .keypad { gap: 4px; } }
+@media (max-height: 700px) { .keypad .key { min-height: 44px; } .dock-body { height: 318px; } .dock-head + .dock-body { height: 274px; } .often .cat-key { gap: 3px; padding-block: 4px; min-height: 0; font-size: .75rem; } .often .cat-key > :last-child { -webkit-line-clamp: 1; } .often .tile { width: 32px; height: 32px; border-radius: 9px; } .keypad { gap: 4px; } }
 @media (max-height: 500px) { .entry-sheet { overflow: auto; } .entry-sheet form { display: block; height: auto; } .entry-sheet .sheet-body { overflow: visible; } .dock-body, .dock-head + .dock-body { height: auto; } }
