@@ -9,6 +9,8 @@ import { budget } from './budget.js';
 import { openTxn } from './txn-form.js';
 
 const view = { show: 'month', kind: 'expense' };
+/** Lets another screen open Stats on its budgets. */
+export const showBudget = () => { view.show = 'budget'; };
 const MAX_SLICES = 8;
 const yearly = () => view.show === 'year';
 const inSpan = (t) => (yearly() ? t.date.slice(0, 4) === period.value.slice(0, 4) : monthOf(t.date) === period.value);

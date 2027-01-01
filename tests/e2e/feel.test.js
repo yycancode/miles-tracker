@@ -130,3 +130,17 @@ test('a category can be added while adding an entry, without losing it', { timeo
   await app.go('stats'); assert.ok(await app.run(`return !!document.querySelector('.pie .tone-teal') && !!document.querySelector('.breakdown .tile.tone-teal')`));
   assert.deepEqual(app.errors, []);
 }));
+
+test('a card shows only what’s late as overdue, and the budget row opens budgets', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app);
+  // Citi closes on the 20th and is due 25 days later, so these land on a late bill and on a later one.
+  const spend = (days, cents) => `store.put('txns', { id: 'd${days}', type: 'expense', amountCents: ${cents}, date: addDays(today(), -${days}), accountId: citi, category: 'dining', method: 'tap', createdAt: 1 });`;
+  const late = await app.run(`const { store, model } = await import('/js/model.js'); const { addDays, today } = await import('/js/domain/dates.js'); const { money } = await import('/js/domain/money.js');
+    const citi = model().cards.find((c) => c.name.startsWith('Citi')).id; ${spend(95, 9500)} ${spend(40, 7000)} ${spend(32, 4000)} store.put('budgets', { id: 'budget:_total', category: '_total', limitCents: 100000 });
+    return money(model().cards.find((c) => c.id === citi).statements.filter((s) => s.status === 'overdue').reduce((n, s) => n + s.remainingCents, 0));`);
+  const page = await app.go('accounts');
+  assert.ok(page.includes(`${late} overdue`), `${late}: ${page}`);
+  await app.go('transactions'); await app.run(`[...document.querySelectorAll('.notice')].find((x) => x.textContent.startsWith('Budget')).click(); await tick();`);
+  assert.equal(await app.run(`return btn('Budget').getAttribute('aria-pressed')`), 'true');
+  assert.deepEqual(app.errors, []);
+}));

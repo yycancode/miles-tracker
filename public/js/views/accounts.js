@@ -21,8 +21,12 @@ export function accounts() {
   const link = (x, picture, detail, cents) => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(x.id)}` }, picture, h('span', { class: 'grow' }, x.name, detail), h('span', { class: 'num' }, money(cents)), icon('right')));
   const groups = ACCOUNT_KINDS.map(([kind, name]) => ({ kind, name, list: m.accounts.filter((a) => a.kind === kind) })).filter((g) => g.list.length);
   const group = (name, cents, rows) => h('section', { class: 'group' }, h('header', { class: 'between' }, h('h2', {}, name), h('span', { class: 'num' }, money(cents))), h('ul', { class: 'list' }, rows));
-  /** What's due on a card's closed statements. Red only once it's late. */
-  const due = (c) => { const shut = c.statements.filter((s) => !s.open && s.remainingCents > 0); const n = shut.reduce((x, s) => x + s.remainingCents, 0); return n > 0 && h('small', { class: shut.some((s) => s.status === 'overdue') ? 'warn' : '' }, `${money(n)} ${shut.some((s) => s.status === 'overdue') ? 'overdue' : 'to pay'}`); };
+  /** What's late on a card, in red, or else what its closed statements still need. */
+  const due = (c) => {
+    const left = (ok) => c.statements.filter((s) => !s.open && ok(s)).reduce((n, s) => n + s.remainingCents, 0);
+    const late = left((s) => s.status === 'overdue'); const n = late || left(() => true);
+    return n > 0 && h('small', { class: late ? 'warn' : '' }, `${money(n)} ${late ? 'overdue' : 'to pay'}`);
+  };
   return [h('div', { class: 'net' }, h('p', { class: 'muted' }, 'Net total'), h('p', { class: 'figure num' }, money(assets - debts)), h('dl', { class: 'pair' }, h('div', {}, h('dt', {}, 'You have'), h('dd', { class: 'num' }, money(assets))), h('div', {}, h('dt', {}, 'You owe'), h('dd', { class: 'num' }, money(debts))))),
     bills.ready.length > 0 && section('Ready to pay', null, h('ul', { class: 'list' }, bills.ready.map((b) => billRow(b, m.today)))),
     h('div', { class: 'groups' },

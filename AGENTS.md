@@ -15,6 +15,8 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 - `public/js/domain/`: money, dates, statements, miles and balances. Pure functions, no page or storage access.
 - `public/js/presets.js`: card rules, categories and payment methods.
 - `public/js/places.js`: miles finder content, with sources and end dates for promotions.
+- `public/js/domain/csv.js`, `domain/import.js`, `xlsx.js`: reading Money Manager, CSV and Excel files, matching names, and writing CSV. Excel files use the browser's own unzip and XML reader.
+- `public/js/icons.js`: icons and category colours. Many shapes come from Lucide, so keep its licence notice.
 - `public/js/store.js`, `backup.js`: saving, validation, export and merge.
 - `public/js/model.js`: works out everything the screens show.
 - `public/js/ui.js`, `views/`: shared controls and one file per screen.
@@ -28,6 +30,11 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 - Saved data and old backups must keep working. Adding an optional field is fine if its absence has a clear default. Any other change to the data's shape needs a higher `SCHEMA`, an upgrade step and a test with an old backup.
 - Categories are saved data. Each expense category points at a built-in type (`milesType`) that card rules use, so never use a custom category id in a rule. Starting categories have `updatedAt: 0`, and repeating entries use fixed ids and `updatedAt: 1`, so a person's own edit always wins a merge.
 - Friends are accounts of kind `person`. A split is saved on the expense as each friend's cents. Card bills and miles use the full amount; spending, budgets and stats use your share (`charge` in `ledger.js`). Repayments are transfers, and a write-off is an expense paid from the friend.
+- Imported entries have `history: true`. They count in spending, budgets and stats, but never in balances, bills, caps, miles or what friends owe. Use `effect` for balances and `moved` only to show what an entry did. Favourites, repeats and copies must not carry the flag.
+- An account with `closed: true` only names old entries. `model().accounts` leaves it out, and `model().closed` has it.
+- Import ids come from a row's contents, so importing twice adds nothing. Changing how they're made would break that.
+- A category's `icon` and `tone` are optional. Without them it uses its main category's, then its type's. Unknown names fall back too.
+- CSV export makes text that looks like a formula safe. Keep that for any new text column.
 - Insert text with `h()`, never `innerHTML`. Keep the security policy in `_headers` strict.
 
 ## Card rules

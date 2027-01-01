@@ -11,6 +11,7 @@ import { openAccount } from './accounts.js';
 import { openFavourites } from './manage.js';
 import { chaseNotices } from './people.js';
 import { exportBackup } from './settings.js';
+import { showBudget } from './stats.js';
 
 const view = { tab: 'daily', day: null, search: false, text: '', account: '', category: '' };
 const PAGE = 200;
@@ -44,7 +45,7 @@ function notices(m) {
   const go = icon('right');
   const rows = [
     ready.length > 0 && h('a', { class: 'notice', href: '#accounts' }, tile(['calendar', 'indigo']), h('span', { class: 'grow' }, `${ready.length} ${ready.length === 1 ? 'bill' : 'bills'} ready to pay`), h('strong', { class: 'num' }, money(ready.reduce((n, b) => n + b.statement.remainingCents, 0))), go),
-    limit && view.tab !== 'monthly' && h('a', { class: 'notice', href: '#stats' }, tile(['budget', 'purple']), h('span', { class: 'bar-row' }, h('span', { class: 'between' }, h('span', {}, 'Budget'), h('span', { class: `num ${spent > limit ? 'warn' : ''}` }, spent > limit ? `${money(spent - limit)} over` : `${money(limit - spent)} left`)), bar(spent / limit, 'Monthly budget used', spent > limit ? 'over' : '')), icon('right')),
+    limit && view.tab !== 'monthly' && h('a', { class: 'notice', href: '#stats', onclick: showBudget }, tile(['budget', 'purple']), h('span', { class: 'bar-row' }, h('span', { class: 'between' }, h('span', {}, 'Budget'), h('span', { class: `num ${spent > limit ? 'warn' : ''}` }, spent > limit ? `${money(spent - limit)} over` : `${money(limit - spent)} left`)), bar(spent / limit, 'Monthly budget used', spent > limit ? 'over' : '')), icon('right')),
     ...chaseNotices(m),
     backupDue(store.state, store.meta) && h('div', { class: 'notice' }, tile(['insurance', 'grey']), h('span', { class: 'grow' }, 'No backup for over a week'), button('Back up', exportBackup, 'small')),
   ].filter(Boolean);
@@ -69,7 +70,7 @@ function calendar(m, shown, redraw) {
   list.length ? dayGroups(list, m) : h('p', { class: 'muted' }, `Nothing recorded on ${showDay(day)}.`), button('Add entry for this day', () => openTxn(null, { date: day }))];
 }
 
-const sums = (txns) => { const f = flow(txns); return h('span', { class: 'sums num' }, h('span', { class: f.income ? 'in' : 'muted' }, money(f.income)), h('span', { class: f.spent ? 'out' : 'muted' }, money(f.spent)), h('small', {}, money(f.net))); };
+const sums = (txns) => { const f = flow(txns); return !f.income && !f.spent ? h('span', { class: 'num muted' }, money(0)) : h('span', { class: 'sums num' }, h('span', { class: f.income ? 'in' : 'muted' }, money(f.income)), h('span', { class: f.spent ? 'out' : 'muted' }, money(f.spent)), h('small', {}, money(f.net))); };
 
 function weekly(m) {
   const weeks = weeksOf(period.value).reverse().map(([from, to]) => ({ from, to, list: m.txns.filter((t) => t.date >= from && t.date <= to) }));
