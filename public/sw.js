@@ -1,5 +1,5 @@
 // Saves the app's files for offline use. `npm run stamp` rewrites the next two lines after any change.
-const VERSION = 'app-9832ad90c432';
+const VERSION = 'app-3da3bb1c6fe1';
 const FILES = ["/icons/180.png","/icons/192.png","/icons/512.png","/","/js/app.js","/js/backup.js","/js/domain/cycles.js","/js/domain/dates.js","/js/domain/ledger.js","/js/domain/miles.js","/js/domain/money.js","/js/model.js","/js/presets.js","/js/store.js","/js/ui.js","/js/views/accounts.js","/js/views/budget.js","/js/views/cards.js","/js/views/expenses.js","/js/views/home.js","/js/views/settings.js","/js/views/txn-form.js","/manifest.webmanifest","/styles.css"];
 
 self.addEventListener('install', (e) => {

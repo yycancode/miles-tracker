@@ -16,7 +16,7 @@ test('caps, paying a bill, editing and search', { timeout: 60000 }, () => withAp
   assert.match(await app.go('cards'), /Cap used/);
 
   await app.go('home');
-  await app.run(`btn('Pay').click(); await tick(); if (top().querySelector('.amount').value !== '120.00') throw Error('Wrong amount'); btn('Save').click();`);
+  await app.run(`[...document.querySelectorAll('.bill')].find((x) => x.textContent.includes('120.00')).querySelector('.btn').click(); await tick(); if (top().querySelector('.amount').value !== '120.00') throw Error('Wrong amount'); btn('Save').click();`);
   const accounts = await app.go('accounts');
   assert.match(accounts, /4,880\.50/);
   assert.match(accounts, /Payment to UOB Preferred Visa/);
@@ -55,4 +55,22 @@ test('backup, erase, import, reload and offline keep every screen the same', { t
   assert.equal(await screens(), before);
   await addExpense(app, '5', { merchant: 'Offline kopi' });
   assert.match(await app.go('expenses'), /Offline kopi/);
+}));
+
+test('a card set to pay on its statement date can be paid that day', { timeout: 60000 }, () => withApp(async (app) => {
+  await app.go('accounts');
+  for (const name of ['First', 'Bills']) await app.run(`btn('Add account').click(); set('Name', '${name}'); set('Current balance', '1000'); btn('Save').click();`);
+  await app.go('cards');
+  await app.run(`const { today } = await import('/js/domain/dates.js');
+    btn('Add card').click(); set('Statement day', String(Number(today().slice(8)))); set('Pay on', 'statement');
+    const from = ctl('Usually pay from'); set(from, [...from.options].find((o) => o.text === 'Bills').value); btn('Save').click();`);
+  await addExpense(app, '80');
+  assert.match(await app.go('home'), /Ready to pay\s+UOB Preferred Visa\s+Due in 25 days\s+Statement date[^]*Payment due[^]*S\$80\.00/);
+  await app.shot('pay-on-statement-date');
+  await app.run(`btn('Pay').click(); await tick(); btn('Save').click();`);
+  assert.match(await app.go('home'), /Nothing to pay right now/);
+  assert.match(await app.go('accounts'), /Bills\s+Bank account\s+S\$920\.00/);
+  await addExpense(app, '5');
+  assert.match(await app.go('cards'), /S\$5\.00 left to pay/);
+  assert.deepEqual(app.errors, []);
 }));

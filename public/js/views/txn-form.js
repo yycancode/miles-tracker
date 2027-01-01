@@ -123,4 +123,4 @@ function openAdjustment(t) {
   sheet({ title: 'Balance adjustment', body: h('p', {}, `${money(t.amountCents)} on ${model().name(t.accountId)}. Delete it to go back to the calculated balance.`), onDelete: () => remove(t) });
 }
 /** Pre-fills a transfer that pays off one statement. */
-export const payPreset = (card, s) => ({ type: 'transfer', toId: card.id, statementId: s.id, amountCents: s.remainingCents, accountId: model().accounts[0]?.id });
+export const payPreset = (card, s) => ({ type: 'transfer', toId: card.id, statementId: s.id, amountCents: s.remainingCents, accountId: (model().accounts.find((a) => a.id === card.payFromId) || model().accounts[0])?.id });
