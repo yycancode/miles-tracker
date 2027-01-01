@@ -63,6 +63,8 @@ export async function withApp(fn) {
       size: (width, height, mobile = true) => { wanted = width; return send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1.5, mobile }); },
       colours: (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] }),
       reload: async () => { await run('window.stale = true'); await send('Page.reload'); await until('reload', () => run('return !window.stale')); await ready(); },
+      /** A real key press, such as Tab, Enter or ArrowDown. */
+      key: async (key) => { const code = { Tab: 9, Enter: 13, ArrowDown: 40, ' ': 32 }[key]; const text = { Enter: '\r', ' ': ' ' }[key]; for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode: code, ...(type === 'keyDown' && text ? { text } : {}) }); },
       offline: async () => { server.kill(); await until('the server to stop', async () => { try { await fetch(`http://localhost:${port}/`); return false; } catch { return true; } }); },
       chooseFile: async (path) => { const { root } = await send('DOM.getDocument'); const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]' }); await send('DOM.setFileInputFiles', { nodeId, files: [path] }); },
       shot: async (name) => { if (!process.env.SHOTS) return; mkdirSync(process.env.SHOTS, { recursive: true }); const { data } = await send('Page.captureScreenshot'); writeFileSync(join(process.env.SHOTS, `${name}.png`), Buffer.from(data, 'base64')); },

@@ -50,7 +50,7 @@ function calculator(m) {
       same && h('div', {}, h('dt', {}, 'Estimated total'), h('dd', { class: 'num' }, count(extra + (best?.miles || 0))))),
     ranked.length ? h('ul', { class: 'list' }, ranked.map((r) => h('li', { class: 'item' }, h('span', { class: 'grow' }, h('strong', {}, r.card.name), h('small', {}, r.label)), h('span', { class: 'num' }, `${count(r.miles)} miles`))))
       : h('p', { class: 'hint' }, 'Add your cards under Miles to see which earns most here.'),
-    best ? button('Record this purchase', () => openTxn(null, { ...buy, accountId: best.card.id, merchant: w.place.name })) : '');
+    best ? h('div', {}, button('Record this purchase', () => openTxn(null, { ...buy, accountId: best.card.id, merchant: w.place.name })), h('p', { class: 'hint' }, `This records the purchase and its card miles. ${w.place.miles} from ${w.place.name} aren’t added to your total here.`)) : '');
   }
   fill();
   return h('div', { class: 'panel stack calc' }, field('Where', way), h('div', { class: 'cols' }, field('Amount in S$', amount), rateField, categoryField), out);

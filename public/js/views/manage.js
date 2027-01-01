@@ -30,8 +30,10 @@ function openCategory(c) {
   const type = c?.kind || kind;
   const subs = c ? book.children(c.id, true) : [];
   const name = input({ value: c?.name || '', maxlength: 40 });
-  const parent = select([['', 'None, it’s a main category'], ...book.top(type, true).filter((x) => x.id !== c?.id).map((x) => [x.id, x.name])], c?.parentId || '', { onchange: () => { if (parent.value && !c) miles.value = ''; } });
+  const parent = select([['', 'None, it’s a main category'], ...book.top(type, true).filter((x) => x.id !== c?.id).map((x) => [x.id, x.name])], c?.parentId || '', { onchange: () => { if (parent.value && !c) miles.value = ''; wording(); } });
   const miles = select([['', 'Same as its main category'], ...CATEGORIES.map((x) => [x.id, x.name])], c ? (c.milesType || '') : '');
+  const wording = () => { miles.options[0].textContent = parent.value ? 'Same as its main category' : 'Choose one'; };
+  wording();
   const hidden = h('input', { type: 'checkbox', checked: !!c?.hidden });
   const used = c && (m.txns.some((t) => t.category === c.id) || m.repeats.some((r) => r.template.category === c.id) || m.favourites.some((f) => f.template.category === c.id));
   sheet({ title: c ? 'Edit category' : type === 'income' ? 'Add income category' : 'Add expense category',

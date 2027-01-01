@@ -134,3 +134,12 @@ test('with no room to copy damaged data, the app opens, won’t save over it, an
   assert.throws(() => s.put('txns', txn(1)), /can’t be read/); assert.equal(m.getItem('mmt.data'), bad);
   s.erase(); s.put('txns', txn(1)); assert.equal(s.state.txns.length, 1);
 });
+test('hand-edited values that would break a screen are refused', () => {
+  const load = (patch) => validateState({ ...emptyState(), ...patch });
+  const person = (id) => ({ id, name: 'Ben', kind: 'person', openingCents: 0, updatedAt: 1 });
+  load({ accounts: [person('ben 😀')] }); assert.throws(() => load({ accounts: [person('p\ud800')] }));
+  const split = (weight) => ({ txns: [txn(1000, { split: { mode: 'shares', mine: 1, people: [{ id: 'b', cents: 500, weight }] } })] });
+  load(split(1)); assert.throws(() => load(split(0.5)));
+  const rep = (id) => ({ repeats: [{ id, every: 'day', start: '2027-01-01', updatedAt: 1, template: { type: 'expense', amountCents: 500, accountId: 'c1', category: 'dining', method: 'tap' } }] });
+  load(rep('r'.repeat(100))); assert.throws(() => load(rep('r'.repeat(115))));
+});

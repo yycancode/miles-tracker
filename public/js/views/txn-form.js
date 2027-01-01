@@ -48,7 +48,8 @@ export function openTxn(existing, preset = {}) {
   let steps = fresh;
   let panel = fresh || (!existing && !t.amountCents) ? 'amount' : null;
 
-  const amount = input({ class: 'amount', inputmode: 'none', placeholder: '0.00', value: centsInput(t.amountCents), 'aria-label': 'Amount in Singapore dollars', oninput: () => refresh(), onfocus: () => show('amount') });
+  const amount = input({ class: 'amount', inputmode: 'none', placeholder: '0.00', value: centsInput(t.amountCents), 'aria-label': 'Amount in Singapore dollars', oninput: () => refresh(), onfocus: () => show('amount'),
+    onkeydown: (e) => { if (e.key === 'Enter' && steps) { e.preventDefault(); amountDone(); } } });
   const sum = h('output', { class: 'sum num' });
   const suggestions = h('div', { class: 'chips' });
   const merchant = input({ value: t.merchant || '', maxlength: 100, oninput: () => suggest(), onfocus: () => show(null) });
@@ -72,9 +73,10 @@ export function openTxn(existing, preset = {}) {
   const showMiles = () => cents() > 0 && t.milesMode !== 'exact';
 
   const values = {};
+  let browsing = false;
   const row = (name, label) => {
     values[name] = h('span', { class: 'value' });
-    return h('button', { type: 'button', class: 'pick', 'data-panel': name, 'aria-expanded': 'false', onclick: () => show(panel === name ? null : name) }, h('span', { class: 'label' }, label), values[name]);
+    return h('button', { type: 'button', class: 'pick', 'data-panel': name, 'aria-expanded': 'false', onclick: () => { show(panel === name ? null : name); focusChoice(); } }, h('span', { class: 'label' }, label), values[name]);
   };
   const setValue = (name, ...kids) => values[name]?.replaceChildren(...kids.filter(Boolean));
 
@@ -103,12 +105,21 @@ export function openTxn(existing, preset = {}) {
     const order = t.type === 'transfer' ? ['amount', 'account', 'to'] : ['amount', 'category', 'account'];
     const to = steps ? order[order.indexOf(from) + 1] : null;
     if (!to) steps = false;
-    panel = null; show(to || null); refresh();
-    if (!to) { dock.replaceChildren(); fields.querySelector(`[data-panel=${from}]`)?.focus(); } else dock.querySelector('button, input')?.focus({ preventScroll: true });
+    panel = undefined; show(to || null); refresh();
+    if (to) focusChoice(); else fields.querySelector(`[data-panel=${from}]`)?.focus();
+  }
+  const amountDone = () => { if (isSum(amount.value) && cents() != null) amount.value = centsInput(cents()); next('amount'); };
+  /** Moves to the current choice in the open panel, so a keyboard can reach it. */
+  function focusChoice() {
+    const body = dock.querySelector('.dock-body');
+    (body?.querySelector(':checked, [aria-pressed=true]') || body?.querySelector('input, button'))?.focus({ preventScroll: true });
   }
 
   function choice(name, id, text, detail, value, selected, pick) {
-    return h('label', { class: 'choice' }, h('input', { type: 'radio', name, value: id, checked: selected, onclick: () => { pick(id); next(panel); } }),
+    // Arrow keys move through the choices. A tap, Space or Enter settles on one.
+    return h('label', { class: 'choice' }, h('input', { type: 'radio', name, value: id, checked: selected,
+      onclick: () => { pick(id); if (browsing) { browsing = false; refresh(); focusChoice(); } else next(panel); },
+      onkeydown: (e) => { browsing = e.key.startsWith('Arrow'); if (e.key === 'Enter') { e.preventDefault(); pick(id); next(panel); } }, onkeyup: () => { browsing = false; } }),
       h('span', { class: 'grow' }, h('strong', {}, text), detail && h('small', {}, detail)), value && h('span', { class: 'num' }, value));
   }
   const accountChoices = (name, chosen, pick) => m.accounts.map((a) => choice(name, a.id, a.name, null, money(a.balance), chosen === a.id, pick));
@@ -121,7 +132,7 @@ export function openTxn(existing, preset = {}) {
 
   const PANELS = {
     amount: ['Amount', () => h('div', { class: 'keypad' }, KEYS.map((k) => h('button', { type: 'button', class: `key ${WORDS[k] && k !== '.' ? 'op' : ''}`, 'aria-label': WORDS[k], onclick: () => { amount.value = k === 'erase' ? amount.value.slice(0, -1) : amount.value + k; refresh(); } }, k === 'erase' ? icon('erase') : k)),
-      h('button', { type: 'button', class: 'key done', onclick: () => { if (isSum(amount.value) && cents() != null) amount.value = centsInput(cents()); next('amount'); } }, 'Done'))],
+      h('button', { type: 'button', class: 'key done', onclick: amountDone }, 'Done'))],
     category: ['Category', () => {
       const chosen = cat[kind()]; const root = chosen && m.book.root(chosen); const subs = root ? m.book.children(root) : [];
       return [h('div', { class: 'cat-grid' }, m.book.top(kind()).map((c) => categoryButton(c, c.name, root === c.id))),

@@ -9,7 +9,8 @@ const blank = () => ({ version: SCHEMA, ...Object.fromEntries(COLLECTIONS.map((c
 export const emptyState = () => ({ ...blank(), categories: seedCategories() });
 
 const str = (v, max = 300) => typeof v === 'string' && v.length <= max;
-const id = (v) => str(v, 120) && v.length > 0;
+const id = (v) => str(v, 120) && v.length > 0 && !/\p{Surrogate}/u.test(v); // broken characters can't go in a link
+const shares = (v) => num(v) && Number.isInteger(v);
 const cents = (v) => Number.isSafeInteger(v) && Math.abs(v) <= 1e12;
 const num = (v) => Number.isFinite(v) && v >= 0 && v <= 1e6;
 const day = (v) => Number.isInteger(v) && v >= 1 && v <= 31;
@@ -35,8 +36,8 @@ const rules = (v) => shape({
 })(v);
 
 /** Friends' shares of an expense or refund. Together they can't be more than the amount. */
-const split = (t) => (x) => ['expense', 'refund'].includes(t.type) && shape({ mode: oneOf('equal', 'shares', 'exact'), mine: opt(num),
-  people: arr(shape({ id, cents: (n) => cents(n) && n >= 0, weight: opt(num) })) })(x)
+const split = (t) => (x) => ['expense', 'refund'].includes(t.type) && shape({ mode: oneOf('equal', 'shares', 'exact'), mine: opt(shares),
+  people: arr(shape({ id, cents: (n) => cents(n) && n >= 0, weight: opt(shares) })) })(x)
   && new Set(x.people.map((p) => p.id)).size === x.people.length && x.people.reduce((n, p) => n + p.cents, 0) <= t.amountCents;
 
 const SPECS = {
@@ -63,7 +64,8 @@ Object.assign(SPECS, {
     order: Number.isFinite, hidden: opt((v) => typeof v === 'boolean') }),
   // A favourite may leave the amount out, to be typed each time.
   favourites: shape({ name: (v) => str(v, 100) && v.length > 0, template: (v) => v && typeof v === 'object' && template({ ...v, amountCents: v.amountCents ?? 1 }) }),
-  repeats: shape({ every: oneOf(...EVERY.map(([k]) => k)), start: isDate, template: (v) => v && typeof v === 'object' && template(v) }),
+  // Its entries' ids add a prefix and date to this one.
+  repeats: shape({ id: (v) => str(v, 100), every: oneOf(...EVERY.map(([k]) => k)), start: isDate, template: (v) => v && typeof v === 'object' && template(v) }),
 });
 const LABEL = { categories: 'category', favourites: 'favourite', repeats: 'repeating entry', accounts: 'account', cards: 'card', txns: 'transaction', statements: 'statement', budgets: 'budget' };
 

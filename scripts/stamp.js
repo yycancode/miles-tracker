@@ -9,7 +9,8 @@ export function stamped() {
     .filter((f) => !['/sw.js', '/_headers', '/404.html'].includes(f) && !f.includes('/.')).sort();
   const sw = readFileSync(new URL('sw.js', root), 'utf8');
   const logic = sw.replace(/^const (VERSION|FILES) = .*\n/gm, '');
-  const hash = createHash('sha256').update(logic);
+  // Saved pages keep the headers they arrived with, so new headers need a new version too.
+  const hash = createHash('sha256').update(logic).update(readFileSync(new URL('_headers', root)));
   for (const f of files) hash.update(f).update(readFileSync(new URL(`.${f}`, root)));
   const list = files.map((f) => (f === '/index.html' ? '/' : f));
   return { current: sw, next: sw.replace(/^const VERSION = .*$/m, `const VERSION = 'app-${hash.digest('hex').slice(0, 12)}';`).replace(/^const FILES = .*$/m, `const FILES = ${JSON.stringify(list)};`) };

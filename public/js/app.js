@@ -58,12 +58,12 @@ if (store.damaged) toast('Saved data on this device couldn’t be read. Save a c
 navigator.storage?.persist?.().catch(() => {});
 
 if ('serviceWorker' in navigator) {
-  const hadWorker = !!navigator.serviceWorker.controller;
+  let hadWorker = !!navigator.serviceWorker.controller;
   let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadWorker && !reloading) { reloading = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadWorker && !reloading) { reloading = true; location.reload(); } hadWorker = true; });
   navigator.serviceWorker.register('/sw.js').then((reg) => {
     const offer = (w) => toast('An update is ready.', { label: 'Update', run: () => w.postMessage('activate'), sticky: true });
-    if (reg.waiting && hadWorker) offer(reg.waiting);
+    if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
     reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); }); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
   }).catch(() => {});

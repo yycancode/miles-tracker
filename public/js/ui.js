@@ -91,24 +91,43 @@ export function attempt(fn) {
   try { fn(); return true; } catch (e) { toast(e.message); return false; }
 }
 
+/**
+ * Remembers what opened a dialog. Saving redraws the page, so afterwards focus goes to the matching new button,
+ * or the page title if there isn't one.
+ */
+function returnFocus() {
+  const from = document.activeElement;
+  const sign = (el) => el.dataset.key || el.getAttribute('aria-label') || el.textContent;
+  const same = (el) => [...document.querySelectorAll(`.page ${el.localName}`)].filter((x) => sign(x) === sign(el));
+  const at = from?.closest('.page') ? same(from).indexOf(from) : -1;
+  return () => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const to = (at >= 0 && same(from)[at]) || document.getElementById('title');
+    to.focus({ preventScroll: true });
+  };
+}
+
 /** Opens a form sheet. onSave returns an error message to keep it open, or nothing to close. */
 export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, deleteLabel = 'Delete', footer }) {
   const error = h('p', { class: 'error', role: 'alert' });
   const dlg = h('dialog', { 'aria-label': title });
   const close = () => dlg.close();
+  const refocus = returnFocus();
+  // The error sits at the top of the form, so go there.
+  const fail = (text) => { error.textContent = text; dlg.scrollTop = 0; };
   const form = h('form', { novalidate: true, onsubmit: (e) => {
     e.preventDefault();
     error.textContent = '';
     try {
       const problem = onSave?.();
-      if (problem) { error.textContent = problem; error.scrollIntoView({ block: 'nearest' }); } else close();
-    } catch (err) { error.textContent = err.message; }
+      if (problem) fail(problem); else close();
+    } catch (err) { fail(err.message); }
   } },
   h('header', {}, button('Cancel', close, 'quiet'), h('h2', {}, title), onSave ? h('button', { type: 'submit', class: 'btn primary' }, saveLabel) : h('span')),
   h('div', { class: 'sheet-body' }, error, body,
     onDelete && button(deleteLabel, async () => { if (await onDelete()) close(); }, 'danger wide')), footer);
   dlg.append(form);
-  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('close', () => { dlg.remove(); refocus(); });
   document.body.append(dlg);
   dlg.showModal();
   return { close, form };
@@ -116,9 +135,10 @@ export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, delet
 
 export function ask(title, text, action, danger = true) {
   return new Promise((resolve) => {
+    const refocus = returnFocus();
     const dlg = h('dialog', { class: 'ask', 'aria-label': title }, h('h2', {}, title), h('p', {}, text),
       h('div', { class: 'row' }, button('Cancel', () => dlg.close()), button(action, () => { dlg.returnValue = 'yes'; dlg.close('yes'); }, danger ? 'danger' : 'primary')));
-    dlg.addEventListener('close', () => { dlg.remove(); resolve(dlg.returnValue === 'yes'); });
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(dlg.returnValue === 'yes'); setTimeout(refocus); });
     document.body.append(dlg);
     dlg.showModal();
   });
