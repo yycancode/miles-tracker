@@ -3,7 +3,7 @@ import { ACCOUNT_KINDS, CATEGORIES, METHODS } from './presets.js';
 import { seedCategories } from './domain/categories.js';
 import { EVERY } from './domain/repeats.js';
 
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 export const COLLECTIONS = ['accounts', 'cards', 'txns', 'statements', 'budgets', 'categories', 'favourites', 'repeats'];
 const blank = () => ({ version: SCHEMA, ...Object.fromEntries(COLLECTIONS.map((c) => [c, []])) });
 export const emptyState = () => ({ ...blank(), categories: seedCategories() });
@@ -34,8 +34,13 @@ const rules = (v) => shape({
     categories: (x) => x === '*' || arr(category)(x), except: arr(category) })),
 })(v);
 
+/** Friends' shares of an expense or refund. Together they can't be more than the amount. */
+const split = (t) => (x) => ['expense', 'refund'].includes(t.type) && shape({ mode: oneOf('equal', 'shares', 'exact'), mine: opt(num),
+  people: arr(shape({ id, cents: (n) => cents(n) && n >= 0, weight: opt(num) })) })(x)
+  && new Set(x.people.map((p) => p.id)).size === x.people.length && x.people.reduce((n, p) => n + p.cents, 0) <= t.amountCents;
+
 const SPECS = {
-  accounts: shape({ name: str, kind: oneOf(...ACCOUNT_KINDS.map(([k]) => k)), openingCents: cents }),
+  accounts: shape({ name: str, kind: oneOf('person', ...ACCOUNT_KINDS.map(([k]) => k)), openingCents: cents, chaseOn: opt(isDate) }),
   cards: (c) => (c.payOn !== 'custom' || day(c.payDay)) && shape({ name: str, presetId: id, last4: opt((v) => /^\d{0,4}$/.test(v)), statementDay: day,
     dueMode: oneOf('days', 'fixed'), dueValue: (v) => Number.isInteger(v) && v >= 1 && v <= 60,
     payOn: opt(oneOf('statement', 'due', 'custom')), payDay: (v) => opt(day)(v), payFromId: opt(id),
@@ -47,7 +52,7 @@ const SPECS = {
     statementId: opt(id), merchant: opt(str), note: opt((x) => str(x, 2000)), createdAt: Number.isFinite,
     category: ['expense', 'refund'].includes(v.type) ? id : opt(id), method: opt(method),
     foreign: opt((x) => typeof x === 'boolean'), milesMode: opt(oneOf('auto', 'bonus', 'base', 'none', 'exact')),
-    milesExact: opt(num),
+    milesExact: opt(num), split: opt(split(v)),
   })(v),
   statements: shape({ cardId: id, closeDate: isDate, billedCents: opt(cents) }),
   budgets: shape({ category: (v) => id(v), limitCents: (v) => cents(v) && v >= 0 }),
@@ -62,10 +67,15 @@ Object.assign(SPECS, {
 });
 const LABEL = { categories: 'category', favourites: 'favourite', repeats: 'repeating entry', accounts: 'account', cards: 'card', txns: 'transaction', statements: 'statement', budgets: 'budget' };
 
-/** Brings older data up to the current version. Version 1 had fixed categories, and no favourites or repeats. */
+/**
+ * Brings older data up to the current version. Version 1 had fixed categories, and no favourites or repeats.
+ * Version 2 had no friends or split bills, so nothing needs changing.
+ */
 export function upgrade(data) {
-  if (data?.version !== 1) return data;
-  return { ...data, version: 2, categories: seedCategories(), favourites: [], repeats: [] };
+  let d = data;
+  if (d?.version === 1) d = { ...d, version: 2, categories: seedCategories(), favourites: [], repeats: [] };
+  if (d?.version === 2) d = { ...d, version: 3 };
+  return d;
 }
 
 /** Returns a clean state or throws an Error with a readable message. */

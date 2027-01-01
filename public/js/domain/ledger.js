@@ -1,6 +1,7 @@
 import { closeFor, nextClose, cycleStart, dueDate, payDate } from './cycles.js';
 import { monthOf } from './dates.js';
 import { postDate } from './miles.js';
+import { friendsPart } from './split.js';
 
 export const alive = (list) => list.filter((r) => !r.deleted);
 
@@ -13,7 +14,10 @@ export function effect(id, t) {
 }
 export const accountBalance = (account, txns) => txns.reduce((n, t) => n + effect(account.id, t), account.openingCents);
 
-export const charge = (t) => (t.type === 'refund' ? -t.amountCents : t.type === 'expense' ? t.amountCents : 0);
+/** What an entry adds to a card's bill: always the full amount. */
+const billed = (t) => (t.type === 'refund' ? -t.amountCents : t.type === 'expense' ? t.amountCents : 0);
+/** What an entry adds to your own spending: the full amount less friends' shares. */
+export const charge = (t) => billed(t) - Math.sign(billed(t)) * friendsPart(t);
 export const statementId = (cardId, close) => `stmt:${cardId}:${close}`;
 
 /** Statements for a card, newest first. Payments not tied to a statement clear the oldest first. */
@@ -33,7 +37,7 @@ export function cardStatements(card, txns, records, today) {
   at(current);
   if (card.openingOwedCents) at(closeFor(card.openingDate, card.statementDay)).estimatedCents += card.openingOwedCents;
   for (const t of txns) {
-    if (t.accountId === card.id && charge(t)) at(closeFor(postDate(t), card.statementDay)).estimatedCents += charge(t);
+    if (t.accountId === card.id && billed(t)) at(closeFor(postDate(t), card.statementDay)).estimatedCents += billed(t);
   }
   const byId = new Map();
   for (const r of records) {

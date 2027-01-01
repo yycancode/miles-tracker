@@ -108,3 +108,39 @@ test('data from the first version opens with the same totals', { timeout: 60000 
   assert.deepEqual([await app.go('accounts'), await app.go('miles'), await app.go('stats')], before);
   assert.deepEqual(app.errors, []);
 }));
+
+test('split a dinner, get reminded, record a repayment and write off the rest', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app);
+  await addExpense(app, '120', { merchant: 'Team dinner', save: false });
+  await app.run(`pick('Split with'); await tick(); for (const n of ['Ben', 'Siti', 'Wei']) { set(top().querySelector('.add-row input'), n); btn('Add').click(); } btn('Done').click(); await tick();
+    if (!top().textContent.includes('Your share S$30.00')) throw Error(top().textContent); btn('Save').click(); await tick();`);
+  assert.match(await app.go('transactions'), /Your share of S\$120\.00\s+S\$30\.00\s+480 miles/);
+  assert.match(await app.go('stats'), /Dining\s+S\$30\.00/);
+  assert.match(await app.go('accounts'), /Owed to me\s+S\$90\.00\s+Ben\s+Ask on [^\n]+\s+S\$30\.00\s+owes you/);
+  const ben = await app.run(`return JSON.parse(localStorage['mmt.data']).accounts.find((a) => a.name === 'Ben').id`);
+  const page = () => app.go(`account/${ben}`);
+  // The reminder appears on its day, and sharing it moves the next one a week on.
+  await page();
+  await app.run(`const d = await import('/js/domain/dates.js'); btn('Edit').click(); set('Remind me to ask on', d.today()); btn('Save').click(); await tick();
+    navigator.share = async (x) => { window.sent = x.text; };`);
+  assert.match(await app.go('transactions'), /Ben owes you S\$30\.00/);
+  await app.run(`btn('Remind').click(); await tick();`);
+  assert.match(await app.run('return window.sent'), /^Hi Ben, a quick reminder about S\$30\.00 for Team dinner on .+ Thanks!$/);
+  assert.doesNotMatch(await app.go('transactions'), /Ben owes you/);
+  // S$10 back, then give up on the rest.
+  await page();
+  await app.run(`btn('Record repayment').click(); await tick(); set(top().querySelector('.amount'), '10'); btn('Save').click(); await tick();`);
+  assert.match(await page(), /Owes you\s+S\$20\.00[^]*Ben paid you back/);
+  await app.run(`btn('Write off').click(); await tick(); btn('Save').click(); await tick();`);
+  assert.match(await page(), /Settled\s+S\$0\.00/);
+  const stats = await app.go('stats');
+  assert.match(stats, /Expenses S\$50\.00/); assert.match(stats, /Income S\$0\.00/);
+  // A friend pays for you, then you pay them back.
+  await page();
+  await app.run(`btn('They paid for me').click(); await tick(); set(top().querySelector('.amount'), '15'); btn('Save').click(); await tick();`);
+  assert.match(await page(), /You owe\s+S\$15\.00/);
+  await app.run(`btn('Pay back').click(); await tick(); btn('Save').click(); await tick();`);
+  assert.match(await page(), /Settled/);
+  await app.reload(); assert.match(await app.go('accounts'), /Siti/);
+  assert.deepEqual(app.errors, []);
+}));

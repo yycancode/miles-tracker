@@ -77,7 +77,7 @@ test('version 1 data upgrades without changing entries, and the original is kept
   const before = structuredClone(V1);
   const s = validateState(V1);
   for (const k of ['accounts', 'cards', 'txns', 'budgets']) assert.deepEqual(s[k], before[k]);
-  assert.equal(s.version, 2);
+  assert.equal(s.version, 3);
   assert.equal(s.categories.find((c) => c.id === 'dining').name, 'Dining');
   assert.deepEqual(V1, before);
   const m = memory(); m.setItem('mmt.data', JSON.stringify(V1));

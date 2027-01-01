@@ -6,30 +6,35 @@ import { monthOf } from '../domain/dates.js';
 import { billsToPay, effect } from '../domain/ledger.js';
 import { openTxn } from './txn-form.js';
 import { openCard, statementList } from './cards.js';
+import { personPage, personRow, openPerson } from './people.js';
 import { billRow } from './bills.js';
 import { period, monthNav, swipe, totals, dayGroups } from './shared.js';
 
 export function accounts() {
   const m = model();
   if (!m.accounts.length && !m.cards.length) return empty('No accounts yet. Add your bank, cash and e-wallet balances.', button('Add account', () => openAccount(), 'primary'));
-  const assets = m.accounts.filter((a) => a.kind !== 'loan').reduce((n, a) => n + a.balance, 0);
-  const debts = m.accounts.filter((a) => a.kind === 'loan').reduce((n, a) => n - a.balance, 0) + m.cards.reduce((n, c) => n + c.owed, 0);
+  const owedToMe = m.people.reduce((n, p) => n + Math.max(0, p.balance), 0); const iOwe = m.people.reduce((n, p) => n + Math.max(0, -p.balance), 0);
+  const assets = m.accounts.filter((a) => a.kind !== 'loan').reduce((n, a) => n + a.balance, owedToMe);
+  const debts = m.accounts.filter((a) => a.kind === 'loan').reduce((n, a) => n - a.balance, 0) + m.cards.reduce((n, c) => n + c.owed, iOwe);
   const bills = billsToPay(m.cards);
   const row = (a) => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(a.id)}` }, h('span', { class: 'grow' }, a.name), h('span', { class: `num ${a.balance < 0 ? 'out' : ''}` }, money(a.balance))));
   const groups = ACCOUNT_KINDS.map(([kind, name]) => ({ name, list: m.accounts.filter((a) => a.kind === kind) })).filter((g) => g.list.length);
   const cards = m.cards.map((c) => ({ c, payable: c.statements.filter((s) => !s.open).reduce((n, s) => n + s.remainingCents, 0) }));
   return [totals([['Assets', assets, 'in'], ['Liabilities', debts, 'out'], ['Total', assets - debts]]),
     bills.ready.length > 0 && section('Ready to pay', null, h('ul', { class: 'list' }, bills.ready.map((b) => billRow(b, m.today)))),
-    h('div', { class: 'groups' }, groups.map((g) => h('section', { class: 'group' }, h('header', { class: 'between' }, h('h2', {}, g.name), h('span', { class: 'num' }, money(g.list.reduce((n, a) => n + a.balance, 0)))), h('ul', { class: 'list' }, g.list.map(row)))),
+    h('div', { class: 'groups' }, m.people.length > 0 && h('section', { class: 'group' }, h('header', { class: 'between' }, h('h2', {}, 'Owed to me'), h('span', { class: 'num' }, money(owedToMe))), h('ul', { class: 'list' }, m.people.map(personRow))),
+      groups.map((g) => h('section', { class: 'group' }, h('header', { class: 'between' }, h('h2', {}, g.name), h('span', { class: 'num' }, money(g.list.reduce((n, a) => n + a.balance, 0)))), h('ul', { class: 'list' }, g.list.map(row)))),
       cards.length > 0 && h('section', { class: 'group' }, h('header', { class: 'card-cols' }, h('h2', {}, 'Cards'), h('span', {}, 'To pay'), h('span', {}, 'Total owed')),
         h('ul', { class: 'list' }, cards.map(({ c, payable }) => h('li', {}, h('a', { class: 'item card-cols', href: `#account/${encodeURIComponent(c.id)}` }, h('span', {}, c.name), h('span', { class: `num ${payable ? 'out' : 'muted'}` }, money(payable)), h('span', { class: `num ${c.owed ? 'out' : 'muted'}` }, money(c.owed)))))))),
-    h('div', { class: 'toolbar' }, button('Add account', () => openAccount()), button('Add card', () => openCard()), m.accounts.length > 0 && button('Transfer', () => openTxn(null, { type: 'transfer' }))),
+    h('div', { class: 'toolbar' }, button('Add account', () => openAccount()), button('Add card', () => openCard()), button('Add friend', () => openPerson()), m.accounts.length > 0 && button('Transfer', () => openTxn(null, { type: 'transfer' }))),
     bills.upcoming.length > 0 && section('Coming up', null, h('ul', { class: 'list' }, bills.upcoming.map((b) => billRow(b, m.today))))];
 }
 
 /** One account or card: its balance, and how each entry this month changed it. */
 export function account(redraw, id) {
   const m = model();
+  const friend = m.people.find((p) => p.id === id);
+  if (friend) return personPage(friend);
   const card = m.cards.find((c) => c.id === id);
   const acc = card || m.accounts.find((a) => a.id === id);
   if (!acc) return { title: 'Accounts', back: 'accounts', body: empty('This account was deleted.') };

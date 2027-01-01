@@ -9,6 +9,7 @@ import { openTxn } from './txn-form.js';
 import { openCard } from './cards.js';
 import { openAccount } from './accounts.js';
 import { openFavourites } from './manage.js';
+import { chaseNotices } from './people.js';
 import { exportBackup } from './settings.js';
 
 const view = { tab: 'daily', day: null, search: false, text: '', account: '', category: '' };
@@ -42,6 +43,7 @@ function notices(m) {
   const spent = flow(m.txns.filter((t) => monthOf(t.date) === period.value)).spent;
   return [
     ready.length > 0 && h('a', { class: 'notice', href: '#accounts' }, h('span', {}, `${ready.length} ${ready.length === 1 ? 'bill' : 'bills'} ready to pay`), h('strong', { class: 'num' }, money(ready.reduce((n, b) => n + b.statement.remainingCents, 0)))),
+    chaseNotices(m),
     backupDue(store.state, store.meta) && h('div', { class: 'notice' }, h('span', {}, 'Your entries haven’t been backed up for over a week.'), button('Back up', exportBackup, 'small')),
     limit && view.tab !== 'monthly' && h('a', { class: 'budget-line', href: '#stats' }, h('span', { class: 'between' }, h('span', {}, 'Budget'), h('span', { class: `num ${spent > limit ? 'warn' : ''}` }, spent > limit ? `${money(spent - limit)} over` : `${money(limit - spent)} left`)), bar(spent / limit, 'Monthly budget used', spent > limit ? 'over' : '')),
   ];
@@ -84,12 +86,12 @@ function monthly(m, shown, redraw) {
 }
 
 function search(m) {
-  for (const k of ['account', 'category']) if (view[k] && !(k === 'account' ? [...m.cards, ...m.accounts].some((a) => a.id === view[k]) : m.book.get(view[k]))) view[k] = '';
+  for (const k of ['account', 'category']) if (view[k] && !(k === 'account' ? [...m.cards, ...m.accounts, ...m.people].some((a) => a.id === view[k]) : m.book.get(view[k]))) view[k] = '';
   const out = h('div', { class: 'ledger' });
   let limit = PAGE;
   const draw = () => {
     const q = view.text.trim().toLowerCase();
-    const rows = m.txns.filter((t) => (!view.account || t.accountId === view.account || t.toId === view.account)
+    const rows = m.txns.filter((t) => (!view.account || t.accountId === view.account || t.toId === view.account || t.split?.people.some((p) => p.id === view.account))
       && (!view.category || t.category === view.category || (t.category && m.book.root(t.category) === view.category))
       && (!q || `${title(t, m)} ${t.note || ''} ${m.name(t.accountId)} ${t.category ? m.book.fullName(t.category) : ''} ${(Math.abs(t.amountCents) / 100).toFixed(2)}`.toLowerCase().includes(q)))
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
@@ -101,5 +103,5 @@ function search(m) {
   return [h('div', { class: 'filters' },
     input({ type: 'search', placeholder: 'Search all months', 'aria-label': 'Search entries', value: view.text, oninput: (e) => { view.text = e.target.value; limit = PAGE; draw(); } }),
     pick('category', [['', 'All categories'], ...[...m.book.top('expense', true), ...m.book.top('income', true)].flatMap((c) => [c, ...m.book.children(c.id, true)]).map((c) => [c.id, m.book.fullName(c.id)])], 'Category'),
-    pick('account', [['', 'All cards and accounts'], ...m.cards.map((c) => [c.id, c.name]), ...m.accounts.map((a) => [a.id, a.name])], 'Card or account')), out];
+    pick('account', [['', 'All cards and accounts'], ...m.cards.map((c) => [c.id, c.name]), ...[...m.accounts, ...m.people].map((a) => [a.id, a.name])], 'Card, account or friend')), out];
 }

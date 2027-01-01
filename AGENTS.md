@@ -25,6 +25,7 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 - Save only through `store.put`, `remove` or `replaceAll`. Deletions keep a marker so merging works.
 - Saved data and old backups must keep working. Adding an optional field is fine if its absence has a clear default. Any other change to the data's shape needs a higher `SCHEMA`, an upgrade step and a test with an old backup.
 - Categories are saved data. Each expense category points at a built-in type (`milesType`) that card rules use, so never use a custom category id in a rule. Starting categories have `updatedAt: 0`, and repeating entries use fixed ids and `updatedAt: 1`, so a person's own edit always wins a merge.
+- Friends are accounts of kind `person`. A split is saved on the expense as each friend's cents. Card bills and miles use the full amount; spending, budgets and stats use your share (`charge` in `ledger.js`). Repayments are transfers, and a write-off is an expense paid from the friend.
 - Insert text with `h()`, never `innerHTML`. Keep the security policy in `_headers` strict.
 
 ## Card rules

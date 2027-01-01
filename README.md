@@ -22,6 +22,9 @@ More > Export backup creates a file. On another device, import it and choose:
 
 Set up cards and accounts on one device and import them on the others. Adding the same card separately on two devices creates duplicates. Backup files aren't encrypted, and must not be committed to this repo.
 
+## Split bills
+While adding an expense, choose **Split with friends**. Your card bill and miles count the full amount, and your spending counts only your share. What friends owe appears under Accounts. Reminders show in the app, and nothing is sent to friends unless you share the message yourself.
+
 ## About the miles
 Miles are estimates. Banks decide by merchant code, which the app can't see. The card rules in `public/js/presets.js` come from published reviews, linked there and in each card's settings. Check them against your bank's terms. You can edit any card's rules, or override a single expense.
 
