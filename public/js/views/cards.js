@@ -39,7 +39,7 @@ export function cardPage(redraw, id, back = 'miles') {
   home = back;
   const list = m.txns.filter((t) => monthOf(t.date) === period.value && (t.accountId === id || t.toId === id));
   const changes = list.map((t) => effect(id, t)); const sum = (f) => Math.abs(changes.filter(f).reduce((a, b) => a + b, 0));
-  const due = c.statements.filter((s) => s.open || s.remainingCents > 0);
+  const due = c.statements.filter((s) => s.open || s.remainingCents > 0).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1));
   return { title: c.name, back, actions: [button('Edit', () => openCard(c), 'quiet')], body: [h('div', { class: 'stage' }, cardArt(presetById(c.presetId), 'big'), c.last4 && h('p', { class: 'muted' }, `Ending ${c.last4}`)),
     totals([['Owed', c.owed, 'out'], ['To Pay', c.statements.filter((s) => !s.open).reduce((n, s) => n + s.remainingCents, 0), 'out'], ['Est. Miles', 0, '', count(c.miles)]]),
     bonusLine(c, m),
@@ -60,13 +60,14 @@ export function statementsPage(redraw, id) {
 
 const groupNames = (ids) => ids.map((g) => GROUPS[g]?.[0]).filter(Boolean).join(' and ');
 /** The line for cards where you choose what earns the bonus: the bank's own choices, or any types on a card you've set up yourself. */
+const NONE = 'None chosen yet. Tap to choose, so miles are right.';
 function bonusLine(c, m) {
   const own = c.presetId === 'custom' && c.rules.bonuses[0];
   if (!c.rules.choose && !own) return null;
-  const line = (value, detail, onclick) => h('ul', { class: 'list' }, h('li', {}, h('button', { type: 'button', class: 'item', onclick }, h('span', { class: 'grow' }, 'Bonus Categories', h('small', {}, value), detail && h('small', {}, detail)), icon('right'))));
-  if (own) return line(own.categories === '*' ? 'Everything' : CATEGORIES.filter((x) => own.categories.includes(x.id)).map((x) => x.name).join(', ') || 'None chosen yet', null, () => openOwnBonus(c));
+  const line = (value, detail, onclick) => h('ul', { class: 'list' }, h('li', {}, h('button', { type: 'button', class: 'item', onclick }, h('span', { class: 'grow' }, 'Bonus Categories', h('small', { class: value === NONE ? 'warn' : '' }, value), detail && h('small', {}, detail)), icon('right'))));
+  if (own) return line(own.categories === '*' ? 'Everything' : CATEGORIES.filter((x) => own.categories.includes(x.id)).map((x) => x.name).join(', ') || NONE, null, () => openOwnBonus(c));
   const next = (c.picks || []).find((p) => p.from > m.today);
-  return line(groupNames(picksAt(c.picks, m.today)) || 'None chosen yet', next && `${groupNames(next.groups)} from ${showDate(next.from)}`, () => openPicks(c));
+  return line(groupNames(picksAt(c.picks, m.today)) || NONE, next && `${groupNames(next.groups)} from ${showDate(next.from)}`, () => openPicks(c));
 }
 /** One list for each category the bank lets you choose. */
 function pickers(count, groups) {
@@ -182,6 +183,7 @@ export function openCard(existing, from) {
       const mText = miles.value.trim().replace(/,/g, '') || '0'; if (!/^-?\d{1,9}$/.test(mText)) return 'Enter miles as a whole number.';
       const r = editor.read(); if (typeof r === 'string') return r;
       const groups = picks ? picks.read() : []; if (typeof groups === 'string') return groups;
+      if (picks && !groups.length) return 'Choose your bonus category. Miles depend on it.';
       const chosen = picks ? (groups.length ? [{ from: quarterStart(model().today), groups }] : null) : r.choose ? existing?.picks : null;
       store.put('cards', { id: c.id, name: name.value.trim(), presetId: preset.value, last4: last4.value, statementDay, dueMode: mode.value, dueValue, payOn: payOn.value, payDay: payDayValue, payFromId: payFrom.value || null, openingOwedCents, openingDate: owedDate.value, openingMiles: Number(mText), rules: r, ...(chosen && { picks: chosen }) }, ...(from ? ['accounts', { id: from.id, deleted: true }] : []));
       toast(existing ? 'Card updated' : from ? `${name.value.trim()} is now a credit card` : 'Card added');
@@ -213,7 +215,7 @@ function rulesEditor(presetId, rules) {
   show();
   const el = h('section', {}, h('h3', {}, 'Miles Rules'), summary,
     p.notes.length > 0 && h('ul', { class: 'notes' }, p.notes.map((n) => h('li', {}, n))),
-    p.sources.length > 0 && h('p', { class: 'hint' }, `From published reviews checked on ${showDate(LAST_CHECKED)}, not the bank’s own terms. `, p.sources.map((s, i) => [i > 0 && ', ', h('a', { href: s, target: '_blank', rel: 'noreferrer' }, new URL(s).hostname)])),
+    p.sources.length > 0 && h('p', { class: 'hint' }, `From these pages, checked on ${showDate(LAST_CHECKED)}. Banks change terms, so check yours too. `, p.sources.map((s, i) => [i > 0 && ', ', h('a', { href: s, target: '_blank', rel: 'noreferrer' }, new URL(s).hostname)])),
     h('details', { open: presetId === 'custom' }, h('summary', {}, 'Edit Rules'),
       h('p', { class: 'hint' }, `Rates are in ${r.pointName} per S$1.`),
       h('div', { class: 'cols' }, field('Base Rate, Local', local), field('Base Rate, Foreign', foreign)),

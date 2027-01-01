@@ -217,3 +217,27 @@ test('the entry page keeps its parts apart at every font size, and + is on every
     await app.run(`btn('Cancel').click(); await tick();`);
   }
 }));
+
+test('refunds never suggest another card, cash has no card payment type, and a deleted entry can be undone', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app);
+  await addExpense(app, '100', { payWith: 'UOB PRVI', save: false });
+  assert.deepEqual(await app.run(`const at = () => [!top().querySelector('.tip').hidden, !top().querySelector('.how').hidden]; const a = at();
+    top().querySelector('[name=type][value=refund]').click(); const b = at(); top().querySelector('[name=type][value=expense]').click(); pick('Account'); choose('Cash'); return [a, b, at()]`), [[true, true], [false, true], [false, false]]);
+  await app.run(`btn('Cancel').click(); await tick();`);
+  await addExpense(app, '1234567.89', { merchant: 'Big one' }); await app.run('await tick()');
+  const before = await app.go('accounts'); await app.go('transactions');
+  await app.run(`[...document.querySelectorAll('button.item')].find((x) => x.textContent.includes('Big one')).click(); await tick(); btn('Delete').click(); await tick(); btn('Delete').click(); await tick();`);
+  assert.doesNotMatch(await app.run('return text()'), /Big one/);
+  await app.run(`[...document.querySelectorAll('.toast button')].find((x) => x.textContent === 'Undo').click(); await tick();`);
+  assert.match(await app.run('return text()'), /Big one/); assert.equal(await app.go('accounts'), before);
+  // Large figures wrap instead of running into each other, and can be searched as they're shown.
+  await app.go('transactions'); await app.run(`document.getElementById('add').click(); await tick(); top().querySelector('[name=type][value=income]').click(); set(top().querySelector('.amount'), '1234567.89'); btn('Save').click(); await tick();`);
+  for (const size of ['', 'l', 'xl']) for (const width of [320, 390]) { await app.size(width, 844); assert.equal(await app.run(`document.documentElement.dataset.size = '${size}'; await tick();
+    const r = [...document.querySelectorAll('.totals > div > *')].map((e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); });
+    return r.some((a, i) => r.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1))`), false, `${size} ${width}`); assert.ok(await app.overflow() <= 0); }
+  await app.run(`document.querySelector('[aria-label=Search]').click(); set(document.querySelector('[type=search]'), 'S$1,234,567.89');`);
+  assert.match(await app.run('return text()'), /2 entries/);
+  await app.run(`document.querySelector('nav a').click(); await tick();`);
+  assert.equal(await app.run(`return !!document.querySelector('[type=search]')`), false);
+  assert.deepEqual(app.errors, []);
+}));

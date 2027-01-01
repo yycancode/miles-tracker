@@ -11,6 +11,7 @@ import { friendsPart, shareOut } from '../domain/split.js';
 import { openTxn } from './txn-form.js';
 
 let kind = 'expense';
+let ordering = false; // arrows show only while putting categories in order
 export function categories(redraw) {
   const { book } = model();
   const move = (list, i, by) => () => {
@@ -19,9 +20,9 @@ export function categories(redraw) {
   };
   const row = (c, i, list, sub) => h('li', { class: `item ${sub ? 'sub-item' : ''}` },
     h('button', { type: 'button', class: 'grow plain', onclick: () => openCategory(c) }, tile(categoryLook(c.id, book)), h('span', {}, c.name, c.hidden && h('small', {}, 'Hidden'))),
-    iconButton('up', `Move ${c.name} up`, move(list, i, -1), { disabled: i === 0, 'data-key': `up-${c.id}` }), iconButton('down', `Move ${c.name} down`, move(list, i, 1), { disabled: i === list.length - 1, 'data-key': `down-${c.id}` }));
+    ordering && [iconButton('up', `Move ${c.name} up`, move(list, i, -1), { disabled: i === 0, 'data-key': `up-${c.id}` }), iconButton('down', `Move ${c.name} down`, move(list, i, 1), { disabled: i === list.length - 1, 'data-key': `down-${c.id}` })]);
   const top = book.top(kind, true);
-  return { title: 'Categories', back: 'more', tabs: tabs('Kind', [['expense', 'Expenses'], ['income', 'Income']], kind, (v) => { kind = v; redraw(); }), body: [
+  return { title: 'Categories', back: 'more', actions: book.top(kind, true).length > 1 || ordering ? [button(ordering ? 'Done' : 'Reorder', () => { ordering = !ordering; redraw(); }, '')] : [], tabs: tabs('Kind', [['expense', 'Expenses'], ['income', 'Income']], kind, (v) => { kind = v; redraw(); }), body: [
     !top.length ? empty(kind === 'income' ? 'No income categories yet.' : 'No categories yet. Add your own, such as Hawker or Groceries.') : h('ul', { class: 'list' }, top.flatMap((c, i) => { const subs = book.children(c.id, true); return [row(c, i, top, false), ...subs.map((x, n) => row(x, n, subs, true))]; })),
     h('div', { class: 'toolbar' }, button('New Category', () => openCategory(null, { wanted: kind }), 'primary'))] };
 }

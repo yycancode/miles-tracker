@@ -13,7 +13,7 @@ export const period = { month: null, get value() { return (this.month ??= monthO
 const shortMonth = (ym) => `${showMonthShort(ym)} ${ym.slice(0, 4)}`;
 export function monthNav(redraw, step = 1, text = shortMonth(period.value)) {
   const go = (n) => () => { period.month = addMonths(period.value, n * step); redraw(); };
-  return h('div', { class: 'month-nav' }, iconButton('left', 'Earlier', go(-1), { 'data-key': 'earlier' }), h('h2', { 'aria-live': 'polite' }, text), iconButton('right', 'Later', go(1), { 'data-key': 'later' }));
+  return h('div', { class: 'month-nav' }, iconButton('left', 'Earlier', go(-1), { 'data-key': 'earlier' }), h('h2', {}, text), iconButton('right', 'Later', go(1), { 'data-key': 'later' }));
 }
 /** Lets a sideways swipe move to the next or previous month. */
 export function swipe(el, redraw, step = 1) {
@@ -62,8 +62,8 @@ export function txnRow(t, m, forId) {
   const gain = forId ? change > 0 : t.type === 'income' || t.type === 'refund';
   const amount = forId ? change : t.amountCents - shared;
   const kind = kindOf(t, m); const account = t.accountId !== forId && m.name(t.accountId);
-  // Without a shop name, the account moves up so the category isn't said twice.
-  const plainName = !t.merchant && !KIND[t.type] && account;
+  // Without a shop name, the account or note moves up so the category isn't said twice.
+  const nameless = !t.merchant && !['transfer', 'adjustment'].includes(t.type); const plainName = nameless && (account || t.note || ' ');
   return h('li', {}, h('button', { type: 'button', class: 'item entry', onclick: () => openTxn(t) },
     h('span', { class: 'kind' }, kind.map((x) => h('span', {}, x))),
     h('span', { class: 'grow' }, h('strong', {}, plainName || title(t, m)), !plainName && account && h('small', {}, account), forId && t.history && h('small', {}, 'History'), shared ? h('small', {}, forId ? 'Split' : `Your share of ${plain(t.amountCents)}`) : null),

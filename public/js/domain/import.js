@@ -2,6 +2,7 @@ import { nameKey, tidyName, hash } from './csv.js';
 import { guessType } from './categories.js';
 import { friendsPart } from './split.js';
 import { PRESETS, presetRules } from '../presets.js';
+import { quarterStart } from './dates.js';
 
 const kindOf = (e) => (e.type === 'income' ? 'income' : 'expense');
 
@@ -60,7 +61,7 @@ export function buildImport(entries, names, choices, state, { now = Date.now(), 
     if (pick !== 'closed' && pick !== 'new') { accounts.set(key, pick); continue; }
     const base = { id: idFor(key), name: name.slice(0, 60) }; const f = pick === 'new' ? choices.fresh[key] : {};
     accounts.set(key, base.id);
-    if (f.kind === 'card') made.cards.push({ ...base, presetId: f.presetId || guessPreset(name), last4: '', statementDay: f.statementDay || 1, dueMode: 'days', dueValue: f.dueValue || 25, payOn: 'due', payDay: null, payFromId: null, openingOwedCents: f.openingOwedCents || 0, openingDate: today, openingMiles: 0, rules: presetRules(f.presetId || guessPreset(name)), updatedAt: now });
+    if (f.kind === 'card') made.cards.push({ ...base, presetId: f.presetId || guessPreset(name), last4: '', statementDay: f.statementDay || 1, dueMode: 'days', dueValue: f.dueValue || 25, payOn: 'due', payDay: null, payFromId: null, openingOwedCents: f.openingOwedCents || 0, openingDate: today, openingMiles: 0, ...(f.groups?.some(Boolean) && { picks: [{ from: quarterStart(today), groups: f.groups.filter(Boolean) }] }), rules: presetRules(f.presetId || guessPreset(name)), updatedAt: now });
     else made.accounts.push({ ...base, kind: f.kind || 'bank', openingCents: (f.kind !== 'debit' && f.openingCents) || 0, ...(f.kind === 'debit' && { bankId: f.bankId || null, last4: '' }), ...(pick === 'closed' && { closed: true }), updatedAt: now });
   }
   const live = state.categories.filter((c) => !c.deleted); let order = Math.max(0, ...live.map((c) => c.order));

@@ -17,7 +17,7 @@ export const capBars = (card) => card.caps.map((c) => h('div', { class: 'cap' },
 export function billRow({ card, statement: s }, today) {
   const days = diffDays(today, s.dueDate);
   const ready = s.status === 'ready' || s.status === 'overdue';
-  const when = s.open ? 'Still adding up' : ready ? dueText(days) : `Pay on ${showDay(s.payDate)}`;
+  const when = s.open ? 'In Progress' : ready ? dueText(days) : `Pay on ${showDay(s.payDate)}`;
   return h('li', { class: 'item bill' }, h('span', { class: 'grow' }, h('strong', {}, card.name), h('small', { class: !s.open && days <= 3 ? 'warn' : '' }, when), billDates(s)),
     h('span', { class: 'right num' }, money(s.remainingCents)),
     h('button', { type: 'button', class: `btn small ${ready ? 'primary' : ''}`, 'aria-label': `${ready ? 'Pay' : 'Pay Early'}, ${card.name}`, onclick: () => openTxn(null, payPreset(card, s)) }, ready ? 'Pay' : 'Pay Early'));

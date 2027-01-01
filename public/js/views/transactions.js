@@ -15,7 +15,8 @@ import { showBudget } from './stats.js';
 
 const view = { tab: 'daily', day: null, search: false, text: '', account: '', category: '' };
 const PAGE = 200;
-const short = (c) => { const n = Math.abs(c) / 100; return (c < 0 ? '−' : '') + (n >= 10000 ? `${(n / 1000).toFixed(0)}K` : n >= 1000 ? Math.round(n) : n.toFixed(2)); };
+export const leaveSearch = () => { view.search = false; view.text = ''; };
+const short = (c) => { const n = Math.abs(c) / 100; return (c < 0 ? '−' : '') + (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 10000 ? `${(n / 1000).toFixed(0)}K` : n >= 1000 ? Math.round(n) : n.toFixed(2)); };
 
 export function transactions(redraw) {
   const m = model();
@@ -68,13 +69,15 @@ function calendar(m, shown, redraw) {
   const list = byDay.get(day) || [];
   return [h('div', { class: 'calendar' }, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((x) => h('span', { class: 'dow' }, x)),
     weeksOf(period.value).flatMap(([from]) => [0, 1, 2, 3, 4, 5, 6].map((n) => cell(addDays(from, n))))),
-  list.length ? dayGroups(list, m) : h('p', { class: 'muted' }, `Nothing recorded on ${showDay(day)}.`), button('Add Entry for This Day', () => openTxn(null, { date: day }))];
+  list.length ? dayGroups(list, m) : h('p', { class: 'muted' }, `Nothing recorded on ${showDay(day)}.`), h('div', { class: 'toolbar' }, button('Add Entry for This Day', () => openTxn(null, { date: day })))];
 }
 
 const sums = (txns) => { const f = flow(txns); return !f.income && !f.spent ? h('span', { class: 'num muted' }, plain(0)) : h('span', { class: 'sums num' }, h('span', { class: f.income ? 'in' : 'muted' }, plain(f.income)), h('span', { class: f.spent ? 'out' : 'muted' }, plain(f.spent)), h('small', {}, plain(f.net))); };
 
 function weekly(m) {
-  const weeks = weeksOf(period.value).reverse().map(([from, to]) => ({ from, to, list: m.txns.filter((t) => t.date >= from && t.date <= to) }));
+  const all = weeksOf(period.value).reverse().map(([from, to]) => ({ from, to, list: m.txns.filter((t) => t.date >= from && t.date <= to) }));
+  // Weeks that haven't started only matter if something is already in them.
+  const begun = all.filter((w) => w.from <= m.today || w.list.length); const weeks = begun.length ? begun : all;
   return h('div', { class: 'list' }, weeks.map(({ from, to, list }) => h('details', { class: 'week' },
     h('summary', { class: 'item' }, h('span', { class: 'grow' }, `${Number(from.slice(8))} ${showMonthShort(monthOf(from))} – ${Number(to.slice(8))} ${showMonthShort(monthOf(to))}`), sums(list)),
     list.length ? dayGroups(list, m) : h('p', { class: 'muted pad' }, 'Nothing recorded this week.'))));
@@ -94,10 +97,10 @@ function search(m) {
   const out = h('div', { class: 'ledger' });
   let limit = PAGE;
   const draw = () => {
-    const q = view.text.trim().toLowerCase();
+    const q = view.text.trim().toLowerCase().replace(/^s?\$\s*/, '');
     const rows = m.txns.filter((t) => (!view.account || t.accountId === view.account || t.toId === view.account || t.split?.people.some((p) => p.id === view.account))
       && (!view.category || t.category === view.category || (t.category && m.book.root(t.category) === view.category))
-      && (!q || `${title(t, m)} ${t.note || ''} ${m.name(t.accountId)} ${t.category ? m.book.fullName(t.category) : ''} ${(Math.abs(t.amountCents) / 100).toFixed(2)}`.toLowerCase().includes(q)))
+      && (!q || `${title(t, m)} ${t.note || ''} ${m.name(t.accountId)} ${t.category ? m.book.fullName(t.category) : ''} ${(Math.abs(t.amountCents) / 100).toFixed(2)} ${plain(Math.abs(t.amountCents))}`.toLowerCase().includes(q)))
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
     out.replaceChildren(h('p', { class: 'muted' }, `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}`), rows.length ? flowTotals(rows, m) : empty('No entries match.'),
       ...dayGroups(rows.slice(0, limit), m, { withMonth: true }), ...(rows.length > limit ? [button('Show More', () => { limit += PAGE; draw(); }, 'wide')] : []));

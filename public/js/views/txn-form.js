@@ -10,6 +10,7 @@ import { EVERY, repeatTxnId } from '../domain/repeats.js';
 import { isDate, addDays, showDay } from '../domain/dates.js';
 import { friendsPart, shareOut } from '../domain/split.js';
 import { openSplit } from './split.js';
+import { openAccount } from './accounts.js';
 import { openCategory, openFavourites } from './manage.js';
 
 const TYPES = [['income', 'Income'], ['expense', 'Expense'], ['transfer', 'Transfer'], ['refund', 'Refund']];
@@ -24,7 +25,7 @@ const templateOf = (rec) => Object.fromEntries(TEMPLATE_KEYS.filter((k) => rec[k
  */
 export function openTxn(existing, preset = {}) {
   let m = model();
-  if (!existing && !m.accounts.length && !m.cards.length) { toast('Add a card or an account first.'); return; }
+  if (!existing && !m.accounts.length && !m.cards.length) { toast('Add a card or an account first.', { label: 'Add Account', run: () => openAccount() }); return; }
   const last = store.meta;
   const isAccount = (id) => m.accounts.some((a) => a.id === id);
   const person = (id) => model().people.find((p) => p.id === id);
@@ -109,15 +110,16 @@ export function openTxn(existing, preset = {}) {
       const r = ranked(); const mine = r.find((x) => x.c.id === payer.spend);
       setValue('account', usable('accountId', payer.spend) ? model().name(payer.spend) : 'Choose', mine && showMiles() && `Est. ${count(mine.miles)} miles`, badge(payer.spend));
       // Only worth saying when another card would earn more.
-      if (!existing && mine && showMiles() && r[0].miles > mine.miles) {
+      if (!existing && t.type === 'expense' && mine && showMiles() && r[0].miles > mine.miles) {
         tip.hidden = false;
         tip.replaceChildren(h('span', { class: 'grow' }, `Est. ${count(r[0].miles)} with ${r[0].c.name}`), button('Switch', () => { payer.spend = r[0].c.id; touched(); refresh(); fields.querySelector('[data-panel=account]')?.focus(); }, 'quiet small'));
       }
     } else { setValue('account', usable('accountId', payer.own) ? model().name(payer.own) : 'Choose', null, badge(payer.own)); setValue('to', usable('toId', t.toId) ? m.name(t.toId) : 'Choose', null, t.toId && badge(t.toId)); }
+    const how = fields.querySelector('.how'); if (how) how.hidden = !m.cards.some((c) => c.id === payer.spend);
     // Equal and by-shares splits follow the amount as it changes.
     if (t.split && cents() > 0) t.split = shareOut(cents(), t.split);
     const friends = t.split?.people.length;
-    setValue('split', friends ? `${friends} ${friends === 1 ? 'person' : 'people'}` : 'Not split', friends && cents() > 0 && `Your share ${money(cents() - friendsPart(t))}`);
+    setValue('split', friends ? `${friends} ${friends === 1 ? 'person' : 'people'}` : 'Not Split', friends && cents() > 0 && `Your share ${money(cents() - friendsPart(t))}`);
     const splitRow = fields.querySelector('[data-panel=split]'); if (splitRow) splitRow.hidden = !!person(payer.spend);
     setValue('category', cat[kind()] ? m.book.fullName(cat[kind()]) : 'No Category', null, cat[kind()] && tile(categoryLook(cat[kind()], m.book)));
     if (panel === 'account' || panel === 'to') drawDock();
@@ -317,7 +319,7 @@ export function openTxn(existing, preset = {}) {
   let ref = null;
   ref = sheet({
     title: existing ? 'Edit Entry' : t.statementId ? 'Pay Statement' : 'Add Entry', cls: 'entry-sheet',
-    body: [radios('type', TYPES, t.type, (v) => { t.type = v; draw(); }, 'segmented', 'Type'), fields],
+    body: [(existing || !t.statementId) && radios('type', TYPES, t.type, (v) => { t.type = v; draw(); }, 'segmented', 'Type'), fields],
     end: existing || t.statementId ? h('span') : iconButton('star', 'Favourites', () => openFavourites((template) => { ref.close(); openTxn(null, template); })),
     // Save stays in reach at the bottom, whatever is open above it.
     footer: [dock, h('div', { class: 'save-bar' }, !existing && !t.statementId && button('Save and Add', saveAndAdd), h('button', { type: 'submit', class: 'btn primary' }, 'Save'))],
@@ -329,7 +331,10 @@ export function openTxn(existing, preset = {}) {
 }
 
 async function remove(t) {
-  return await ask('Delete this entry?', 'Balances, caps and miles will be recalculated.', 'Delete') && attempt(() => store.remove('txns', t.id));
+  return await ask('Delete this entry?', 'Balances, caps and miles will be recalculated.', 'Delete') && attempt(() => {
+    const saved = store.state.txns.find((x) => x.id === t.id); store.remove('txns', t.id);
+    toast('Entry deleted', saved && { label: 'Undo', run: () => attempt(() => store.put('txns', saved)) });
+  });
 }
 function openAdjustment(t) {
   sheet({ title: 'Balance Adjustment', body: h('p', {}, `${money(t.amountCents)} on ${model().name(t.accountId)}. Delete it to go back to the calculated balance.`), onDelete: () => remove(t) });

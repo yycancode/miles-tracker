@@ -1,7 +1,7 @@
 import { h, icon, iconButton, toast, setTextSize } from './ui.js';
 import { store, addDueEntries } from './model.js';
 import { today } from './domain/dates.js';
-import { transactions } from './views/transactions.js';
+import { transactions, leaveSearch } from './views/transactions.js';
 import { stats, category } from './views/stats.js';
 import { accounts, account } from './views/accounts.js';
 import { miles, cardPage, statementsPage } from './views/cards.js';
@@ -24,6 +24,11 @@ nav.append(...Object.entries(TABS).map(([id, [name]]) => h('a', { href: `#${id}`
 document.getElementById('add').append(icon('plus'), h('span', {}, 'Add Entry'));
 document.getElementById('add').addEventListener('click', () => openTxn());
 
+// Tapping the Transactions tab always shows the transactions, even from a search.
+nav.addEventListener('click', (e) => { if (e.target.closest('a')?.dataset.id === 'transactions') { leaveSearch(); if (route().id === 'transactions') render(); } });
+// The heading is rebuilt with each screen, so month changes are announced from a place that stays.
+const live = h('div', { class: 'sr', 'aria-live': 'polite' }); document.body.append(live);
+
 function route() {
   const [name, arg = ''] = location.hash.slice(1).split('/');
   const id = MOVED[name] || name;
@@ -44,6 +49,7 @@ function render() {
   top.actions.replaceChildren(...(view.actions || []));
   for (const a of nav.children) { if (a.dataset.id === (view.tab || view.back || id)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   main.replaceChildren(...[view.body].flat(Infinity).filter(Boolean));
+  const month = document.querySelector('.month-nav h2')?.textContent || ''; if (live.textContent !== month) live.textContent = month;
   if (key) document.querySelector(`.page [data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
 function catchUp() { try { addDueEntries(); } catch (e) { toast(e.message); } }

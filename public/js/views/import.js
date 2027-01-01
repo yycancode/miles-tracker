@@ -1,6 +1,6 @@
 import { h, button, select, input, moneyInput, radios, section, sheet, field, attempt, toast, empty } from '../ui.js';
 import { model, store } from '../model.js';
-import { ACCOUNT_KINDS, METHODS, PRESETS } from '../presets.js';
+import { ACCOUNT_KINDS, GROUPS, METHODS, PRESETS, presetRules } from '../presets.js';
 import { FIELDS, parseTable, findColumns, withColumn, dateOrder, readEntries, toCsv, entryRows } from '../domain/csv.js';
 import { groupNames, matchAll, buildImport, guessPreset } from '../domain/import.js';
 import { readXlsx } from '../xlsx.js';
@@ -77,11 +77,14 @@ export function importPage(redraw) {
     const isNew = choices.accounts[g.key] === 'new'; const f = choices.fresh[g.key];
     /** Remembers a detail of a new account. Typing doesn't redraw, so the keyboard stays open. */
     const keep = (patch, draw) => { mine.picked.fresh[g.key] = { ...match().fresh[g.key], ...patch }; if (draw) redraw(); };
-    const amount = (text, key, sign = 1) => row(text, g.name, moneyInput({ value: f[key] ? centsInput(sign * f[key]) : '', oninput: (e) => {
+    const amount = (text, key, sign = 1) => row(text, g.name, moneyInput({ value: f[key] ? centsInput(sign * f[key]) : '', 'data-key': `amount-${g.key}`, oninput: (e) => {
       const v = e.target.value.trim() ? parseCents(e.target.value, { allowNegative: true }) : 0;
       if (v == null) mine.bad.set(g.key, `Enter an amount for ${g.name}, such as 2500.00.`); else { mine.bad.delete(g.key); keep({ [key]: sign * v }); } } }));
     const day = (text, key, value) => row(text, g.name, input({ inputmode: 'numeric', maxlength: 2, value: value ?? '', 'data-key': `${key}-${g.key}`, oninput: (e) => keep({ [key]: e.target.value.trim() }) }));
-    const details = !isNew ? [] : f.kind === 'card' ? [row('Card Type', g.name, select(PRESETS.map((x) => [x.id, x.name]), f.presetId || guessPreset(g.name), { onchange: (e) => keep({ presetId: e.target.value }) })),
+    // Some cards earn a bonus only on what you've chosen with the bank.
+    const bonus = () => { const n = presetRules(f.presetId || guessPreset(g.name)).choose || 0; const now = f.groups || []; return Array.from({ length: n }, (_, i) => row(n > 1 ? `Bonus Category ${i + 1}` : 'Bonus Category', g.name,
+      select([['', 'Choose'], ...Object.entries(GROUPS).map(([id, [name]]) => [id, name])], now[i] || '', { 'data-key': `bonus${i}-${g.key}`, onchange: (e) => { const groups = Array.from({ length: n }, (_, j) => (j === i ? e.target.value : match().fresh[g.key].groups?.[j] || '')); keep({ groups }); } }))); };
+    const details = !isNew ? [] : f.kind === 'card' ? [row('Card Type', g.name, select(PRESETS.map((x) => [x.id, x.name]), f.presetId || guessPreset(g.name), { onchange: (e) => keep({ presetId: e.target.value, groups: [] }, true) })), bonus(),
       day('Statement Day', 'statementDay', f.statementDay), day('Due, Days After Statement', 'dueValue', f.dueValue ?? 25), amount('Owed Today', 'openingOwedCents')]
       : f.kind === 'debit' ? [row('Bank Account It Uses', g.name, select([['', 'Link Later'], ...choices.banks], f.bankId || '', { onchange: (e) => keep({ bankId: e.target.value || null }) }))]
         : [f.kind === 'loan' ? amount('Owed Today', 'openingCents', -1) : amount('Balance Today', 'openingCents')];
@@ -95,11 +98,19 @@ export function importPage(redraw) {
 
   const save = () => {
     const now = match(); const whole = (v, max) => /^\d+$/.test(v) && +v >= 1 && +v <= max;
+    /** Says what's missing and goes to the box that needs it. */
+    const fix = (problem, key) => { toast(problem); const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`); el?.setAttribute('aria-invalid', 'true'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); };
     for (const [k, v] of Object.entries(now.accounts)) {
       if (v !== 'new') continue;
       const f = now.fresh[k]; const { name } = names.accounts.get(k);
-      const problem = mine.bad.get(k) || (f.kind === 'card' && (!whole(String(f.statementDay ?? ''), 31) ? `Enter the statement day for ${name}, from 1 to 31.` : !whole(String(f.dueValue ?? 25), 60) ? `Enter how many days after the statement ${name} is due.` : null));
-      if (problem) { toast(problem); return; }
+      if (mine.bad.get(k)) { fix(mine.bad.get(k), `amount-${k}`); return; }
+      if (f.kind === 'card') {
+        const n = presetRules(f.presetId || guessPreset(name)).choose || 0; const groups = (f.groups || []).filter(Boolean);
+        if (n && !groups.length) { fix(`Choose the bonus category for ${name}.`, `bonus0-${k}`); return; }
+        if (new Set(groups).size < groups.length) { fix(`Choose two different bonus categories for ${name}.`, `bonus1-${k}`); return; }
+        if (!whole(String(f.statementDay ?? ''), 31)) { fix(`Enter the statement day for ${name}, from 1 to 31.`, `statementDay-${k}`); return; }
+        if (!whole(String(f.dueValue ?? 25), 60)) { fix(`Enter how many days after the statement ${name} is due.`, `dueValue-${k}`); return; }
+      }
       if (f.kind === 'card') mine.picked.fresh[k] = { ...f, statementDay: Number(f.statementDay), dueValue: Number(f.dueValue ?? 25) };
     }
     // Another tab may have saved something since this was worked out.
@@ -114,7 +125,7 @@ export function importPage(redraw) {
     out.duplicates.length > 0 && h('div', { class: 'form-group' }, h('label', { class: 'switch' }, h('span', {}, 'Include Possible Duplicates', h('small', {}, `${entries(out.duplicates.length)} with the same date, amount and account as one already here`)), h('input', { type: 'checkbox', checked: job.includeDuplicates, 'data-key': 'dupes', onchange: (e) => { job.includeDuplicates = e.target.checked; redraw(); } })),
       h('ul', { class: 'rows' }, out.duplicates.slice(0, SHOWN).map((t) => h('li', {}, h('span', {}, `${showDate(t.date)}, ${t.merchant || m.book.name(t.category)}`), h('span', { class: 'num' }, money(t.amountCents)))))),
     trouble([...read.problems, ...out.problems]), columns,
-    out.added.length ? button(`Import ${entries(out.added.length)}`, save, 'primary wide') : h('p', { class: 'muted' }, 'There’s nothing new to import.'));
+    out.added.length ? button(`Import ${count(out.added.length)} ${out.added.length === 1 ? 'Entry' : 'Entries'}`, save, 'primary wide') : h('p', { class: 'muted' }, 'There’s nothing new to import.'));
 }
 /** One choice in a group: a name with a detail under it, and its control. */
 function row(name, detail, control) {

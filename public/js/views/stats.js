@@ -52,7 +52,9 @@ function breakdown(m, shown) {
 
 /** A pie with a name and share beside each slice. The list below has every figure, so the chart itself is one image. */
 function pie(parts, total) {
-  const [W, H, X, Y, R] = [360, 226, 180, 113, 80]; const GAP = 30;
+  // The picture scales with the page, so its text follows the Font Size setting here.
+  const k = Math.min(1.25, Math.max(1, parseFloat(getComputedStyle(document.documentElement).fontSize) / 16));
+  const [W, H, X, Y, R] = [360, Math.round(226 * k), 180, 113 * k, 80]; const GAP = 30 * k; const most = Math.round(11 / k);
   const at = (f, r) => [X + r * Math.sin(f * 2 * Math.PI), Y - r * Math.cos(f * 2 * Math.PI)];
   const text = (v) => v.map((n) => n.toFixed(2)).join(' ');
   let from = 0;
@@ -72,12 +74,12 @@ function pie(parts, total) {
     list.forEach((a, i) => { a.y = Math.max(a.y, i ? list[i - 1].y + GAP : 12); });
     for (let i = list.length - 1; i >= 0; i--) list[i].y = Math.min(list[i].y, i === list.length - 1 ? H - 18 : list[i + 1].y - GAP);
     return list.flatMap((a) => {
-      const x = X + side * (R + 22); const anchor = side === 1 ? 'start' : 'end'; const name = a.name.length > 11 ? `${a.name.slice(0, 10).trim()}…` : a.name;
+      const x = X + side * (R + 22); const anchor = side === 1 ? 'start' : 'end'; const name = a.name.length > most ? `${a.name.slice(0, most - 1).trim()}…` : a.name;
       return [s('polyline', { points: `${text(at(a.mid, R))} ${text(at(a.mid, R + 7))} ${X + side * (R + 15)} ${a.y} ${x - side * 3} ${a.y}` }),
-        Object.assign(s('text', { x, y: a.y + 3, 'text-anchor': anchor }), { textContent: name }), Object.assign(s('text', { x, y: a.y + 17, 'text-anchor': anchor, class: 'share' }), { textContent: a.share })];
+        Object.assign(s('text', { x, y: a.y + 3, 'text-anchor': anchor }), { textContent: name }), Object.assign(s('text', { x, y: a.y + 3 + 14 * k, 'text-anchor': anchor, class: 'share' }), { textContent: a.share })];
     });
   });
-  return h('div', { class: 'pie' }, s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Split by category: ${parts.map((p) => `${p.name}, ${money(p.n)}, ${p.share}`).join('; ')}` }, shapes, labels));
+  return h('div', { class: 'pie', vars: { '--k': k } }, s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Split by category: ${parts.map((p) => `${p.name}, ${money(p.n)}, ${p.share}`).join('; ')}` }, shapes, labels));
 }
 
 /** Twelve months of totals, ending with the month on screen (or the latest month, if that's sooner). */
