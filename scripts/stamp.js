@@ -6,7 +6,7 @@ const root = new URL('../public/', import.meta.url);
 export function stamped() {
   const files = readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
     .map((f) => `${f.parentPath}/${f.name}`.replaceAll('//', '/').replace(root.pathname.replace(/\/$/, ''), ''))
-    .filter((f) => !['/sw.js', '/_headers'].includes(f) && !f.includes('/.')).sort();
+    .filter((f) => !['/sw.js', '/_headers', '/404.html'].includes(f) && !f.includes('/.')).sort();
   const sw = readFileSync(new URL('sw.js', root), 'utf8');
   const logic = sw.replace(/^const (VERSION|FILES) = .*\n/gm, '');
   const hash = createHash('sha256').update(logic);

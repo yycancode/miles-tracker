@@ -13,5 +13,5 @@ createServer(async (req, res) => {
     const body = await readFile(join(root, path === '/' ? 'index.html' : path));
     const headers = (await readFile(join(root, '_headers'), 'utf8')).split('\n').filter((l) => l.startsWith('  ')).map((l) => l.trim().split(/:\s(.*)/s).slice(0, 2));
     res.writeHead(200, { ...Object.fromEntries(headers), 'Content-Type': TYPES[extname(path)] || TYPES['.html'] }).end(body);
-  } catch { res.writeHead(404).end('Not found'); }
+  } catch { res.writeHead(404, { 'Content-Type': TYPES['.html'] }).end(await readFile(join(root, '404.html'))); }
 }).listen(port, '127.0.0.1', () => console.log(`http://localhost:${port}`));

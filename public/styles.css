@@ -2,7 +2,7 @@
   color-scheme: light dark;
   --bg: #f3f5f4; --surface: #fff; --ink: #14201c; --muted: #58655f; --line: #dbe1de;
   --accent: #0c5c4c; --on-accent: #fff; --soft: #e2ece8; --warn: #a63a1e; --gold: #b67a14; --track: #dde4e1;
-  --hero: #0e3f36; --on-hero: #f2f7f5; --in: #1a66a8; --out: #b8432a;
+  --hero: #0e3f36; --on-hero: #f2f7f5; --in: #1a66a8; --out: #b03d25;
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647; --rest: #9aa5a0;
   font: 16px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
@@ -81,7 +81,7 @@ a.notice, .budget-line { color: inherit; text-decoration: none; } .budget-line {
 .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-width: 1px 0 0 1px; background: var(--surface); }
 .dow { padding: 4px 0; text-align: center; font-size: .75rem; color: var(--muted); border-right: 1px solid transparent; }
 .cell { display: flex; flex-direction: column; min-height: 58px; min-width: 0; padding: 3px 3px 2px; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: right; cursor: pointer; } .dow:nth-child(-n+7) { border-bottom: 1px solid var(--line); }
-.cell .n { align-self: flex-start; min-width: 22px; padding: 0 3px; font-size: .8rem; line-height: 22px; text-align: center; border-radius: 11px; } .cell .in, .cell .out { font-size: .68rem; line-height: 1.25; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.cell .n { align-self: flex-start; min-width: 22px; padding: 0 3px; font-size: .8rem; line-height: 22px; text-align: center; border-radius: 11px; } .cell .in, .cell .out { font-size: .72rem; line-height: 1.25; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .cell.outside .n { color: var(--muted); } .cell.outside { background: var(--bg); } .cell.today .n { background: var(--accent); color: var(--on-accent); font-weight: 600; } .cell[aria-pressed=true] { background: var(--soft); box-shadow: inset 0 0 0 2px var(--accent); }
 .sums { display: grid; grid-template-columns: auto auto; gap: 0 14px; text-align: right; font-size: .9rem; } .sums small { grid-column: 1 / -1; }
 .week { padding: 0; } .week + .week { border-top: 1px solid var(--line); } .week > summary { color: inherit; font-weight: 500; } .week .day { margin: 0 12px 14px; } .week .pad { padding-bottom: 14px; }
@@ -121,7 +121,7 @@ input[type=checkbox], input[type=radio] { width: 20px; height: 20px; accent-colo
 .keypad, .cat-grid { display: grid; gap: 6px; } .keypad { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cat-grid.subs { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .key { display: grid; place-items: center; min-height: 50px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; font-size: 1.3rem; cursor: pointer; touch-action: manipulation; } .key:active { background: var(--soft); } .key.op { background: var(--track); } .key.done { grid-column: 1 / -1; background: var(--accent); color: var(--on-accent); font-size: 1rem; font-weight: 600; } .cat-key { font-size: .88rem; line-height: 1.2; min-height: 48px; overflow-wrap: anywhere; } .cat-key[aria-pressed=true] { border-color: var(--accent); background: var(--soft); font-weight: 600; }
 .amount-row { display: flex; align-items: center; gap: 8px; font-size: 2rem; font-weight: 700; }
-input.amount:not([type=radio]) { font-size: 2rem; font-weight: 700; border-width: 0 0 2px; border-radius: 0; background: none; padding: 0; }
+input.amount:not([type=radio]) { min-height: 44px; font-size: 2rem; font-weight: 700; border-width: 0 0 2px; border-radius: 0; background: none; padding: 0; }
 .segmented { display: flex; background: var(--track); border-radius: 10px; padding: 3px; }
 .segmented label { flex: 1; position: relative; }
 .segmented input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
