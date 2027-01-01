@@ -10,6 +10,7 @@ import { EVERY, repeatTxnId } from '../domain/repeats.js';
 import { isDate, addDays } from '../domain/dates.js';
 import { friendsPart, shareOut } from '../domain/split.js';
 import { openSplit } from './split.js';
+import { openCategory } from './manage.js';
 
 const TYPES = [['income', 'Income'], ['expense', 'Expense'], ['transfer', 'Transfer'], ['refund', 'Refund']];
 const KEYS = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '.', '0', 'erase', '+'];
@@ -22,7 +23,7 @@ const templateOf = (rec) => Object.fromEntries(TEMPLATE_KEYS.filter((k) => rec[k
  * A fresh entry steps through amount, category and account; afterwards each can be tapped to change.
  */
 export function openTxn(existing, preset = {}) {
-  const m = model();
+  let m = model();
   if (!m.accounts.length && !m.cards.length) { toast('Add a card or an account first.'); return; }
   const last = store.meta;
   const isAccount = (id) => m.accounts.some((a) => a.id === id);
@@ -169,9 +170,14 @@ export function openTxn(existing, preset = {}) {
     if (!panel) { dock.replaceChildren(); return; }
     const [name, make] = PANELS[panel];
     const scroll = dock.querySelector('.dock-body')?.scrollTop || 0;
-    dock.replaceChildren(...(name === null ? [] : [h('div', { class: 'between dock-head' }, h('strong', {}, name || accountLabel()), button('Close', () => { steps = false; show(null); }, 'quiet'))]), h('div', { class: 'dock-body' }, [make()].flat().filter(Boolean)));
+    dock.replaceChildren(...(name === null ? [] : [h('div', { class: 'between dock-head' }, h('strong', { class: 'grow' }, name || accountLabel()), panel === 'category' && button('New category', addCategory, 'quiet'), button('Close', () => { steps = false; show(null); }, 'quiet'))]), h('div', { class: 'dock-body' }, [make()].flat().filter(Boolean)));
     dock.querySelector('.dock-body').scrollTop = dock.dataset.panel === panel ? scroll : 0;
     dock.dataset.panel = panel;
+  }
+
+  /** Makes a category without losing the entry, then selects it. */
+  function addCategory() {
+    openCategory(null, { wanted: kind(), onDone: (id) => { m = model(); cat[kind()] = id; touched(); next('category'); } });
   }
 
   function editSplit() {

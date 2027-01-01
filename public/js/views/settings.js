@@ -1,8 +1,9 @@
-import { h, icon, section, button, sheet, ask, toast, attempt } from '../ui.js';
+import { h, icon, tile, miniCard, section, button, sheet, ask, toast, attempt } from '../ui.js';
 import { model, store, addDueEntries } from '../model.js';
 import { serialize, parseBackup, mergeStates } from '../backup.js';
 import { showDate, today } from '../domain/dates.js';
 import { openCard } from './cards.js';
+import { presetById } from '../presets.js';
 
 async function saveFile(text, name) {
   const file = new File([text], name, { type: 'application/json' });
@@ -43,22 +44,24 @@ async function importFile(file) {
 }
 const undo = () => { if (attempt(() => store.undoImport())) toast('Import undone'); };
 
-const link = (href, text, detail) => h('li', {}, h('a', { class: 'item', href }, h('span', { class: 'grow' }, h('strong', {}, text), detail && h('small', {}, detail)), icon('right')));
+const inside = (look, text, detail) => [tile(look), h('span', { class: 'grow' }, text, detail && h('small', {}, detail))];
+const link = (look, href, text, detail) => h('li', {}, h('a', { class: 'item', href }, inside(look, text, detail), icon('right')));
+const act = (look, text, onclick, cls = '') => h('li', {}, h('button', { type: 'button', class: `item ${cls}`, onclick }, inside(look, text)));
+const group = (rows, note) => h('section', {}, h('ul', { class: 'list' }, rows), note && h('p', { class: 'hint inset' }, note));
 
 export function more() {
   const m = model();
   const last = store.meta.lastBackupAt;
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => { if (file.files[0]) importFile(file.files[0]); file.value = ''; } });
   return [
-    h('ul', { class: 'list' }, link('#categories', 'Categories', 'Add, rename, reorder or hide'), link('#favourites', 'Favourites', m.favourites.length ? `${m.favourites.length} saved` : 'Entries you make often'), link('#repeats', 'Repeating entries', m.repeats.length ? `${m.repeats.length} active` : 'Bills, salary and subscriptions')),
-    section('Backup', null, h('p', {}, last ? `Last backed up ${showDate(today(new Date(last)))}.` : 'Not backed up yet.'),
-      h('p', { class: 'muted' }, 'Your data is stored only on this device. Removing the app or clearing website data deletes it. Backup files aren’t encrypted, so keep them somewhere private.'),
-      h('div', { class: 'row' }, button('Export backup', exportBackup, 'primary'), button('Import backup', () => file.click()), store.canUndo && button('Undo last import', async () => { if (await ask('Undo the last import?', 'This goes back to the data from before the import. Entries added since then are lost.', 'Undo import')) undo(); }), file)),
+    group([link(['other', 'orange'], '#categories', 'Categories', 'Add your own, or change icons and colours'), link(['star', 'brown'], '#favourites', 'Favourites', m.favourites.length ? `${m.favourites.length} saved` : 'Entries you make often'), link(['subscriptions', 'purple'], '#repeats', 'Repeating entries', m.repeats.length ? `${m.repeats.length} active` : 'Bills, salary and subscriptions')]),
+    section('Backup', null, h('ul', { class: 'list' }, act(['export', 'blue'], 'Export backup', exportBackup), act(['import', 'blue'], 'Import backup', () => file.click()),
+      store.canUndo && act(['subscriptions', 'grey'], 'Undo last import', async () => { if (await ask('Undo the last import?', 'This goes back to the data from before the import. Entries added since then are lost.', 'Undo import')) undo(); })),
+    h('p', { class: 'hint inset' }, `${last ? `Last backed up ${showDate(today(new Date(last)))}.` : 'Not backed up yet.'} Your data is stored only on this device. Removing the app or clearing website data deletes it. Backup files aren’t encrypted, so keep them somewhere private.`), file),
     store.hasDamaged && section('Unreadable data', null, h('p', { class: 'muted' }, 'Some saved data couldn’t be read, so it was set aside. Save a copy in case it can be recovered. Erase all data also deletes it.'), button('Save copy', exportDamaged)),
-    section('Use on another device', null, h('ol', { class: 'notes' }, h('li', {}, 'Set up your cards and accounts on one device only.'), h('li', {}, 'Export a backup and import it on the other device.'), h('li', {}, 'To combine new entries later, export from one and choose Merge on the other.'))),
-    section('Card rules', null, m.cards.length ? h('ul', { class: 'list' }, m.cards.map((c) => h('li', { class: 'item' }, h('strong', { class: 'grow' }, c.name), button('Edit', () => openCard(c), 'small')))) : h('p', { class: 'muted' }, 'Add a card to edit its rules.')),
-    section('Erase', null, h('p', { class: 'muted' }, 'Deletes everything on this device, including the undo copy. Backup files you’ve saved aren’t affected.'),
-      button('Erase all data', async () => { if (await ask('Erase all data?', 'This can’t be undone. Export a backup first if you might need this data.', 'Erase everything') && attempt(() => store.erase())) toast('All data erased'); }, 'danger')),
+    m.cards.length > 0 && section('Card details and miles rules', null, h('ul', { class: 'list' }, m.cards.map((c) => h('li', {}, h('button', { type: 'button', class: 'item', onclick: () => openCard(c) }, miniCard(presetById(c.presetId).color), h('span', { class: 'grow' }, c.name), icon('right')))))),
+    section('Use on another device', null, h('div', { class: 'panel' }, h('ol', { class: 'notes' }, h('li', {}, 'Set up your cards and accounts on one device only.'), h('li', {}, 'Export a backup and import it on the other device.'), h('li', {}, 'To combine new entries later, export from one and choose Merge on the other.')))),
+    group([act(['trash', 'red'], 'Erase all data', async () => { if (await ask('Erase all data?', 'This can’t be undone. Export a backup first if you might need this data.', 'Erase everything') && attempt(() => store.erase())) toast('All data erased'); }, 'warn')], 'Deletes everything on this device, including the undo copy. Backup files you’ve saved aren’t affected.'),
   ];
 }
 export const exportDamaged = () => saveFile(store.damagedText(), 'miles-damaged-data.txt');

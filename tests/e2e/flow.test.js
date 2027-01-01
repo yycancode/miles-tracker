@@ -84,7 +84,7 @@ test('fast entry: keypad sums, steps, own categories, suggestions, favourites an
     if (!top().querySelector('.sum').textContent.includes('18.50')) throw Error('Sum: ' + top().querySelector('.sum').textContent);
     btn('Done').click(); choose('Kopi'); choose('UOB PRVI'); set('Merchant', 'Ya Kun'); btn('Save').click(); await tick();`);
   assert.match(await app.go('transactions'), /Ya Kun\s+Kopi · UOB PRVI Miles\s+S\$18\.50/);
-  assert.match(await app.go('stats'), /100%\s+Dining\s+S\$18\.50/);
+  assert.match(await app.go('stats'), /Dining\s+100%\s+S\$18\.50/);
   assert.match(await app.go('category/dining'), /Kopi\s+S\$18\.50/);
   // A suggestion fills in the category and card; then save it as a favourite that repeats monthly.
   await app.run(`const d = await import('/js/domain/dates.js');
@@ -115,7 +115,7 @@ test('split a dinner, get reminded, record a repayment and write off the rest', 
   await app.run(`pick('Split with'); await tick(); for (const n of ['Ben', 'Siti', 'Wei']) { set(top().querySelector('.add-row input'), n); btn('Add').click(); } btn('Done').click(); await tick();
     if (!top().textContent.includes('Your share S$30.00')) throw Error(top().textContent); btn('Save').click(); await tick();`);
   assert.match(await app.go('transactions'), /Your share of S\$120\.00\s+S\$30\.00\s+480 miles/);
-  assert.match(await app.go('stats'), /Dining\s+S\$30\.00/);
+  assert.match(await app.go('stats'), /Dining\s+100%\s+S\$30\.00/);
   assert.match(await app.go('accounts'), /Owed to me\s+S\$90\.00\s+Ben\s+Ask on [^\n]+\s+S\$30\.00\s+owes you/);
   const ben = await app.run(`return JSON.parse(localStorage['mmt.data']).accounts.find((a) => a.name === 'Ben').id`);
   const page = () => app.go(`account/${ben}`);
@@ -134,7 +134,7 @@ test('split a dinner, get reminded, record a repayment and write off the rest', 
   await app.run(`btn('Write off').click(); await tick(); btn('Save').click(); await tick();`);
   assert.match(await page(), /Settled\s+S\$0\.00/);
   const stats = await app.go('stats');
-  assert.match(stats, /Expenses S\$50\.00/); assert.match(stats, /Income S\$0\.00/);
+  assert.match(stats, /Expenses\s+S\$50\.00/); assert.match(stats, /Income\s+S\$0\.00/);
   // A friend pays for you, then you pay them back.
   await page();
   await app.run(`btn('They paid for me').click(); await tick(); set(top().querySelector('.amount'), '15'); btn('Save').click(); await tick();`);

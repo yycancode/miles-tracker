@@ -51,7 +51,7 @@ export function computeMiles(card, txns) {
   };
 
   const list = txns
-    .filter((t) => t.accountId === card.id && (t.type === 'expense' || t.type === 'refund'))
+    .filter((t) => t.accountId === card.id && !t.history && (t.type === 'expense' || t.type === 'refund'))
     .sort((a, b) => cmp(capDate(a), capDate(b)) || cmp(a.date, b.date) || (a.createdAt - b.createdAt) || cmp(a.id, b.id));
 
   for (const t of list) {

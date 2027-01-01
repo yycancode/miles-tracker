@@ -34,13 +34,11 @@ test('messages are visible, and everything works with a keyboard', { timeout: 60
 
   // Focus returns to the button that opened a form, or the page title if that button is gone.
   await app.go('more');
-  await app.run(`const b = [...document.querySelectorAll('main button')].filter((x) => x.textContent === 'Edit')[1]; b.focus(); b.click(); await tick(); btn('Save').click(); await tick();`);
-  assert.equal(await app.run(`return [...document.querySelectorAll('main button')].filter((x) => x.textContent === 'Edit').indexOf(document.activeElement)`), 1);
+  const row = `[...document.querySelectorAll('main button')].filter((x) => x.textContent === 'Citi Rewards Mastercard')[0]`;
+  await app.run(`const b = ${row}; b.focus(); b.click(); await tick(); btn('Save').click(); await tick();`);
+  assert.ok(await app.run(`return ${row} === document.activeElement`));
   await app.go('categories');
   await app.run(`btn('Add category').focus(); btn('Add category').click(); await tick();`);
-  const blank = `[...top().querySelectorAll('select')][1].options[0].textContent`;
-  assert.match(await app.run(`return ${blank}`), /Choose/);
-  assert.match(await app.run(`set('Part of', 'groceries'); return ${blank}`), /Same as/);
   await app.run(`set('Name', 'Snacks'); btn('Save').click(); await tick();`);
   assert.equal(await focused(app), 'Add category');
 

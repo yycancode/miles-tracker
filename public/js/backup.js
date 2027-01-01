@@ -41,7 +41,7 @@ const split = (t) => (x) => ['expense', 'refund'].includes(t.type) && shape({ mo
   && new Set(x.people.map((p) => p.id)).size === x.people.length && x.people.reduce((n, p) => n + p.cents, 0) <= t.amountCents;
 
 const SPECS = {
-  accounts: shape({ name: str, kind: oneOf('person', ...ACCOUNT_KINDS.map(([k]) => k)), openingCents: cents, chaseOn: opt(isDate) }),
+  accounts: shape({ name: str, kind: oneOf('person', ...ACCOUNT_KINDS.map(([k]) => k)), openingCents: cents, chaseOn: opt(isDate), closed: opt((v) => typeof v === 'boolean') }),
   cards: (c) => (c.payOn !== 'custom' || day(c.payDay)) && shape({ name: str, presetId: id, last4: opt((v) => /^\d{0,4}$/.test(v)), statementDay: day,
     dueMode: oneOf('days', 'fixed'), dueValue: (v) => Number.isInteger(v) && v >= 1 && v <= 60,
     payOn: opt(oneOf('statement', 'due', 'custom')), payDay: (v) => opt(day)(v), payFromId: opt(id),
@@ -53,7 +53,7 @@ const SPECS = {
     statementId: opt(id), merchant: opt(str), note: opt((x) => str(x, 2000)), createdAt: Number.isFinite,
     category: ['expense', 'refund'].includes(v.type) ? id : opt(id), method: opt(method),
     foreign: opt((x) => typeof x === 'boolean'), milesMode: opt(oneOf('auto', 'bonus', 'base', 'none', 'exact')),
-    milesExact: opt(num), split: opt(split(v)),
+    milesExact: opt(num), history: opt((x) => typeof x === 'boolean'), split: opt(split(v)),
   })(v),
   statements: shape({ cardId: id, closeDate: isDate, statementDay: (v) => opt(day)(v), billedCents: opt(cents) }),
   budgets: shape({ category: (v) => id(v), limitCents: (v) => cents(v) && v >= 0 }),
@@ -61,7 +61,7 @@ const SPECS = {
 const template = (v) => SPECS.txns({ ...v, date: '2000-01-01', createdAt: 0 });
 Object.assign(SPECS, {
   categories: shape({ name: (v) => str(v, 60) && v.length > 0, kind: oneOf('expense', 'income'), parentId: opt(id), milesType: opt(category),
-    order: Number.isFinite, hidden: opt((v) => typeof v === 'boolean') }),
+    order: Number.isFinite, icon: opt((v) => str(v, 40)), tone: opt((v) => str(v, 40)), hidden: opt((v) => typeof v === 'boolean') }),
   // A favourite may leave the amount out, to be typed each time.
   favourites: shape({ name: (v) => str(v, 100) && v.length > 0, template: (v) => v && typeof v === 'object' && template({ ...v, amountCents: v.amountCents ?? 1 }) }),
   // Its entries' ids add a prefix and date to this one.

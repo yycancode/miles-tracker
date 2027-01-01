@@ -1,5 +1,6 @@
-import { h, sheet, field, moneyInput, bar, button } from '../ui.js';
+import { h, tile, sheet, field, moneyInput, bar, button } from '../ui.js';
 import { model, store } from '../model.js';
+import { categoryLook } from '../icons.js';
 import { money, parseCents, centsInput } from '../domain/money.js';
 import { monthSpend } from '../domain/ledger.js';
 
@@ -12,7 +13,7 @@ export function budget(month) {
     .filter((c) => c.spent || limits.has(c.id)).sort((a, b) => limits.has(b.id) - limits.has(a.id) || b.spent - a.spent)];
   return [h('div', { class: 'budget' }, rows.map((r) => {
     const limit = limits.get(r.id);
-    return h('div', { class: r.id === '_total' ? 'budget-row total' : 'budget-row' }, h('div', { class: 'between' }, h('strong', {}, r.name), h('span', { class: 'num' }, limit ? `${money(r.spent)} of ${money(limit)}` : money(r.spent))),
+    return h('div', { class: r.id === '_total' ? 'budget-row total' : 'budget-row' }, h('div', { class: 'between' }, h('span', { class: 'named' }, r.id !== '_total' && tile(categoryLook(r.id, m.book), 'small'), h('strong', {}, r.name)), h('span', { class: 'num' }, limit ? `${money(r.spent)} of ${money(limit)}` : money(r.spent))),
       limit ? [bar(r.spent / limit, `${r.name} budget used`, r.spent > limit ? 'over' : ''), h('p', { class: r.spent > limit ? 'warn' : 'muted' }, r.spent > limit ? `${money(r.spent - limit)} over` : `${money(limit - r.spent)} left`)] : null);
   })), button('Set budgets', () => openBudgets(limits, m.book), 'primary')];
 }

@@ -9,8 +9,8 @@ import { dayGroups, title } from './shared.js';
 const link = (p) => `#account/${encodeURIComponent(p.id)}`;
 const save = ({ balance, ...p }, changes) => store.put('accounts', { ...p, ...changes });
 
-export const personRow = (p) => h('li', {}, h('a', { class: 'item', href: link(p) }, h('span', { class: 'grow' }, p.name, p.balance > 0 && p.chaseOn && h('small', {}, `Ask on ${showDay(p.chaseOn)}`)),
-  h('span', { class: 'right num' }, h('span', { class: p.balance > 0 ? 'in' : p.balance < 0 ? 'out' : 'muted' }, money(Math.abs(p.balance))), h('small', {}, p.balance > 0 ? 'owes you' : p.balance < 0 ? 'you owe' : 'settled'))));
+export const personRow = (p) => h('li', {}, h('a', { class: 'item', href: link(p) }, tile(['person', 'grey']), h('span', { class: 'grow' }, p.name, p.balance > 0 && p.chaseOn && h('small', {}, `Ask on ${showDay(p.chaseOn)}`)),
+  h('span', { class: 'right num' }, h('span', { class: p.balance > 0 ? 'in' : p.balance < 0 ? '' : 'muted' }, money(Math.abs(p.balance))), h('small', {}, p.balance > 0 ? 'owes you' : p.balance < 0 ? 'you owe' : 'settled'))));
 
 /** Friends whose reminder date has come, shown above your transactions. */
 export const chaseNotices = (m) => m.people.filter((p) => p.balance > 0 && p.chaseOn && p.chaseOn <= m.today)
@@ -33,8 +33,8 @@ export function personPage(p) {
   const own = m.accounts[0]?.id;
   const list = m.txns.filter((t) => personEffect(p.id, t));
   const open = p.balance > 0 ? outstanding(p.id, m.txns) : [];
-  return { title: p.name, back: 'accounts', body: [
-    h('div', { class: 'between balance' }, h('div', {}, h('p', { class: 'muted' }, p.balance > 0 ? 'Owes you' : p.balance < 0 ? 'You owe' : 'Settled'), h('p', { class: 'figure num' }, money(Math.abs(p.balance)))), button('Edit', () => openPerson(p))),
+  return { title: p.name, back: 'accounts', actions: [button('Edit', () => openPerson(p), 'quiet')], body: [
+    h('div', { class: 'net' }, h('p', { class: 'muted' }, p.balance > 0 ? 'Owes you' : p.balance < 0 ? 'You owe' : 'Settled'), h('p', { class: 'figure num' }, money(Math.abs(p.balance)))),
     h('div', { class: 'toolbar' },
       p.balance > 0 && [button('Remind', () => remind(p), 'primary'), button('Record repayment', () => openTxn(null, { type: 'transfer', accountId: p.id, toId: own, amountCents: p.balance })),
         button('Write off', () => openTxn(null, { type: 'expense', accountId: p.id, amountCents: p.balance, category: 'other', merchant: `Not repaid by ${p.name}`.slice(0, 100) }))],

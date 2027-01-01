@@ -115,3 +115,18 @@ test('text has enough contrast in light and dark', { timeout: 60000 }, () => wit
     await app.run(`btn('Cancel').click(); await tick();`);
   }
 }));
+
+test('a category can be added while adding an entry, without losing it', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app);
+  await app.run(`document.getElementById('add').click(); await tick(); for (const k of ['9', '.', '5']) btn(k).click(); btn('Done').click(); await tick(); btn('New category').click(); await tick();
+    set('Name', 'Pet food'); if (ctl('Counts for miles').value !== 'dining') throw Error('guess: ' + ctl('Counts for miles').value);
+    set('Counts for miles', 'shopping'); top().querySelector('[name=icon][value=pet]').click(); top().querySelector('[name=tone][value=teal]').click(); btn('Save').click(); await tick();`);
+  assert.deepEqual(await app.run(`return [top().querySelector('.amount').value, top().querySelector('[data-panel=category] .name').textContent, top().querySelector('[data-panel=category] .tile').classList.contains('tone-teal'), top().querySelector('[data-panel=account]').getAttribute('aria-expanded')]`), ['9.5', 'Pet food', true, 'true']);
+  await app.run(`btn('Save').click(); await tick();`);
+  assert.match(await app.go('transactions'), /Pet food\s+UOB Preferred Visa\s+S\$9\.50/);
+  await app.reload();
+  assert.deepEqual(await app.run(`const c = JSON.parse(localStorage['mmt.data']).categories.find((x) => x.name === 'Pet food'); return [c.icon, c.tone, c.milesType]`), ['pet', 'teal', 'shopping']);
+  // It shows in Stats with the same colour.
+  await app.go('stats'); assert.ok(await app.run(`return !!document.querySelector('.pie .tone-teal') && !!document.querySelector('.breakdown .tile.tone-teal')`));
+  assert.deepEqual(app.errors, []);
+}));

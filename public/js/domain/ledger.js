@@ -5,8 +5,10 @@ import { friendsPart } from './split.js';
 
 export const alive = (list) => list.filter((r) => !r.deleted);
 
-/** How one entry changes an account's or card's balance. */
-export function effect(id, t) {
+/** How one entry changes an account's or card's balance. Imported history doesn't: today's balances already include it. */
+export const effect = (id, t) => (t.history ? 0 : moved(id, t));
+/** The same, but also for history, to show what an entry did. */
+export function moved(id, t) {
   let n = 0;
   if (t.accountId === id) n += t.type === 'expense' || t.type === 'transfer' ? -t.amountCents : t.amountCents; // adjustments are signed
   if (t.type === 'transfer' && t.toId === id) n += t.amountCents;
@@ -21,7 +23,8 @@ export const charge = (t) => billed(t) - Math.sign(billed(t)) * friendsPart(t);
 export const statementId = (cardId, close) => `stmt:${cardId}:${close}`;
 
 /** Statements for a card, newest first. Payments not tied to a statement clear the oldest first. */
-export function cardStatements(card, txns, records, today) {
+export function cardStatements(card, all, records, today) {
+  const txns = all.filter((t) => !t.history);
   const map = new Map();
   const at = (close) => {
     if (!map.has(close)) {
@@ -93,7 +96,7 @@ export function billsToPay(cards) {
 export function cardOwed(card, txns, statements) {
   let n = 0;
   for (const s of statements) n += s.amountCents;
-  for (const t of txns) if (t.type === 'transfer' && t.toId === card.id) n -= t.amountCents;
+  for (const t of txns) if (t.type === 'transfer' && t.toId === card.id && !t.history) n -= t.amountCents;
   return n;
 }
 

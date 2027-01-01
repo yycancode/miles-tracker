@@ -25,3 +25,11 @@ export function categoryBook(list) {
     children: (id, hidden = false) => live.filter((c) => c.parentId === id && (hidden || !c.hidden)),
   };
 }
+
+const WORDS = [['delivery', /deliver|foodpanda|deliveroo|grabfood/], ['groceries', /grocer|supermarket|fairprice|market/], ['dining', /food|dining|restaurant|meal|lunch|dinner|breakfast|snack|drink|coffee|kopi|cafe|tea\b|bar\b|eat/],
+  ['fashion', /cloth|apparel|fashion|shoe|department/], ['subscriptions', /subscri|netflix|spotify|stream/], ['entertainment', /entertain|movie|cinema|game|hobb|concert|leisure|culture|social/], ['transit', /\bmrt\b|\bbus\b|transit|public transport|train/],
+  ['petrol', /petrol|fuel|\bgas\b/], ['ride', /taxi|grab|gojek|ride|transport|\bcar\b|parking/], ['travel', /travel|flight|hotel|holiday|trip|vacation/], ['telco', /phone|mobile|internet|broadband|telco/],
+  ['hospital', /hospital/], ['insurance', /insur/], ['health', /health|medic|doctor|dent|pharm|clinic|gym|fitness/], ['utilities', /utilit|electric|water bill/], ['education', /educat|school|tuition|course|book/],
+  ['government', /\btax|government|\bfine/], ['rent', /\brent/], ['donations', /donat|charit/], ['topup', /top.?up/], ['home', /home|house|household|furnitur/], ['shopping', /shop|gift|beauty|electronic|present/]];
+/** The closest spending type for a category name, or "other". Only a starting point, which can be changed. */
+export const guessType = (name) => WORDS.find(([, re]) => re.test(name.toLowerCase()))?.[0] || 'other';

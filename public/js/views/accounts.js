@@ -1,6 +1,7 @@
-import { h, sheet, field, input, moneyInput, select, button, empty, ask, attempt, toast, section } from '../ui.js';
+import { h, icon, tile, miniCard, sheet, field, input, moneyInput, select, button, empty, ask, attempt, toast, section } from '../ui.js';
 import { model, store, newId } from '../model.js';
-import { ACCOUNT_KINDS } from '../presets.js';
+import { ACCOUNT_KINDS, presetById } from '../presets.js';
+import { kindLook } from '../icons.js';
 import { money, parseCents, centsInput } from '../domain/money.js';
 import { monthOf } from '../domain/dates.js';
 import { billsToPay, effect } from '../domain/ledger.js';
@@ -17,17 +18,19 @@ export function accounts() {
   const assets = m.accounts.filter((a) => a.kind !== 'loan').reduce((n, a) => n + a.balance, owedToMe);
   const debts = m.accounts.filter((a) => a.kind === 'loan').reduce((n, a) => n - a.balance, 0) + m.cards.reduce((n, c) => n + c.owed, iOwe);
   const bills = billsToPay(m.cards);
-  const row = (a) => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(a.id)}` }, h('span', { class: 'grow' }, a.name), h('span', { class: `num ${a.balance < 0 ? 'out' : ''}` }, money(a.balance))));
-  const groups = ACCOUNT_KINDS.map(([kind, name]) => ({ name, list: m.accounts.filter((a) => a.kind === kind) })).filter((g) => g.list.length);
-  const cards = m.cards.map((c) => ({ c, payable: c.statements.filter((s) => !s.open).reduce((n, s) => n + s.remainingCents, 0) }));
-  return [totals([['Assets', assets, 'in'], ['Liabilities', debts, 'out'], ['Total', assets - debts]]),
+  const link = (x, picture, detail, cents) => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(x.id)}` }, picture, h('span', { class: 'grow' }, x.name, detail), h('span', { class: 'num' }, money(cents)), icon('right')));
+  const groups = ACCOUNT_KINDS.map(([kind, name]) => ({ kind, name, list: m.accounts.filter((a) => a.kind === kind) })).filter((g) => g.list.length);
+  const group = (name, cents, rows) => h('section', { class: 'group' }, h('header', { class: 'between' }, h('h2', {}, name), h('span', { class: 'num' }, money(cents))), h('ul', { class: 'list' }, rows));
+  /** What's due on a card's closed statements. Red only once it's late. */
+  const due = (c) => { const shut = c.statements.filter((s) => !s.open && s.remainingCents > 0); const n = shut.reduce((x, s) => x + s.remainingCents, 0); return n > 0 && h('small', { class: shut.some((s) => s.status === 'overdue') ? 'warn' : '' }, `${money(n)} ${shut.some((s) => s.status === 'overdue') ? 'overdue' : 'to pay'}`); };
+  return [h('div', { class: 'net' }, h('p', { class: 'muted' }, 'Net total'), h('p', { class: 'figure num' }, money(assets - debts)), h('dl', { class: 'pair' }, h('div', {}, h('dt', {}, 'You have'), h('dd', { class: 'num' }, money(assets))), h('div', {}, h('dt', {}, 'You owe'), h('dd', { class: 'num' }, money(debts))))),
     bills.ready.length > 0 && section('Ready to pay', null, h('ul', { class: 'list' }, bills.ready.map((b) => billRow(b, m.today)))),
-    h('div', { class: 'groups' }, m.people.length > 0 && h('section', { class: 'group' }, h('header', { class: 'between' }, h('h2', {}, 'Owed to me'), h('span', { class: 'num' }, money(owedToMe))), h('ul', { class: 'list' }, m.people.map(personRow))),
-      groups.map((g) => h('section', { class: 'group' }, h('header', { class: 'between' }, h('h2', {}, g.name), h('span', { class: 'num' }, money(g.list.reduce((n, a) => n + a.balance, 0)))), h('ul', { class: 'list' }, g.list.map(row)))),
-      cards.length > 0 && h('section', { class: 'group' }, h('header', { class: 'card-cols' }, h('h2', {}, 'Cards'), h('span', {}, 'To pay'), h('span', {}, 'Total owed')),
-        h('ul', { class: 'list' }, cards.map(({ c, payable }) => h('li', {}, h('a', { class: 'item card-cols', href: `#account/${encodeURIComponent(c.id)}` }, h('span', {}, c.name), h('span', { class: `num ${payable ? 'out' : 'muted'}` }, money(payable)), h('span', { class: `num ${c.owed ? 'out' : 'muted'}` }, money(c.owed)))))))),
-    h('div', { class: 'toolbar' }, button('Add account', () => openAccount()), button('Add card', () => openCard()), button('Add friend', () => openPerson()), m.accounts.length > 0 && button('Transfer', () => openTxn(null, { type: 'transfer' }))),
-    bills.upcoming.length > 0 && section('Coming up', null, h('ul', { class: 'list' }, bills.upcoming.map((b) => billRow(b, m.today))))];
+    h('div', { class: 'groups' },
+      m.cards.length > 0 && group('Cards, total owed', m.cards.reduce((n, c) => n + c.owed, 0), m.cards.map((c) => link(c, miniCard(presetById(c.presetId).color), due(c), c.owed))),
+      groups.map((g) => group(g.name, g.list.reduce((n, a) => n + a.balance, 0), g.list.map((a) => link(a, tile(kindLook(g.kind)), null, a.balance)))),
+      m.people.length > 0 && group('Owed to me', owedToMe, m.people.map(personRow))),
+    bills.upcoming.length > 0 && section('Coming up', null, h('ul', { class: 'list' }, bills.upcoming.map((b) => billRow(b, m.today)))),
+    h('div', { class: 'toolbar' }, m.accounts.length > 0 && button('Transfer', () => openTxn(null, { type: 'transfer' })), button('Add account', () => openAccount()), button('Add card', () => openCard()), button('Add friend', () => openPerson()))];
 }
 
 /** One account: its balance, and how each entry this month changed it. */
@@ -41,8 +44,8 @@ export function account(redraw, id) {
   const list = m.txns.filter((t) => monthOf(t.date) === period.value && (t.accountId === id || t.toId === id));
   const changes = list.map((t) => effect(id, t));
   const up = changes.filter((n) => n > 0).reduce((a, b) => a + b, 0); const down = -changes.filter((n) => n < 0).reduce((a, b) => a + b, 0);
-  return { title: acc.name, back: 'accounts', body: [
-    h('div', { class: 'between balance' }, h('div', {}, h('p', { class: 'muted' }, acc.kind === 'loan' ? 'Owed' : 'Balance'), h('p', { class: 'figure num' }, money(acc.kind === 'loan' ? -acc.balance : acc.balance))), button('Edit', () => openAccount(acc))),
+  return { title: acc.name, back: 'accounts', actions: [button('Edit', () => openAccount(acc), 'quiet')], body: [
+    h('div', { class: 'net' }, h('p', { class: 'muted' }, acc.kind === 'loan' ? 'Owed' : 'Balance'), h('p', { class: 'figure num' }, money(acc.kind === 'loan' ? -acc.balance : acc.balance))),
     swipe(h('div', { class: 'ledger' }, monthNav(redraw), totals([['Money in', up, 'in'], ['Money out', down, 'out'], ['Change', up - down]]),
       list.length ? dayGroups(list, m, { forId: id }) : h('p', { class: 'muted' }, 'Nothing recorded this month.')), redraw)] };
 }
