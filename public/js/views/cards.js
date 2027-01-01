@@ -1,4 +1,4 @@
-import { h, sheet, field, input, moneyInput, select, checks, button, empty, ask, attempt, toast } from '../ui.js';
+import { h, icon, sheet, field, input, moneyInput, select, checks, button, empty, ask, attempt, toast } from '../ui.js';
 import { model, store, newId } from '../model.js';
 import { PRESETS, CATEGORIES, METHODS, presetById, presetRules, LAST_CHECKED } from '../presets.js';
 import { money, count, parseCents, centsInput } from '../domain/money.js';
@@ -12,8 +12,9 @@ const STATUS = { open: 'In progress', upcoming: 'Coming up', ready: 'Ready to pa
 
 export function miles() {
   const m = model();
-  if (!m.cards.length) return empty('No cards yet. Add one to track its miles, caps and due dates.', button('Add card', () => openCard(), 'primary'));
-  return [h('div', { class: 'hero' }, h('p', {}, 'Estimated miles'), h('p', { class: 'big num' }, count(m.cards.reduce((n, c) => n + c.miles, 0)))),
+  const find = h('a', { class: 'notice', href: '#finder' }, h('span', {}, h('strong', {}, 'Miles finder'), h('small', {}, 'Extra miles from Pelago, Kris+, HeyMax and more')), icon('right'));
+  if (!m.cards.length) return [empty('No cards yet. Add one to track its miles, caps and due dates.', button('Add card', () => openCard(), 'primary')), find];
+  return [h('div', { class: 'hero' }, h('p', {}, 'Estimated miles'), h('p', { class: 'big num' }, count(m.cards.reduce((n, c) => n + c.miles, 0)))), find,
     h('div', { class: 'card-grid' }, m.cards.map(cardPanel)), h('div', { class: 'toolbar' }, button('Add card', () => openCard()))];
 }
 

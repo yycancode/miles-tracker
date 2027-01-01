@@ -144,3 +144,16 @@ test('split a dinner, get reminded, record a repayment and write off the rest', 
   await app.reload(); assert.match(await app.go('accounts'), /Siti/);
   assert.deepEqual(app.errors, []);
 }));
+
+test('miles finder adds place and card miles, and records the purchase', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app);
+  await app.go('miles');
+  await app.run(`document.querySelector('a[href="#finder"]').click(); await tick();`);
+  // A typed rate keeps this test independent of promotions that end.
+  const text = await app.run(`set('Where', 'pelago:kris'); set('Amount', '100'); set('Miles per', '5'); return text()`);
+  assert.match(text, /KrisFlyer miles\s+500/); assert.match(text, /Estimated total\s+6[0-9]{2}/);
+  await app.run(`btn('Record this purchase').click(); await tick(); btn('Save').click(); await tick();`);
+  assert.match(await app.go('transactions'), /Flights & hotels\s+Pelago\s+UOB PRVI Miles\s+S\$100\.00/);
+  assert.match(await app.run(`location.hash = 'finder'; await tick(); set('Where', 'heymax:voucher'); return text()`), /Max Miles\s+100/);
+  assert.deepEqual(app.errors, []);
+}));

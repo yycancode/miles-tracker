@@ -30,6 +30,9 @@ Miles are estimates. Banks decide by merchant code, which the app can't see. The
 
 Updating a preset doesn't change cards already added. To apply it, edit the card and choose its card type again.
 
+## Miles finder
+Miles > Miles finder lists places that give extra miles, such as Pelago, Kris+ and HeyMax, and adds them to what your cards earn. Rates are in `public/js/places.js` with sources and the date checked. They don't update by themselves, but promotions hide after their last day.
+
 ## Development
 Needs Node 22 or newer. There is nothing to install.
 

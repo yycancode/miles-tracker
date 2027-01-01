@@ -14,6 +14,7 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 ## Structure
 - `public/js/domain/`: money, dates, statements, miles and balances. Pure functions, no page or storage access.
 - `public/js/presets.js`: card rules, categories and payment methods.
+- `public/js/places.js`: miles finder content, with sources and end dates for promotions.
 - `public/js/store.js`, `backup.js`: saving, validation, export and merge.
 - `public/js/model.js`: works out everything the screens show.
 - `public/js/ui.js`, `views/`: shared controls and one file per screen.
@@ -29,7 +30,7 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 - Insert text with `h()`, never `innerHTML`. Keep the security policy in `_headers` strict.
 
 ## Card rules
-Banks change terms often. Before editing a preset, check a current source, add its link, update `LAST_CHECKED`, and add a worked example to `tests/miles.test.js`. Say when a source doesn't state something; don't guess. Presets are copied into a card when it's added, so edits don't reach existing cards.
+Banks change terms often. Before editing a preset, check a current source, add its link, update `LAST_CHECKED`, and add a worked example to `tests/miles.test.js`. Say when a source doesn't state something; don't guess. The same goes for `places.js`: update each place's `checked` date, and use no referral links. Presets are copied into a card when it's added, so edits don't reach existing cards.
 
 ## Interface
 - Design for iPhone first, then iPad and Mac, in light and dark.

@@ -7,11 +7,12 @@ import { accounts, account } from './views/accounts.js';
 import { miles } from './views/cards.js';
 import { more, exportDamaged } from './views/settings.js';
 import { categories, favourites, repeats } from './views/manage.js';
+import { finder } from './views/finder.js';
 import { openTxn } from './views/txn-form.js';
 
 const TABS = { transactions: ['Transactions', transactions], stats: ['Stats', stats], accounts: ['Accounts', accounts], miles: ['Miles', miles], more: ['More', more] };
 /** Screens reached from a tab. Each names the tab it belongs to. */
-const PAGES = { account, category, categories, favourites, repeats };
+const PAGES = { account, category, categories, favourites, repeats, finder };
 // Links from before the redesign, kept for bookmarks.
 const MOVED = { home: 'transactions', expenses: 'transactions', cards: 'miles', budget: 'stats', settings: 'more' };
 const main = document.getElementById('main');

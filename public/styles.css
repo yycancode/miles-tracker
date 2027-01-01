@@ -163,3 +163,6 @@ dialog form > header > :first-child { justify-self: start; } dialog form > heade
 }
 .tick { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; } .tick input { flex: none; width: 22px; height: 22px; accent-color: var(--accent); }
 .split .item > input { flex: none; width: 96px; text-align: right; } .split .item > .weight { width: 52px; padding: 8px; text-align: center; } .add-row { display: flex; gap: 10px; } .add-row > :first-child { flex: 1; min-width: 0; } .notice > a { color: inherit; }
+.place { align-content: start; } .place > .btn { justify-self: start; } .rates > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); } .rates dt small { display: block; } .rates dd { flex: none; font-weight: 600; }
+.promo { padding: 10px 14px; border-radius: 10px; background: var(--soft); } .notice .icon { width: 18px; }
+.panel.stack { justify-items: stretch; } .calc { max-width: 640px; }
