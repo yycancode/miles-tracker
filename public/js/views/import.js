@@ -45,16 +45,16 @@ const picker = (text, redraw, cls) => {
 const entries = (n) => `${count(n)} ${n === 1 ? 'entry' : 'entries'}`;
 
 export function importPage(redraw) {
-  const page = (...body) => ({ title: 'Import entries', back: 'more', body });
-  if (!job) return page(h('div', { class: 'panel' }, h('h2', {}, 'Bring in your past spending'),
+  const page = (...body) => ({ title: 'Import Entries', back: 'more', body });
+  if (!job) return page(h('div', { class: 'panel' }, h('h2', {}, 'Bring In Your Past Spending'),
     h('p', {}, 'Choose a file exported from Money Manager, or any CSV or Excel file with one entry on each row. It’s read on this device and isn’t uploaded.'),
     h('ul', { class: 'notes' }, h('li', {}, 'Imported entries count in Transactions, Stats and budgets.'), h('li', {}, 'They don’t change your balances, card bills or miles.'), h('li', {}, 'Nothing is saved until you’ve checked it.')),
-    h('div', { class: 'row' }, picker('Choose file', redraw, 'primary'))),
+    h('div', { class: 'row' }, picker('Choose File', redraw, 'primary'))),
   h('p', { class: 'hint inset' }, 'Your accounts, cards and categories are made from the file. Export a backup first, in case you want to go back.'));
 
   const { table, cols } = job; const mine = job;
-  const again = h('div', { class: 'between file' }, h('strong', { class: 'grow' }, job.name), picker('Change file', redraw, 'small'));
-  const headings = [[-1, 'Not in this file'], ...Array.from({ length: Math.max(...table.slice(cols.row, cols.row + 20).map((r) => r.length)) }, (_, i) => [i, String(table[cols.row][i] || '').trim().slice(0, 40) || `Column ${i + 1}`])];
+  const again = h('div', { class: 'between file' }, h('strong', { class: 'grow' }, job.name), picker('Change File', redraw, 'small'));
+  const headings = [[-1, 'Not in This File'], ...Array.from({ length: Math.max(...table.slice(cols.row, cols.row + 20).map((r) => r.length)) }, (_, i) => [i, String(table[cols.row][i] || '').trim().slice(0, 40) || `Column ${i + 1}`])];
   const missing = ['date', 'account', 'amount'].filter((k) => cols[k] < 0);
   const columns = h('details', { open: missing.length > 0 || job.columnsOpen, ontoggle: (e) => { mine.columnsOpen = e.target.open; } }, h('summary', {}, 'Columns'), h('div', { class: 'form-group' }, FIELDS.map(([k, name]) =>
     row(name, null, select(headings, cols[k], { 'data-key': `col-${k}`, onchange: (e) => { job.cols = withColumn(cols, table, k, Number(e.target.value)); job.order = null; redraw(); } })))));
@@ -62,7 +62,7 @@ export function importPage(redraw) {
 
   const found = dateOrder(table, cols); const order = job.order || found;
   const dates = !found && section('How are dates written?', null, h('p', { class: 'muted' }, `The dates in this file, such as ${sampleDate(table, cols)}, could be read two ways.`),
-    radios('order', [['dmy', 'Day first'], ['mdy', 'Month first']], job.order, (v) => { job.order = v; redraw(); }, 'segmented', 'Date order'));
+    radios('order', [['dmy', 'Day First'], ['mdy', 'Month First']], job.order, (v) => { job.order = v; redraw(); }, 'segmented', 'Date order'));
   if (!order) return page(again, dates, columns);
 
   const m = model(); const read = job.read?.cols === cols && job.read.order === order ? job.read : (job.read = { cols, order, ...readEntries(table, cols, order) });
@@ -90,7 +90,7 @@ export function importPage(redraw) {
       mine.picked.accounts[g.key] = v; mine.bad.delete(g.key); if (kind) keep({ kind }, true); else redraw(); } })), details);
   };
   const categoryRow = ([id, g]) => row(g.name, `${entries(g.count)}${g.subs.size ? `, ${g.subs.size} ${g.subs.size === 1 ? 'subcategory' : 'subcategories'}` : ''}`,
-    select([['new', 'Add as new'], ...m.book.top(g.kind, true).flatMap((c) => [c, ...m.book.children(c.id, true)]).map((c) => [c.id, m.book.fullName(c.id)])], choices.categories[id], { 'data-key': `cat-${id}`, onchange: (e) => { job.picked.categories[id] = e.target.value; redraw(); } }));
+    select([['new', 'Add as New'], ...m.book.top(g.kind, true).flatMap((c) => [c, ...m.book.children(c.id, true)]).map((c) => [c.id, m.book.fullName(c.id)])], choices.categories[id], { 'data-key': `cat-${id}`, onchange: (e) => { job.picked.categories[id] = e.target.value; redraw(); } }));
   const categories = (kind, title) => { const list = [...names.categories].filter(([, g]) => g.kind === kind); return list.length > 0 && section(title, null, h('div', { class: 'form-group' }, list.map(categoryRow))); };
 
   const save = () => {
@@ -109,9 +109,9 @@ export function importPage(redraw) {
   };
   return page(again, dates,
     section('Accounts', null, h('p', { class: 'muted' }, 'Each one is added as new, with a type guessed from its name. Change any that are wrong. A closed account only keeps its name on old entries.'), h('div', { class: 'form-group' }, [...names.accounts.values()].map(accountRow))),
-    categories('expense', 'Expense categories'), categories('income', 'Income categories'),
-    section('Check before importing', null, h('dl', { class: 'form-group facts' }, [['New entries', count(out.added.length)], days.length && ['Dates', days[0] === days.at(-1) ? showDate(days[0]) : `${showDate(days[0])} to ${showDate(days.at(-1))}`], ['Income', money(f.income)], ['Expenses', money(f.spent)], moved && ['Transfers', count(moved)], out.already && ['Already imported, skipped', count(out.already)]].filter(Boolean).map(([k, v]) => h('div', { class: 'line' }, h('dt', {}, k), h('dd', { class: 'num' }, v))))),
-    out.duplicates.length > 0 && h('div', { class: 'form-group' }, h('label', { class: 'switch' }, h('span', {}, 'Include possible duplicates', h('small', {}, `${entries(out.duplicates.length)} with the same date, amount and account as one already here`)), h('input', { type: 'checkbox', checked: job.includeDuplicates, 'data-key': 'dupes', onchange: (e) => { job.includeDuplicates = e.target.checked; redraw(); } })),
+    categories('expense', 'Expense Categories'), categories('income', 'Income Categories'),
+    section('Check Before Importing', null, h('dl', { class: 'form-group facts' }, [['New Entries', count(out.added.length)], days.length && ['Dates', days[0] === days.at(-1) ? showDate(days[0]) : `${showDate(days[0])} to ${showDate(days.at(-1))}`], ['Income', money(f.income)], ['Expenses', money(f.spent)], moved && ['Transfers', count(moved)], out.already && ['Already Imported, Skipped', count(out.already)]].filter(Boolean).map(([k, v]) => h('div', { class: 'line' }, h('dt', {}, k), h('dd', { class: 'num' }, v))))),
+    out.duplicates.length > 0 && h('div', { class: 'form-group' }, h('label', { class: 'switch' }, h('span', {}, 'Include Possible Duplicates', h('small', {}, `${entries(out.duplicates.length)} with the same date, amount and account as one already here`)), h('input', { type: 'checkbox', checked: job.includeDuplicates, 'data-key': 'dupes', onchange: (e) => { job.includeDuplicates = e.target.checked; redraw(); } })),
       h('ul', { class: 'rows' }, out.duplicates.slice(0, SHOWN).map((t) => h('li', {}, h('span', {}, `${showDate(t.date)}, ${t.merchant || m.book.name(t.category)}`), h('span', { class: 'num' }, money(t.amountCents)))))),
     trouble([...read.problems, ...out.problems]), columns,
     out.added.length ? button(`Import ${entries(out.added.length)}`, save, 'primary wide') : h('p', { class: 'muted' }, 'There’s nothing new to import.'));
@@ -131,8 +131,8 @@ export function openExport() {
   if (!m.txns.length) { toast('There are no entries to export yet.'); return; }
   const months = [...new Set(m.txns.map((t) => monthOf(t.date)))].sort().reverse(); const years = [...new Set(months.map((x) => x.slice(0, 4)))];
   const which = select([['', 'Everything'], ...years.map((y) => [y, y]), ...months.map((x) => [x, showMonth(x)])], '');
-  const s = sheet({ title: 'Export entries', body: [field('Which entries', which, 'Makes a CSV file that opens in Numbers, Excel and Google Sheets.'),
-    h('p', { class: 'hint inset' }, 'This has entries only, and isn’t encrypted. To keep everything or move to another device, use Export backup.'),
+  const s = sheet({ title: 'Export Entries', body: [field('Which Entries', which, 'Makes a CSV file that opens in Numbers, Excel and Google Sheets.'),
+    h('p', { class: 'hint inset' }, 'This has entries only, and isn’t encrypted. To keep everything or move to another device, use Export Backup.'),
     button('Export', async () => {
       const list = m.txns.filter((t) => t.date.startsWith(which.value));
       const text = toCsv(entryRows(list, m, (id) => METHODS.find((x) => x.id === id)?.name || ''));

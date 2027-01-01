@@ -9,7 +9,7 @@ test('messages are visible, and everything works with a keyboard', { timeout: 60
 
   // An error shows even when the form was scrolled down.
   await app.go('miles');
-  const seen = await app.run(`btn('Add card').click(); const d = top(); d.scrollTop = 9999; await tick(); btn('Save').click(); await tick(); await new Promise((r) => requestAnimationFrame(r)); const e = d.querySelector('.error').getBoundingClientRect(); const head = d.querySelector('header').getBoundingClientRect(); btn('Cancel').click(); return [e.height > 0, e.top >= head.bottom - 1, e.bottom <= innerHeight];`);
+  const seen = await app.run(`btn('Add Card').click(); const d = top(); d.scrollTop = 9999; await tick(); btn('Save').click(); await tick(); await new Promise((r) => requestAnimationFrame(r)); const e = d.querySelector('.error').getBoundingClientRect(); const head = d.querySelector('header').getBoundingClientRect(); btn('Cancel').click(); return [e.height > 0, e.top >= head.bottom - 1, e.bottom <= innerHeight];`);
   assert.deepEqual(seen, [true, true, true]);
 
   // Enter in the amount moves to the next step instead of saving.
@@ -38,9 +38,9 @@ test('messages are visible, and everything works with a keyboard', { timeout: 60
   await app.run(`const b = ${row}; b.focus(); b.click(); await tick(); btn('Save').click(); await tick();`);
   assert.ok(await app.run(`return ${row} === document.activeElement`));
   await app.go('categories');
-  await app.run(`btn('Add category').focus(); btn('Add category').click(); await tick();`);
+  await app.run(`btn('New Category').focus(); btn('New Category').click(); await tick();`);
   await app.run(`set('Name', 'Snacks'); btn('Save').click(); await tick();`);
-  assert.equal(await focused(app), 'Add category');
+  assert.equal(await focused(app), 'New Category');
 
   // The amount stays visible above the keypad on a short screen.
   await app.size(844, 390); await app.run(`document.getElementById('add').click(); await tick();`);

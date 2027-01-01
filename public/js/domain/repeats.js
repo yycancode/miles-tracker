@@ -1,6 +1,6 @@
 import { addDays, addMonths, makeDate } from './dates.js';
 
-export const EVERY = [['day', 'Every day'], ['week', 'Every week'], ['month', 'Every month'], ['year', 'Every year']];
+export const EVERY = [['day', 'Every Day'], ['week', 'Every Week'], ['month', 'Every Month'], ['year', 'Every Year']];
 
 /** The nth date of a repeat. Months and years count from the start, so the 31st returns after short months. */
 export function repeatDate({ start, every }, n) {

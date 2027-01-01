@@ -85,13 +85,17 @@ export async function withApp(fn) {
   }
 }
 
+/** The app starts without categories, so tests add the ones earlier versions had. */
+export const addCategories = (app) => app.run(`const { store } = await import('/js/model.js'); const { seedCategories } = await import('/js/domain/categories.js'); store.put(...seedCategories().flatMap((c) => ['categories', c]));`);
+
 /** Sets up two accounts and three cards through the forms. */
 export async function addAccountsAndCards(app) {
+  await addCategories(app);
   await app.go('accounts');
-  await app.run(`btn('Add account').click(); set('Name', 'Test <b>Bank</b>'); set('Current balance', '5,000.50'); btn('Save').click();`);
-  await app.run(`btn('Add account').click(); set('Name', 'Cash'); set('Group', 'cash'); set('Current balance', '100'); btn('Save').click();`);
+  await app.run(`btn('Add Account').click(); set('Name', 'Test <b>Bank</b>'); set('Current Balance', '5,000.50'); btn('Save').click();`);
+  await app.run(`btn('Add Account').click(); set('Name', 'Cash'); set('Type', 'cash'); set('Current Balance', '100'); btn('Save').click();`);
   await app.go('miles');
-  for (const [id, day] of [['uob-pv', 11], ['citi-rewards', 20], ['uob-prvi', 5]]) await app.run(`btn('Add card').click(); set('Card type', '${id}'); set('Statement day', '${day}'); btn('Save').click();`);
+  for (const [id, day] of [['uob-pv', 11], ['citi-rewards', 20], ['uob-prvi', 5]]) await app.run(`btn('Add Card').click(); set('Card Type', '${id}'); set('Statement Day', '${day}'); btn('Save').click();`);
 }
 
 /** Opens one card's page, or its statements, and returns the text. */
@@ -103,5 +107,5 @@ export const addExpense = (app, amount, { merchant = 'Shop', daysAgo = 0, how = 
   set(top().querySelector('.amount'), '${amount}'); set('Merchant', ${JSON.stringify(merchant)}); set('Date', d.addDays(d.today(), ${-daysAgo}));
   top().querySelector('[name=method][value=${how}]').click();
   ${category ? `pick('Category'); choose('${category}');` : ''}
-  pick('Paid with'); choose('${payWith}');
+  pick('Paid With'); choose('${payWith}');
   ${save ? `btn('Save').click(); if (document.querySelector('dialog[open]')) throw Error(top().querySelector('.error').textContent);` : ''}`);

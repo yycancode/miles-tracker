@@ -38,7 +38,7 @@ async function importFile(file) {
   // Merge with what's saved at that moment, as another tab may have added entries.
   const merged = () => { store.refresh(); return mergeStates(store.state, backup.state).state; };
   const apply = (next, text) => () => { if (attempt(() => { store.replaceAll(next()); addDueEntries(); })) { ref.close(); toast(text, { label: 'Undo', run: undoImport }); } };
-  const ref = sheet({ title: 'Import backup', body: [
+  const ref = sheet({ title: 'Import Backup', body: [
     h('p', {}, `This file has ${describe(size(backup.state))}. This device has ${describe(size(store.state))}.`),
     h('div', { class: 'panel' }, h('h3', {}, 'Merge'), h('p', {}, `Keeps entries from both. ${summary.added} added, ${summary.updated} updated and ${summary.deleted} deleted on this device.`), button('Merge', apply(merged, 'Backup merged'), 'primary')),
     h('div', { class: 'panel' }, h('h3', {}, 'Replace'), h('p', {}, 'Removes what’s on this device and uses only the file.'), button('Replace', apply(() => backup.state, 'Data replaced'), 'danger'))] });
@@ -55,15 +55,15 @@ export function more() {
   const last = store.meta.lastBackupAt;
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => { if (file.files[0]) importFile(file.files[0]); file.value = ''; } });
   return [
-    group([link(['other', 'orange'], '#categories', 'Categories', 'Add your own, or change icons and colours'), link(['star', 'brown'], '#favourites', 'Favourites', m.favourites.length ? `${m.favourites.length} saved` : 'Entries you make often'), link(['subscriptions', 'purple'], '#repeats', 'Repeating entries', m.repeats.length ? `${m.repeats.length} active` : 'Bills, salary and subscriptions')]),
-    group([link(['import', 'green'], '#import', 'Import entries', 'From Money Manager, CSV or Excel'), act(['export', 'green'], 'Export entries', openExport)]),
-    section('Backup', null, h('ul', { class: 'list' }, act(['export', 'blue'], 'Export backup', exportBackup), act(['import', 'blue'], 'Import backup', () => file.click()),
-      store.canUndo && act(['subscriptions', 'grey'], 'Undo last import', async () => { if (await ask('Undo the last import?', 'This goes back to the data from before the import. Entries added since then are lost.', 'Undo import')) undoImport(); })),
+    group([link(['other', 'orange'], '#categories', 'Categories', 'Add your own, or change icons and colours'), link(['star', 'brown'], '#favourites', 'Favourites', m.favourites.length ? `${m.favourites.length} saved` : 'Entries you make often'), link(['subscriptions', 'purple'], '#repeats', 'Repeating Entries', m.repeats.length ? `${m.repeats.length} active` : 'Bills, salary and subscriptions')]),
+    group([link(['import', 'green'], '#import', 'Import Entries', 'From Money Manager, CSV or Excel'), act(['export', 'green'], 'Export Entries', openExport)]),
+    section('Backup', null, h('ul', { class: 'list' }, act(['export', 'blue'], 'Export Backup', exportBackup), act(['import', 'blue'], 'Import Backup', () => file.click()),
+      store.canUndo && act(['subscriptions', 'grey'], 'Undo Last Import', async () => { if (await ask('Undo the last import?', 'This goes back to the data from before the import. Entries added since then are lost.', 'Undo Import')) undoImport(); })),
     h('p', { class: 'hint inset' }, `${last ? `Last backed up ${showDate(today(new Date(last)))}.` : 'Not backed up yet.'} Your data is stored only on this device. Removing the app or clearing website data deletes it. Backup files aren’t encrypted, so keep them somewhere private.`), file),
-    store.hasDamaged && section('Unreadable data', null, h('p', { class: 'muted' }, 'Some saved data couldn’t be read, so it was set aside. Save a copy in case it can be recovered. Erase all data also deletes it.'), button('Save copy', exportDamaged)),
-    m.cards.length > 0 && section('Card details and miles rules', null, h('ul', { class: 'list' }, m.cards.map((c) => h('li', {}, h('button', { type: 'button', class: 'item', onclick: () => openCard(c) }, miniCard(presetById(c.presetId).color), h('span', { class: 'grow' }, c.name), icon('right')))))),
-    section('Use on another device', null, h('div', { class: 'panel' }, h('ol', { class: 'notes' }, h('li', {}, 'Set up your cards and accounts on one device only.'), h('li', {}, 'Export a backup and import it on the other device.'), h('li', {}, 'To combine new entries later, export from one and choose Merge on the other.')))),
-    group([act(['trash', 'red'], 'Erase all data', async () => { if (await ask('Erase all data?', 'This can’t be undone. Export a backup first if you might need this data.', 'Erase everything') && attempt(() => store.erase())) toast('All data erased'); }, 'warn')], 'Deletes everything on this device, including the undo copy. Backup files you’ve saved aren’t affected.'),
+    store.hasDamaged && section('Unreadable Data', null, h('p', { class: 'muted' }, 'Some saved data couldn’t be read, so it was set aside. Save a copy in case it can be recovered. Erase all data also deletes it.'), button('Save Copy', exportDamaged)),
+    m.cards.length > 0 && section('Card Details and Miles Rules', null, h('ul', { class: 'list' }, m.cards.map((c) => h('li', {}, h('button', { type: 'button', class: 'item', onclick: () => openCard(c) }, miniCard(presetById(c.presetId).color), h('span', { class: 'grow' }, c.name), icon('right')))))),
+    section('Use on Another Device', null, h('div', { class: 'panel' }, h('ol', { class: 'notes' }, h('li', {}, 'Set up your cards and accounts on one device only.'), h('li', {}, 'Export a backup and import it on the other device.'), h('li', {}, 'To combine new entries later, export from one and choose Merge on the other.')))),
+    group([act(['trash', 'red'], 'Erase All Data', async () => { if (await ask('Erase all data?', 'This can’t be undone. Export a backup first if you might need this data.', 'Erase Everything') && attempt(() => store.erase())) toast('All data erased'); }, 'warn')], 'Deletes everything on this device, including the undo copy. Backup files you’ve saved aren’t affected.'),
   ];
 }
 export const exportDamaged = () => saveFile(store.damagedText(), 'miles-damaged-data.txt');

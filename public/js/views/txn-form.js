@@ -62,8 +62,8 @@ export function openTxn(existing, preset = {}) {
   const post = input({ type: 'date', value: t.postDate || '', onchange: () => refresh() });
   const note = input({ value: t.note || '', maxlength: 300 });
   const exact = input({ inputmode: 'numeric', value: t.milesExact ?? '' });
-  const exactField = field('Miles earned', exact);
-  const repeat = select([['', 'Doesn’t repeat'], ...EVERY], '');
+  const exactField = field('Miles Earned', exact);
+  const repeat = select([['', 'Doesn’t Repeat'], ...EVERY], '');
   const fields = h('div', { class: 'stack' });
   const dock = h('div', { class: 'dock' });
   const touched = () => ref?.touched();
@@ -103,7 +103,7 @@ export function openTxn(existing, preset = {}) {
     // Equal and by-shares splits follow the amount as it changes.
     if (t.split && cents() > 0) t.split = shareOut(cents(), t.split);
     const friends = t.split?.people.length;
-    setValue('split', friends ? `${friends} ${friends === 1 ? 'person' : 'people'}` : 'Not split', friends && cents() > 0 && `Your share ${money(cents() - friendsPart(t))}`);
+    setValue('split', friends ? `${friends} ${friends === 1 ? 'person' : 'people'}` : 'Not Split', friends && cents() > 0 && `Your share ${money(cents() - friendsPart(t))}`);
     const splitRow = fields.querySelector('[data-panel=split]'); if (splitRow) splitRow.hidden = !!person(payer.spend);
     setValue('category', cat[kind()] ? m.book.fullName(cat[kind()]) : 'No Category', null, cat[kind()] && tile(categoryLook(cat[kind()], m.book), 'small'));
     if (panel === 'account' || panel === 'to') drawDock();
@@ -166,9 +166,9 @@ export function openTxn(existing, preset = {}) {
     account: ['', () => h('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'Account' }, spend()
       ? [...ranked().map(({ c, label, miles }) => choice('pay', c.id, c.name, showMiles() ? label : c.last4 && `Ending ${c.last4}`, showMiles() ? `${count(miles)} miles` : null, payer.spend === c.id, (id) => { payer.spend = id; })), ...debitChoices(), ...accountChoices('pay', payer.spend, (id) => { payer.spend = id; }), ...peopleChoices('pay', payer.spend, t.type === 'refund' ? 'They received it for you' : 'They paid for you', (id) => { payer.spend = id; })]
       : [...accountChoices('pay', payer.own, (id) => { payer.own = id; }), ...(t.type === 'transfer' ? peopleChoices('pay', payer.own, 'They’re paying you back', (id) => { payer.own = id; }) : [])])],
-    to: ['To', () => h('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'To' }, m.cards.map((c) => choice('to', c.id, c.name, 'Bill payment', `${money(c.owed)} owed`, t.toId === c.id, (id) => { if (id !== t.toId) t.statementId = null; t.toId = id; })), accountChoices('to', t.toId, (id) => { t.toId = id; t.statementId = null; }), peopleChoices('to', t.toId, 'You’re paying them back', (id) => { t.toId = id; t.statementId = null; }))],
+    to: ['To', () => h('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'To' }, m.cards.map((c) => choice('to', c.id, c.name, 'Bill Payment', `${money(c.owed)} owed`, t.toId === c.id, (id) => { if (id !== t.toId) t.statementId = null; t.toId = id; })), accountChoices('to', t.toId, (id) => { t.toId = id; t.statementId = null; }), peopleChoices('to', t.toId, 'You’re paying them back', (id) => { t.toId = id; t.statementId = null; }))],
   };
-  const accountLabel = () => ({ expense: 'Paid with', refund: 'Refunded to', income: 'Into', transfer: 'From' })[t.type];
+  const accountLabel = () => ({ expense: 'Paid With', refund: 'Refunded To', income: 'Into', transfer: 'From' })[t.type];
   function drawDock() {
     fields.querySelectorAll('.pick').forEach((b) => b.setAttribute('aria-expanded', String(b.dataset.panel === panel)));
     if (!panel) { dock.replaceChildren(); return; }
@@ -207,21 +207,21 @@ export function openTxn(existing, preset = {}) {
     if (t.type === 'income' && !isAccount(payer.own) && !original('accountId', payer.own)) payer.own = m.accounts[0]?.id;
     if (t.type === 'transfer' && !usable('toId', t.toId)) t.toId = m.cards[0]?.id || m.accounts.find((a) => a.id !== payer.own)?.id || null;
     const group = (...rows) => h('div', { class: 'form-group' }, rows.flat().filter(Boolean));
-    const main = spend() ? [row('category', 'Category'), row('account', accountLabel()), !t.history && h('div', { class: 'how' }, radios('method', METHODS.map((x) => [x.id, x.name]), t.method, (v) => { t.method = v; refresh(); }, 'segmented', 'How you paid'))]
+    const main = spend() ? [row('category', 'Category'), row('account', accountLabel()), !t.history && h('div', { class: 'how' }, radios('method', METHODS.map((x) => [x.id, x.name]), t.method, (v) => { t.method = v; refresh(); }, 'segmented', 'How You Paid'))]
       : t.type === 'income' ? [row('category', 'Category'), row('account', accountLabel())] : [row('account', accountLabel()), row('to', 'To')];
     const more = [line('Note', note),
-      spend() && !t.history && [h('label', { class: 'switch' }, h('span', {}, 'Foreign currency', h('small', {}, 'Enter the amount billed in Singapore dollars')), h('input', { type: 'checkbox', checked: t.foreign, onchange: (e) => { t.foreign = e.target.checked; refresh(); } })),
-        line('Posting date', post)]];
+      spend() && !t.history && [h('label', { class: 'switch' }, h('span', {}, 'Foreign Currency', h('small', {}, 'Enter the amount billed in Singapore dollars')), h('input', { type: 'checkbox', checked: t.foreign, onchange: (e) => { t.foreign = e.target.checked; refresh(); } })),
+        line('Posting Date', post)]];
     fields.replaceChildren(t.history ? h('p', { class: 'hint inset' }, 'Imported history. It counts in stats and budgets, but not in balances, bills or miles.') : '', spend() || m.accounts.length ? group(main) : h('p', { class: 'hint' }, 'Add a bank, cash or e-wallet account first.'),
       group(t.type !== 'transfer' && line(t.type === 'income' ? 'From' : 'Merchant', merchant, suggestions), line('Date', date, dayChip),
-        spend() && !t.history && h('button', { type: 'button', class: 'pick', 'data-panel': 'split', onclick: editSplit }, h('span', { class: 'label' }, 'Split with friends'), values.split = h('span', { class: 'value' }))),
-      h('details', { open: !!(t.postDate || t.note || (spend() && (t.foreign || t.milesMode !== 'auto'))) }, h('summary', {}, 'More options'), group(more.flat()),
+        spend() && !t.history && h('button', { type: 'button', class: 'pick', 'data-panel': 'split', onclick: editSplit }, h('span', { class: 'label' }, 'Split With Friends'), values.split = h('span', { class: 'value' }))),
+      h('details', { open: !!(t.postDate || t.note || (spend() && (t.foreign || t.milesMode !== 'auto'))) }, h('summary', {}, 'More Options'), group(more.flat()),
         spend() && !t.history && h('p', { class: 'hint inset' }, 'The posting date is the one on your bank statement, if it’s different.'),
         !existing && !t.statementId && t.type !== 'refund' && field('Repeat', repeat, 'Later entries are added for you when you open the app.'),
-        spend() && !t.history && [field('Miles', select([['auto', 'Work it out'], ['bonus', 'Always bonus rate'], ['base', 'Base rate only'], ['none', 'Earns nothing'], ['exact', 'Enter exact miles']], t.milesMode,
+        spend() && !t.history && [field('Miles', select([['auto', 'Work It Out'], ['bonus', 'Always Bonus Rate'], ['base', 'Base Rate Only'], ['none', 'Earns Nothing'], ['exact', 'Enter Exact Miles']], t.milesMode,
           { onchange: (e) => { t.milesMode = e.target.value; exactField.hidden = t.milesMode !== 'exact'; refresh(); } })), exactField],
-        h('div', { class: 'row' }, button('Save as favourite', saveFavourite), existing && button('Copy', copy))),
-      !existing && !t.statementId ? button('Save and add another', saveAndAdd, 'wide') : '');
+        h('div', { class: 'row' }, button('Save as Favourite', saveFavourite), existing && button('Copy', copy))),
+      !existing && !t.statementId ? button('Save and Add Another', saveAndAdd, 'wide') : '');
     suggestions.replaceChildren();
     if (t.type === 'transfer' && panel === 'category') panel = null;
     if (t.type !== 'transfer' && panel === 'to') panel = null;
@@ -302,7 +302,7 @@ export function openTxn(existing, preset = {}) {
 
   let ref = null;
   ref = sheet({
-    title: existing ? 'Edit entry' : t.statementId ? 'Pay statement' : 'Add entry', cls: 'entry-sheet',
+    title: existing ? 'Edit Entry' : t.statementId ? 'Pay Statement' : 'Add Entry', cls: 'entry-sheet',
     body: [radios('type', TYPES, t.type, (v) => { t.type = v; draw(); }, 'segmented', 'Type'),
       h('div', { class: 'amount-row' }, h('span', { 'aria-hidden': 'true' }, 'S$'), amount, sum), fields],
     footer: dock,
@@ -317,7 +317,7 @@ async function remove(t) {
   return await ask('Delete this entry?', 'Balances, caps and miles will be recalculated.', 'Delete') && attempt(() => store.remove('txns', t.id));
 }
 function openAdjustment(t) {
-  sheet({ title: 'Balance adjustment', body: h('p', {}, `${money(t.amountCents)} on ${model().name(t.accountId)}. Delete it to go back to the calculated balance.`), onDelete: () => remove(t) });
+  sheet({ title: 'Balance Adjustment', body: h('p', {}, `${money(t.amountCents)} on ${model().name(t.accountId)}. Delete it to go back to the calculated balance.`), onDelete: () => remove(t) });
 }
 /** Pre-fills a transfer that pays off one statement. */
 export const payPreset = (card, s) => ({ type: 'transfer', toId: card.id, statementId: s.id, amountCents: s.remainingCents, accountId: (model().accounts.find((a) => a.id === card.payFromId) || model().accounts[0])?.id });

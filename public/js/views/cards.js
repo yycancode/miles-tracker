@@ -11,20 +11,20 @@ import { effect, owedBefore } from '../domain/ledger.js';
 import { guessPreset } from '../domain/import.js';
 import { period, monthNav, swipe, totals, dayGroups } from './shared.js';
 
-const STATUS = { open: 'In progress', upcoming: 'Coming up', ready: 'Ready to pay', overdue: 'Overdue', paid: 'Paid' };
+const STATUS = { open: 'In Progress', upcoming: 'Coming Up', ready: 'Ready to Pay', overdue: 'Overdue', paid: 'Paid' };
 
 /** A card drawn in its own colour. In the stack, only the top edge of each shows until the last. */
 const face = (c, tag = 'div', props = {}) => h(tag, { class: 'face', vars: { '--card': presetById(c.presetId).color }, ...props },
-  h('span', { class: 'between' }, h('span', { class: 'grow' }, h('strong', {}, c.name), h('small', {}, c.last4 ? `Ending ${c.last4}` : 'Credit card')), h('span', { class: 'right num' }, h('strong', {}, count(c.miles)), h('small', {}, 'miles'))),
+  h('span', { class: 'between' }, h('span', { class: 'grow' }, h('strong', {}, c.name), h('small', {}, c.last4 ? `Ending ${c.last4}` : 'Credit Card')), h('span', { class: 'right num' }, h('strong', {}, count(c.miles)), h('small', {}, 'miles'))),
   h('span', { class: 'between' }, h('small', {}, 'Owed'), h('strong', { class: 'num' }, money(c.owed))));
 
 export function miles() {
   const m = model();
-  const find = h('div', { class: 'list' }, h('a', { class: 'item entry', href: '#finder' }, tile(['search', 'blue']), h('span', { class: 'grow' }, 'Miles finder', h('small', {}, 'Extra miles from Pelago, Kris+, HeyMax and more')), icon('right')));
-  if (!m.cards.length) return [empty('No cards yet. Add one to track its miles, caps and due dates.', button('Add card', () => openCard(), 'primary')), find];
+  const find = h('div', { class: 'list' }, h('a', { class: 'item entry', href: '#finder' }, tile(['search', 'blue']), h('span', { class: 'grow' }, 'Miles Finder', h('small', {}, 'Extra miles from Pelago, Kris+, HeyMax and more')), icon('right')));
+  if (!m.cards.length) return [empty('No cards yet. Add one to track its miles, caps and due dates.', button('Add Card', () => openCard(), 'primary')), find];
   return [h('p', { class: 'lead' }, h('strong', { class: 'num' }, count(m.cards.reduce((n, c) => n + c.miles, 0))), ' estimated miles'),
     h('ul', { class: 'wallet' }, m.cards.map((c) => h('li', {}, face(c, 'a', { href: `#card/${encodeURIComponent(c.id)}` })))), find,
-    h('div', { class: 'toolbar' }, button('Add card', () => openCard()))];
+    h('div', { class: 'toolbar' }, button('Add Card', () => openCard()))];
 }
 
 const gone = (back) => ({ title: 'Card', back, body: empty('This card was deleted.') });
@@ -39,9 +39,9 @@ export function cardPage(redraw, id, back = 'miles') {
   const changes = list.map((t) => effect(id, t)); const sum = (f) => Math.abs(changes.filter(f).reduce((a, b) => a + b, 0));
   const due = c.statements.filter((s) => s.open || s.remainingCents > 0);
   return { title: c.name, back, actions: [button('Edit', () => openCard(c), 'quiet')], body: h('div', { class: 'card-page' }, face(c),
-    section('To pay', null, h('ul', { class: 'list' }, due.map((s) => statementRow(c, s)), h('li', {}, h('a', { class: 'item', href: `#statements/${encodeURIComponent(id)}` }, h('span', { class: 'grow' }, 'All statements'), icon('right'))))),
-    c.caps.length > 0 && section('Bonus caps', null, h('div', { class: 'list' }, capBars(c)), h('p', { class: 'hint inset' }, c.rules.capPeriod === 'statement' ? `Caps reset after ${showDay(closeFor(m.today, c.statementDay))}.` : 'Caps reset on the 1st of the month.')),
-    section('Entries', null, swipe(h('div', { class: 'ledger' }, monthNav(redraw), totals([['Payments & refunds', sum((n) => n > 0), 'in'], ['Purchases', sum((n) => n < 0), 'out']]),
+    section('To Pay', null, h('ul', { class: 'list' }, due.map((s) => statementRow(c, s)), h('li', {}, h('a', { class: 'item', href: `#statements/${encodeURIComponent(id)}` }, h('span', { class: 'grow' }, 'All Statements'), icon('right'))))),
+    c.caps.length > 0 && section('Bonus Caps', null, h('div', { class: 'list' }, capBars(c)), h('p', { class: 'hint inset' }, c.rules.capPeriod === 'statement' ? `Caps reset after ${showDay(closeFor(m.today, c.statementDay))}.` : 'Caps reset on the 1st of the month.')),
+    section('Entries', null, swipe(h('div', { class: 'ledger' }, monthNav(redraw), totals([['Payments & Refunds', sum((n) => n > 0), 'in'], ['Purchases', sum((n) => n < 0), 'out']]),
       list.length ? dayGroups(list, m, { forId: id }) : h('p', { class: 'muted' }, 'Nothing recorded this month.')), redraw))) };
 }
 
@@ -56,19 +56,19 @@ export function statementsPage(redraw, id) {
 
 function statementRow(c, s) {
   const ready = s.status === 'ready' || s.status === 'overdue';
-  const note = s.remainingCents > 0 && s.paidCents > 0 ? `${money(s.remainingCents)} left to pay` : s.status === 'upcoming' ? `Pay on ${showDay(s.payDate)}` : s.open && s.paidCents > 0 ? 'Paid so far' : STATUS[s.status];
+  const note = s.remainingCents > 0 && s.paidCents > 0 ? `${money(s.remainingCents)} left to pay` : s.status === 'upcoming' ? `Pay on ${showDay(s.payDate)}` : s.open && s.paidCents > 0 ? 'Paid So Far' : STATUS[s.status];
   return h('li', { class: 'item bill' },
     h('span', { class: 'grow' }, h('strong', { class: s.status === 'overdue' ? 'warn' : '' }, s.status === 'overdue' ? 'Overdue' : note),
       s.status === 'overdue' && s.paidCents > 0 && h('small', {}, note), billDates(s)),
     h('button', { type: 'button', class: 'link num', onclick: () => openStatement(c, s), 'aria-label': `${money(s.amountCents)}, edit billed amount` }, money(s.amountCents), h('small', {}, s.billedCents == null ? 'Estimated' : 'Billed')),
-    s.remainingCents > 0 && button(ready ? 'Pay' : 'Pay early', () => openTxn(null, payPreset(c, s)), ready ? 'small primary' : 'small'));
+    s.remainingCents > 0 && button(ready ? 'Pay' : 'Pay Early', () => openTxn(null, payPreset(c, s)), ready ? 'small primary' : 'small'));
 }
 
 function openStatement(c, s) {
   const billed = moneyInput({ value: centsInput(s.billedCents), placeholder: (s.estimatedCents / 100).toFixed(2) });
   sheet({ title: `Statement, ${showDate(s.closeDate)}`,
     body: [h('p', {}, `Your entries from ${showDate(s.startDate)} to ${showDate(s.closeDate)} add up to ${money(s.estimatedCents)}.`),
-      field('Amount on the bank’s statement', billed, 'New charges for this statement period only, not balances from earlier statements. Leave blank to use the estimate.')],
+      field('Amount on the Bank’s Statement', billed, 'New charges for this statement period only, not balances from earlier statements. Leave blank to use the estimate.')],
     onSave() {
       const v = billed.value.trim() ? parseCents(billed.value, { allowNegative: true }) : null;
       if (billed.value.trim() && v == null) return 'Enter an amount, such as 540.20.';
@@ -94,32 +94,32 @@ export function openCard(existing, from) {
   drawRules(c.presetId, c.rules || presetRules(c.presetId));
   const last4 = input({ inputmode: 'numeric', maxlength: 4, value: c.last4 || '', placeholder: 'Optional' });
   const day = input({ inputmode: 'numeric', maxlength: 2, value: c.statementDay ?? '' });
-  const mode = select([['days', 'After statement'], ['fixed', 'On a fixed day']], c.dueMode, { onchange: () => labelDue() });
+  const mode = select([['days', 'After Statement'], ['fixed', 'On a Fixed Day']], c.dueMode, { onchange: () => labelDue() });
   const due = input({ inputmode: 'numeric', maxlength: 2, value: c.dueValue });
   const dueField = field('', due);
-  const labelDue = () => { dueField.querySelector('label').textContent = mode.value === 'days' ? 'Number of days' : 'Day of month'; };
+  const labelDue = () => { dueField.querySelector('label').textContent = mode.value === 'days' ? 'Number of Days' : 'Day of Month'; };
   labelDue();
-  const payOn = select([['due', 'Payment due date'], ['statement', 'Statement date'], ['custom', 'Another day']], c.payOn || 'due', { onchange: () => showPayDay() });
+  const payOn = select([['due', 'Payment Due Date'], ['statement', 'Statement Date'], ['custom', 'Another Day']], c.payOn || 'due', { onchange: () => showPayDay() });
   const payDay = input({ inputmode: 'numeric', maxlength: 2, value: c.payDay ?? '' });
-  const payDayField = field('Day of month', payDay);
+  const payDayField = field('Day of Month', payDay);
   const showPayDay = () => { payDayField.hidden = payOn.value !== 'custom'; };
   showPayDay();
   const accounts = model().accounts;
-  const payFrom = select([['', 'Choose each time'], ...accounts.map((a) => [a.id, a.name])], accounts.some((a) => a.id === c.payFromId) ? c.payFromId : '');
+  const payFrom = select([['', 'Choose Each Time'], ...accounts.map((a) => [a.id, a.name])], accounts.some((a) => a.id === c.payFromId) ? c.payFromId : '');
   const owed = moneyInput({ value: c.openingOwedCents ? centsInput(c.openingOwedCents) : '' });
   const owedDate = input({ type: 'date', value: c.openingDate });
   const miles = input({ inputmode: 'numeric', value: c.openingMiles || '' });
   sheet({ title: existing ? 'Edit Card' : from ? 'Change to Credit Card' : 'Add Card',
-    body: [field('Card type', preset), h('div', { class: 'cols' }, field('Name', name), field('Last 4 digits', last4)),
-      field('Statement day', day, 'The day of the month your statement closes, 1 to 31.'),
-      h('div', { class: 'cols' }, field('Payment due', mode), dueField),
-      h('div', { class: 'cols' }, field('Pay on', payOn), payDayField),
-      h('p', { class: 'hint' }, 'The bill moves to “Ready to pay” from this day. You confirm each payment, and can always pay early.'),
-      accounts.length > 0 && field('Usually pay from', payFrom),
-      h('h3', {}, 'Starting point'),
-      h('div', { class: 'cols' }, field('Already owed', owed), field('As of', owedDate)),
+    body: [field('Card Type', preset), h('div', { class: 'cols' }, field('Name', name), field('Last 4 Digits', last4)),
+      field('Statement Day', day, 'The day of the month your statement closes, 1 to 31.'),
+      h('div', { class: 'cols' }, field('Payment Due', mode), dueField),
+      h('div', { class: 'cols' }, field('Pay On', payOn), payDayField),
+      h('p', { class: 'hint' }, 'The bill moves to “Ready to Pay” from this day. You confirm each payment, and can always pay early.'),
+      accounts.length > 0 && field('Usually Pay From', payFrom),
+      h('h3', {}, 'Starting Point'),
+      h('div', { class: 'cols' }, field('Already Owed', owed), field('As Of', owedDate)),
       h('p', { class: 'hint' }, 'The amount goes on the statement that covers this date. For a bill you’ve already received, use a date within that bill’s period.'),
-      field('Miles you already have', miles, 'Convert points to miles first.'), rulesBox],
+      field('Miles You Already Have', miles, 'Convert points to miles first.'), rulesBox],
     onSave() {
       const whole = (el, max) => (/^\d+$/.test(el.value.trim()) && +el.value >= 1 && +el.value <= max ? +el.value : null);
       if (!name.value.trim()) return 'Enter a name.';
@@ -135,8 +135,8 @@ export function openCard(existing, from) {
       store.put('cards', { id: c.id, name: name.value.trim(), presetId: preset.value, last4: last4.value, statementDay, dueMode: mode.value, dueValue, payOn: payOn.value, payDay: payDayValue, payFromId: payFrom.value || null, openingOwedCents, openingDate: owedDate.value, openingMiles: Number(mText), rules: r }, ...(from ? ['accounts', { id: from.id, deleted: true }] : []));
       toast(existing ? 'Card updated' : from ? `${name.value.trim()} is now a credit card` : 'Card added');
     },
-    onDelete: existing && (async () => await ask(`Delete ${c.name}?`, 'Its miles, caps and statements disappear. Its expenses stay in your history and budget.', 'Delete card') && attempt(() => store.remove('cards', c.id))),
-    deleteLabel: 'Delete card' });
+    onDelete: existing && (async () => await ask(`Delete ${c.name}?`, 'Its miles, caps and statements disappear. Its expenses stay in your history and budget.', 'Delete Card') && attempt(() => store.remove('cards', c.id))),
+    deleteLabel: 'Delete Card' });
 }
 
 function rulesEditor(presetId, rules) {
@@ -145,8 +145,8 @@ function rulesEditor(presetId, rules) {
   const numIn = (v) => input({ inputmode: 'decimal', value: String(v), oninput: () => show() });
   const local = numIn(r.base.local); const foreign = numIn(r.base.foreign);
   const pts = numIn(r.ratio.points); const mi = numIn(r.ratio.miles);
-  const period = select([['calendar', 'Each calendar month'], ['statement', 'Each statement']], r.capPeriod);
-  const basis = select([['post', 'Posting date'], ['txn', 'Transaction date']], r.capDate);
+  const period = select([['calendar', 'Each Calendar Month'], ['statement', 'Each Statement']], r.capPeriod);
+  const basis = select([['post', 'Posting Date'], ['txn', 'Transaction Date']], r.capDate);
   const caps = r.caps.map((c) => ({ c, el: moneyInput({ value: centsInput(c.limitCents) }) }));
   const cats = CATEGORIES.map((c) => [c.id, c.name]);
   const none = checks(cats, r.excluded);
@@ -160,17 +160,17 @@ function rulesEditor(presetId, rules) {
     summary.textContent = `Miles per dollar: ${f(local)} local, ${f(foreign)} foreign${bonuses.length ? `, ${[...new Set(bonuses.map((b) => f(b.rate)))].join(' or ')} bonus` : ''}.`;
   }
   show();
-  const el = h('section', {}, h('h3', {}, 'Miles rules'), summary,
+  const el = h('section', {}, h('h3', {}, 'Miles Rules'), summary,
     p.notes.length > 0 && h('ul', { class: 'notes' }, p.notes.map((n) => h('li', {}, n))),
     p.sources.length > 0 && h('p', { class: 'hint' }, `From published reviews checked on ${showDate(LAST_CHECKED)}, not the bank’s own terms. `, p.sources.map((s, i) => [i > 0 && ', ', h('a', { href: s, target: '_blank', rel: 'noreferrer' }, new URL(s).hostname)])),
-    h('details', { open: presetId === 'custom' }, h('summary', {}, 'Edit rules'),
+    h('details', { open: presetId === 'custom' }, h('summary', {}, 'Edit Rules'),
       h('p', { class: 'hint' }, `Rates are in ${r.pointName} per S$1.`),
-      h('div', { class: 'cols' }, field('Base rate, local', local), field('Base rate, foreign', foreign)),
-      h('div', { class: 'cols' }, field('Points', pts), field('Convert to this many miles', mi)),
-      caps.length > 0 && h('div', { class: 'cols' }, field('Caps reset', period), field('Caps go by', basis)),
-      caps.map(({ c, el: x }) => field(`${c.name} cap`, x)),
-      bonuses.map((b) => h('fieldset', {}, h('legend', {}, `Bonus: ${b.b.name}`), field('Rate', b.rate), h('p', { class: 'label' }, 'Ways of paying'), b.methods.el, h('p', { class: 'label' }, 'Categories'), b.cats.el)),
-      h('fieldset', {}, h('legend', {}, 'Earns nothing'), none.el)));
+      h('div', { class: 'cols' }, field('Base Rate, Local', local), field('Base Rate, Foreign', foreign)),
+      h('div', { class: 'cols' }, field('Points', pts), field('Convert to This Many Miles', mi)),
+      caps.length > 0 && h('div', { class: 'cols' }, field('Caps Reset', period), field('Caps Go By', basis)),
+      caps.map(({ c, el: x }) => field(`${c.name} Cap`, x)),
+      bonuses.map((b) => h('fieldset', {}, h('legend', {}, `Bonus: ${b.b.name}`), field('Rate', b.rate), h('p', { class: 'label' }, 'Ways of Paying'), b.methods.el, h('p', { class: 'label' }, 'Categories'), b.cats.el)),
+      h('fieldset', {}, h('legend', {}, 'Earns Nothing'), none.el)));
   return { el, read() {
     const all = [local, foreign, pts, mi, ...bonuses.map((b) => b.rate)].map(value);
     if (all.some(Number.isNaN)) return 'Enter every miles rate as a number, such as 0.4.';

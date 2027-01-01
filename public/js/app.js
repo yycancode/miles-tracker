@@ -21,7 +21,7 @@ const nav = document.getElementById('nav');
 const top = { title: document.getElementById('title'), back: document.getElementById('back'), actions: document.getElementById('actions'), small: document.getElementById('bar-title') };
 
 nav.append(...Object.entries(TABS).map(([id, [name]]) => h('a', { href: `#${id}`, 'data-id': id }, icon(id), h('span', {}, name))));
-document.getElementById('add').append(icon('plus'), h('span', {}, 'Add entry'));
+document.getElementById('add').append(icon('plus'), h('span', {}, 'Add Entry'));
 document.getElementById('add').addEventListener('click', () => openTxn());
 
 function route() {
@@ -69,7 +69,7 @@ catchUp();
 store.subscribe(render);
 render();
 
-if (store.damaged) toast('Saved data on this device couldn’t be read. Save a copy of it.', { label: 'Save copy', run: exportDamaged, sticky: true });
+if (store.damaged) toast('Saved data on this device couldn’t be read. Save a copy of it.', { label: 'Save Copy', run: exportDamaged, sticky: true });
 // Ask the browser not to clear this data when space runs low. It may decline.
 navigator.storage?.persist?.().catch(() => {});
 

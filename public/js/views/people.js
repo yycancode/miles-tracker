@@ -34,21 +34,21 @@ export function personPage(p) {
   const list = m.txns.filter((t) => personEffect(p.id, t));
   const open = p.balance > 0 ? outstanding(p.id, m.txns) : [];
   return { title: p.name, back: 'accounts', actions: [button('Edit', () => openPerson(p), 'quiet')], body: [
-    h('div', { class: 'net' }, h('p', { class: 'muted' }, p.balance > 0 ? 'Owes you' : p.balance < 0 ? 'You owe' : 'Settled'), h('p', { class: 'figure num' }, money(Math.abs(p.balance)))),
+    h('div', { class: 'net' }, h('p', { class: 'muted' }, p.balance > 0 ? 'Owes You' : p.balance < 0 ? 'You Owe' : 'Settled'), h('p', { class: 'figure num' }, money(Math.abs(p.balance)))),
     h('div', { class: 'toolbar' },
-      p.balance > 0 && [button('Remind', () => remind(p), 'primary'), button('Record repayment', () => openTxn(null, { type: 'transfer', accountId: p.id, toId: own, amountCents: p.balance })),
-        button('Write off', () => openTxn(null, { type: 'expense', accountId: p.id, amountCents: p.balance, category: 'other', merchant: `Not repaid by ${p.name}`.slice(0, 100) }))],
-      p.balance < 0 && button('Pay back', () => openTxn(null, { type: 'transfer', accountId: own, toId: p.id, amountCents: -p.balance }), 'primary'),
-      button('They paid for me', () => openTxn(null, { type: 'expense', accountId: p.id }))),
+      p.balance > 0 && [button('Remind', () => remind(p), 'primary'), button('Record Repayment', () => openTxn(null, { type: 'transfer', accountId: p.id, toId: own, amountCents: p.balance })),
+        button('Write Off', () => openTxn(null, { type: 'expense', accountId: p.id, amountCents: p.balance, category: 'other', merchant: `Not repaid by ${p.name}`.slice(0, 100) }))],
+      p.balance < 0 && button('Pay Back', () => openTxn(null, { type: 'transfer', accountId: own, toId: p.id, amountCents: -p.balance }), 'primary'),
+      button('They Paid for Me', () => openTxn(null, { type: 'expense', accountId: p.id }))),
     p.balance > 0 && p.chaseOn && h('p', { class: 'muted' }, `You’ll be reminded on ${showDate(p.chaseOn)}.`),
-    open.length > 0 && section('Still to be repaid', null, h('ul', { class: 'list' }, open.map(({ t, cents }) => h('li', { class: 'item' }, h('span', { class: 'grow' }, title(t, m), h('small', {}, showDate(t.date))), h('span', { class: 'num' }, money(cents)))))),
+    open.length > 0 && section('Still to Be Repaid', null, h('ul', { class: 'list' }, open.map(({ t, cents }) => h('li', { class: 'item' }, h('span', { class: 'grow' }, title(t, m), h('small', {}, showDate(t.date))), h('span', { class: 'num' }, money(cents)))))),
     list.length ? section('History', null, h('div', { class: 'ledger' }, dayGroups(list, m, { withMonth: true, forId: p.id }))) : h('p', { class: 'muted' }, 'Nothing shared yet. Split an expense to add one.')] };
 }
 
 export function openPerson(p) {
   const name = input({ value: p?.name || '', maxlength: 60 });
   const chase = input({ type: 'date', value: p?.chaseOn || '' });
-  sheet({ title: p ? 'Edit friend' : 'Add friend', body: [field('Name', name), p && field('Remind me to ask on', chase, 'Shows in the app while they owe you. Leave blank for no reminder.')],
+  sheet({ title: p ? 'Edit Friend' : 'Add Friend', body: [field('Name', name), p && field('Remind Me to Ask On', chase, 'Shows in the app while they owe you. Leave blank for no reminder.')],
     onSave() {
       const text = name.value.trim(); if (!text) return 'Enter a name.';
       if (model().people.some((x) => x.id !== p?.id && x.name.toLowerCase() === text.toLowerCase())) return 'You already have a friend with this name.';
@@ -61,7 +61,7 @@ export function openPerson(p) {
       if (p.balance) { toast('Settle or write off the balance first.'); return false; }
       const uses = (t) => t.accountId === p.id || t.toId === p.id || t.split?.people.some((x) => x.id === p.id);
       if (m.repeats.some((r) => uses(r.template))) { toast('A repeating entry uses this friend. Stop it first.'); return false; }
-      const ok = await ask(`Delete ${p.name}?`, 'Past entries stay in your history.', 'Delete friend') && attempt(() => store.remove('accounts', p.id));
+      const ok = await ask(`Delete ${p.name}?`, 'Past entries stay in your history.', 'Delete Friend') && attempt(() => store.remove('accounts', p.id));
       if (ok) location.hash = 'accounts'; return ok;
-    }), deleteLabel: 'Delete friend' });
+    }), deleteLabel: 'Delete Friend' });
 }

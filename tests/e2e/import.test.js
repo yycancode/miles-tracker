@@ -41,8 +41,9 @@ test('a Money Manager Excel file imports as history, can be undone, and leaves b
     [46008, 'Old Bank', 'Salary', '', 'Pay', 5200, 'Income', '', 5200, 'SGD', 5200],
     [46007, 'Old Bank', 'UOB Preferred Visa', '', '', 300, 'Transfer-Out', '', 300, 'SGD', 300],
     [46006, 'Cash', 'Food', '', 'Broken', 'n/a', 'Exp.', '', '', 'SGD', '']]));
+  await app.run(`set(document.querySelector('[data-key="acc-old bank"]'), 'closed'); await tick();`);
   const page = await app.run('return text()');
-  assert.match(page, /New entries\s+4/); assert.match(page, /Income\s+S\$5,200\.00/); assert.match(page, /Expenses\s+S\$18\.70/); assert.match(page, /1 row needs attention/);
+  assert.match(page, /New Entries\s+4/); assert.match(page, /Income\s+S\$5,200\.00/); assert.match(page, /Expenses\s+S\$18\.70/); assert.match(page, /1 row needs attention/);
   for (const [w, hgt] of [[390, 844], [320, 640], [820, 1180]]) { await app.size(w, hgt); await app.sleep(50); assert.ok(await app.overflow() <= 0, `${w} wide`); await app.shot(`import-${w}`); }
   await app.size(390, 844);
   await app.run(`btn('Import 4 entries').click(); await tick(); await tick();`);
@@ -53,9 +54,9 @@ test('a Money Manager Excel file imports as history, can be undone, and leaves b
   assert.equal(await app.run(`return JSON.parse(localStorage['mmt.data']).txns.find((t) => t.merchant === 'Chicken').history`), true);
   assert.equal(await totals(app), before);
   // A closed account isn't offered for new entries, or counted.
-  assert.doesNotMatch(await app.go('accounts'), /Old Bank/);
+  assert.doesNotMatch(await app.go('accounts'), /Old Bank/); assert.match(await app.run('return text()'), /Closed Accounts \(1\)/);
   // Undo, from More.
-  await app.go('more'); await app.run(`btn('Undo last import').click(); await tick(); btn('Undo import').click(); await tick();`);
+  await app.go('more'); await app.run(`btn('Undo Last Import').click(); await tick(); btn('Undo Import').click(); await tick();`);
   assert.equal(await app.run(`const d = JSON.parse(localStorage['mmt.data']); return d.txns.filter((t) => t.history).length + d.accounts.filter((a) => a.closed).length`), 0);
   assert.deepEqual(app.errors, []);
 }));
@@ -72,17 +73,45 @@ test('CSV: asks about dates and columns, skips what’s already here, and export
   await app.go('import');
   await choose(app, 'a.csv', 'Date,Account,Category,Amount,Income/Expense,Note\n2026-02-03,Cash,Dining,5,Exp.,Tea\n2026-02-04,Cash,Dining,7,Exp.,Renamed cake');
   const page = await app.run('return text()');
-  assert.match(page, /Already imported, skipped\s+1/); assert.match(page, /Include possible duplicates\s+1 entry/); assert.match(page, /nothing new to import/);
+  assert.match(page, /Already Imported, Skipped\s+1/); assert.match(page, /Include Possible Duplicates\s+1 entry/); assert.match(page, /nothing new to import/);
   await choose(app, 'old.xls', Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 1, 2, 3])); assert.match(await app.run(`return document.getElementById('toasts').innerText`), /older Excel file/);
   await choose(app, 'bad.xlsx', Buffer.from('PK nothing useful in here')); assert.match(await app.run(`return document.getElementById('toasts').innerText`), /can’t be read/);
   // Export everything, then bring it into an empty app.
-  await app.go('more'); await app.run(`btn('Export entries').click(); await tick(); btn('Export').click();`);
+  await app.go('more'); await app.run(`btn('Export Entries').click(); await tick(); btn('Export').click();`);
   const name = await app.until('the export', () => readdirSync(app.downloads).find((f) => f.endsWith('.csv')));
   const text = readFileSync(join(app.downloads, name), 'utf8'); assert.match(text, /2026-02-04,Cash,Dining,,Cake,7,Exp\./);
-  await app.go('more'); await app.run(`btn('Erase all data').click(); await tick(); btn('Erase everything').click(); await tick();`);
+  await app.go('more'); await app.run(`btn('Erase All Data').click(); await tick(); btn('Erase Everything').click(); await tick();`);
   await app.go('import'); await choose(app, 'back.csv', text);
   await app.run(`btn('Import 2 entries').click(); await tick(); await tick();`);
   assert.match(await app.run('return text()'), /Expenses\s+S\$12\.00/);
   await app.run(`[...document.querySelectorAll('.entry')][0].click(); await tick(); btn('Save').click(); await tick(); if (document.querySelector('dialog[open]')) throw Error(top().querySelector('.error').textContent);`);
+  assert.deepEqual(app.errors, []);
+}));
+
+test('accounts in a file are added as new, with credit and debit cards set up on the way', { timeout: 60000 }, () => withApp(async (app) => {
+  await app.go('import');
+  await choose(app, 'a.csv', 'Date,Account,Category,Amount,Income/Expense,Note\n2026-12-03,DBS Multiplier,Salary,5000,Income,Pay\n2026-12-04,DBS Debit Card,Hawker,7,Exp.,Prata\n2026-12-05,UOB Visa Signature,Hawker,9,Exp.,Satay\n2026-12-06,Citi Rewards,Hawker,8,Exp.,Laksa');
+  const kinds = () => app.run(`return [...document.querySelectorAll('[data-key^=acc-]')].map((x) => x.value).sort()`);
+  assert.deepEqual(await kinds(), ['new:bank', 'new:card', 'new:card', 'new:debit']);
+  for (const w of [320, 390, 820]) { await app.size(w, 844); await app.sleep(50); assert.ok(await app.overflow() <= 0, `${w} wide`); await app.shot(`import-new-${w}`); }
+  await app.size(390, 844);
+  // Changed by hand: this one is really a bank account to us.
+  await app.run(`set(document.querySelector('[data-key="acc-uob visa signature"]'), 'new:bank'); await tick(); btn('Import 4 entries').click(); await tick();`);
+  assert.match(await app.run(`return document.getElementById('toasts').innerText`), /Enter the statement day for Citi Rewards/);
+  await app.run(`set(document.querySelector('[data-key="statementDay-citi rewards"]'), '20'); const b = [...document.querySelectorAll('.match')].filter((x) => x.textContent.includes('Balance Today')); set(b[0].querySelector('input'), '1000'); btn('Import 4 entries').click(); await tick(); await tick();`);
+  const accounts = await app.go('accounts');
+  assert.match(accounts, /Citi Rewards/); assert.match(accounts, /Debit Cards\s+DBS Debit Card\s+From DBS Multiplier/); assert.match(accounts, /DBS Multiplier\s+S\$1,000\.00/);
+  // Paying by debit card lowers the bank account.
+  await addExpense(app, '12', { merchant: 'Roti', payWith: 'DBS Debit Card' });
+  assert.match(await app.go('accounts'), /Net Total\s+S\$988\.00[^]*DBS Multiplier\s+S\$988\.00/);
+  const open = (name) => app.run(`location.hash = 'accounts'; await tick(); [...document.querySelectorAll('a.item')].find((x) => x.textContent.startsWith('${name}')).click(); await tick(); return text()`);
+  await app.run(`const { period } = await import('/js/views/shared.js'); period.month = null;`);
+  assert.match(await open('DBS Multiplier'), /Roti\s+No Category · DBS Debit Card\s+−S\$12\.00/); assert.match(await open('DBS Debit Card'), /Spends from DBS Multiplier/);
+  // An account added as the wrong type becomes a card, and its entries come with it.
+  await open('UOB Visa Signature');
+  await app.run(`btn('Edit').click(); await tick(); btn('Change to Credit Card').click(); await tick(); set('Statement Day', '5'); btn('Save').click(); await tick(); await tick();`);
+  await app.run(`const { period } = await import('/js/views/shared.js'); period.month = '2026-12';`); await app.go('accounts');
+  assert.match(await open('UOB Visa Signature'), /To Pay[^]*Satay/);
+  assert.equal(await app.run(`return JSON.parse(localStorage['mmt.data']).txns.length`), 5);
   assert.deepEqual(app.errors, []);
 }));

@@ -36,7 +36,7 @@ export function title(t, m) {
   if (t.type === 'transfer' && friend(t.accountId)) return `${friend(t.accountId)} paid you back`;
   if (t.type === 'transfer' && friend(t.toId)) return `You paid back ${friend(t.toId)}`;
   if (t.type === 'transfer') return `${m.cards.some((c) => c.id === t.toId) ? 'Payment to' : 'Transfer to'} ${m.name(t.toId)}`;
-  if (t.type === 'adjustment') return 'Balance adjustment';
+  if (t.type === 'adjustment') return 'Balance Adjustment';
   return t.merchant || (t.type === 'income' && !t.category ? 'Income' : m.book.name(t.category));
 }
 const KIND = { transfer: 'Transfer', adjustment: 'Adjusted', refund: 'Refund' };

@@ -59,11 +59,11 @@ export function computeMiles(card, txns) {
     const sign = t.type === 'refund' ? -1 : 1;
     if (mode === 'exact') {
       const miles = sign * (t.milesExact || 0);
-      byTxn.set(t.id, { miles, points: miles * rules.ratio.points / rules.ratio.miles, label: 'Exact figure' });
+      byTxn.set(t.id, { miles, points: miles * rules.ratio.points / rules.ratio.miles, label: 'Exact Figure' });
       continue;
     }
     if (mode === 'none' || (mode === 'auto' && rules.excluded.includes(typeOf(t)))) {
-      byTxn.set(t.id, { miles: 0, points: 0, label: 'Earns nothing' });
+      byTxn.set(t.id, { miles: 0, points: 0, label: 'Earns Nothing' });
       continue;
     }
     const cents = sign * t.amountCents;
@@ -71,7 +71,7 @@ export function computeMiles(card, txns) {
     const basePts = round(counted(t, cents, `base${baseRate}`) / 100 * baseRate);
 
     let bonusPts = 0;
-    let label = 'Base rate';
+    let label = 'Base Rate';
     const bonus = findBonus(rules, t);
     if (bonus) {
       const eligible = counted(t, cents, `bonus-${bonus.capId || bonus.id}`);
@@ -85,7 +85,7 @@ export function computeMiles(card, txns) {
         part = Math.min(before + eligible, cap.limitCents) - Math.min(before, cap.limitCents);
       }
       bonusPts = round(part / 100 * Math.max(0, bonus.rate - baseRate));
-      if (eligible && !part) label = 'Cap used, base rate';
+      if (eligible && !part) label = 'Cap Used, Base Rate';
       else label = part === eligible ? bonus.name : `${bonus.name}, part over cap`;
     }
     const points = basePts + bonusPts;

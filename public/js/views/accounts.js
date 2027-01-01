@@ -13,7 +13,7 @@ import { period, monthNav, swipe, totals, dayGroups } from './shared.js';
 
 export function accounts() {
   const m = model();
-  if (!m.accounts.length && !m.cards.length && !m.debits.length && !m.closed.length) return empty('No accounts yet. Add your bank, cash and e-wallet balances.', button('Add account', () => openAccount(), 'primary'));
+  if (!m.accounts.length && !m.cards.length && !m.debits.length && !m.closed.length) return empty('No accounts yet. Add your bank, cash and e-wallet balances.', button('Add Account', () => openAccount(), 'primary'));
   const owedToMe = m.people.reduce((n, p) => n + Math.max(0, p.balance), 0); const iOwe = m.people.reduce((n, p) => n + Math.max(0, -p.balance), 0);
   const assets = m.accounts.filter((a) => a.kind !== 'loan').reduce((n, a) => n + a.balance, owedToMe);
   const debts = m.accounts.filter((a) => a.kind === 'loan').reduce((n, a) => n - a.balance, 0) + m.cards.reduce((n, c) => n + c.owed, iOwe);
@@ -27,16 +27,16 @@ export function accounts() {
     const late = left((s) => s.status === 'overdue'); const n = late || left(() => true);
     return n > 0 && h('small', { class: late ? 'warn' : '' }, `${money(n)} ${late ? 'overdue' : 'to pay'}`);
   };
-  return [h('div', { class: 'net' }, h('p', { class: 'muted' }, 'Net total'), h('p', { class: 'figure num' }, money(assets - debts)), h('dl', { class: 'pair' }, h('div', {}, h('dt', {}, 'You have'), h('dd', { class: 'num' }, money(assets))), h('div', {}, h('dt', {}, 'You owe'), h('dd', { class: 'num' }, money(debts))))),
-    bills.ready.length > 0 && section('Ready to pay', null, h('ul', { class: 'list' }, bills.ready.map((b) => billRow(b, m.today)))),
+  return [h('div', { class: 'net' }, h('p', { class: 'muted' }, 'Net Total'), h('p', { class: 'figure num' }, money(assets - debts)), h('dl', { class: 'pair' }, h('div', {}, h('dt', {}, 'You Have'), h('dd', { class: 'num' }, money(assets))), h('div', {}, h('dt', {}, 'You Owe'), h('dd', { class: 'num' }, money(debts))))),
+    bills.ready.length > 0 && section('Ready to Pay', null, h('ul', { class: 'list' }, bills.ready.map((b) => billRow(b, m.today)))),
     h('div', { class: 'groups' },
-      m.cards.length > 0 && group('Cards, total owed', m.cards.reduce((n, c) => n + c.owed, 0), m.cards.map((c) => link(c, miniCard(presetById(c.presetId).color), due(c), c.owed))),
+      m.cards.length > 0 && group('Cards, Total Owed', m.cards.reduce((n, c) => n + c.owed, 0), m.cards.map((c) => link(c, miniCard(presetById(c.presetId).color), due(c), c.owed))),
       groups.map((g) => group(g.name, g.list.reduce((n, a) => n + a.balance, 0), g.list.map((a) => link(a, tile(kindLook(g.kind)), null, a.balance)))),
       m.debits.length > 0 && h('section', { class: 'group' }, h('header', {}, h('h2', {}, 'Debit Cards')), h('ul', { class: 'list' }, m.debits.map((d) => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(d.id)}` }, tile(kindLook('debit')), h('span', { class: 'grow' }, d.name, h('small', { class: d.bankId ? '' : 'warn' }, d.bankId ? `From ${m.name(d.bankId)}` : 'Link a bank account to use it')), icon('right')))))),
-      m.people.length > 0 && group('Owed to me', owedToMe, m.people.map(personRow))),
-    bills.upcoming.length > 0 && section('Coming up', null, h('ul', { class: 'list' }, bills.upcoming.map((b) => billRow(b, m.today)))),
+      m.people.length > 0 && group('Owed to Me', owedToMe, m.people.map(personRow))),
+    bills.upcoming.length > 0 && section('Coming Up', null, h('ul', { class: 'list' }, bills.upcoming.map((b) => billRow(b, m.today)))),
     m.closed.length > 0 && h('details', {}, h('summary', {}, `Closed Accounts (${m.closed.length})`), h('ul', { class: 'list' }, m.closed.map((a) => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(a.id)}` }, tile(kindLook(a.kind)), h('span', { class: 'grow' }, a.name), icon('right')))))),
-    h('div', { class: 'toolbar' }, m.accounts.length > 0 && button('Transfer', () => openTxn(null, { type: 'transfer' })), button('Add account', () => openAccount()), button('Add card', () => openCard()), button('Add friend', () => openPerson()))];
+    h('div', { class: 'toolbar' }, m.accounts.length > 0 && button('Transfer', () => openTxn(null, { type: 'transfer' })), button('Add Account', () => openAccount()), button('Add Card', () => openCard()), button('Add Friend', () => openPerson()))];
 }
 
 /** One account: its balance, and how each entry this month changed it. */

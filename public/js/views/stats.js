@@ -31,7 +31,7 @@ export function stats(redraw) {
 
 function breakdown(m, shown) {
   const rows = [...byCategory(shown, view.kind, m.book.root)].sort((a, b) => b[1] - a[1]);
-  if (!rows.length) return empty(view.kind === 'income' ? 'No income in this period.' : 'No spending in this period.', button('Add entry', () => openTxn(null, { type: view.kind }), 'primary'));
+  if (!rows.length) return empty(view.kind === 'income' ? 'No income in this period.' : 'No spending in this period.', button('Add Entry', () => openTxn(null, { type: view.kind }), 'primary'));
   const positive = rows.filter(([, n]) => n > 0);
   const total = positive.reduce((n, [, c]) => n + c, 0);
   const slices = positive.length > MAX_SLICES ? positive.slice(0, MAX_SLICES - 1) : positive;
@@ -78,7 +78,7 @@ function trend(m, kind, categoryId, redraw) {
   const max = Math.max(...values, 1);
   const caption = h('p', { class: 'between' }); const show = (i) => caption.replaceChildren(h('span', {}, showMonth(months[i])), h('strong', { class: 'num' }, money(values[i])));
   const now = Math.max(0, months.indexOf(period.value)); show(now);
-  return h('section', {}, h('h2', {}, kind === 'income' ? 'Income by month' : 'Spending by month'), caption,
+  return h('section', {}, h('h2', {}, kind === 'income' ? 'Income by Month' : 'Spending by Month'), caption,
     h('div', { class: 'trend' }, months.map((x, i) => h('button', { type: 'button', 'aria-label': `${showMonth(x)}, ${money(values[i])}`, 'aria-pressed': String(x === period.value), 'data-key': `bar-${x}`,
       onmouseenter: () => show(i), onfocus: () => show(i), onmouseleave: () => show(now), onclick: () => { period.month = x; view.show = 'month'; redraw(); } },
     h('span', { class: 'column' }, h('span', { vars: { height: `${Math.max(0, values[i]) / max * 100}%` } })), h('small', { 'aria-hidden': 'true' }, showMonthShort(x).slice(0, 1))))));

@@ -6,7 +6,7 @@ import { withApp, addAccountsAndCards, addExpense, openCard } from './browser.js
 
 test('caps, paying a bill, editing and search', { timeout: 60000 }, () => withApp(async (app) => {
   await app.go('miles');
-  await app.run(`btn('Add card').click(); btn('Save').click(); if (!top().textContent.includes('statement day from 1 to 31')) throw Error('Missing day was accepted'); btn('Cancel').click();`);
+  await app.run(`btn('Add Card').click(); btn('Save').click(); if (!top().textContent.includes('statement day from 1 to 31')) throw Error('Missing day was accepted'); btn('Cancel').click();`);
   await addAccountsAndCards(app);
   await addExpense(app, '500', { merchant: '<img src=x onerror=alert(1)>' });
   await addExpense(app, '200', { merchant: 'Over cap' });
@@ -35,10 +35,10 @@ test('backup, erase, import, reload and offline keep every screen the same', { t
   const before = await screens();
 
   await app.go('more');
-  await app.run(`btn('Export backup').click()`);
+  await app.run(`btn('Export Backup').click()`);
   const file = await app.until('the backup file', () => readdirSync(app.downloads).find((f) => f.endsWith('.json')));
-  await app.run(`btn('Erase all data').click(); await tick(); btn('Erase everything').click(); await tick();`);
-  assert.match(await app.go('transactions'), /Start with a card/);
+  await app.run(`btn('Erase All Data').click(); await tick(); btn('Erase Everything').click(); await tick();`);
+  assert.match(await app.go('transactions'), /Start With a Card/);
 
   await app.go('more');
   await app.chooseFile(join(app.downloads, file));
@@ -58,16 +58,16 @@ test('backup, erase, import, reload and offline keep every screen the same', { t
 
 test('a card set to pay on its statement date can be paid that day', { timeout: 60000 }, () => withApp(async (app) => {
   await app.go('accounts');
-  for (const name of ['First', 'Bills']) await app.run(`btn('Add account').click(); set('Name', '${name}'); set('Current balance', '1000'); btn('Save').click();`);
+  for (const name of ['First', 'Bills']) await app.run(`btn('Add Account').click(); set('Name', '${name}'); set('Current Balance', '1000'); btn('Save').click();`);
   await app.go('miles');
   await app.run(`const { today } = await import('/js/domain/dates.js');
-    btn('Add card').click(); set('Statement day', String(Number(today().slice(8)))); set('Pay on', 'statement');
-    const from = ctl('Usually pay from'); set(from, [...from.options].find((o) => o.text === 'Bills').value); btn('Save').click();`);
+    btn('Add Card').click(); set('Statement Day', String(Number(today().slice(8)))); set('Pay On', 'statement');
+    const from = ctl('Usually Pay From'); set(from, [...from.options].find((o) => o.text === 'Bills').value); btn('Save').click();`);
   await addExpense(app, '80');
-  assert.match(await app.go('accounts'), /Ready to pay\s+UOB Preferred Visa\s+Due in 25 days\s+Statement date[^]*Payment due[^]*S\$80\.00/);
+  assert.match(await app.go('accounts'), /Ready to Pay\s+UOB Preferred Visa\s+Due in 25 days\s+Statement Date[^]*Payment Due[^]*S\$80\.00/);
   await app.shot('pay-on-statement-date');
   await app.run(`btn('Pay').click(); await tick(); btn('Save').click();`);
-  assert.doesNotMatch(await app.go('accounts'), /Ready to pay/);
+  assert.doesNotMatch(await app.go('accounts'), /Ready to Pay/);
   assert.match(await app.go('accounts'), /Bills\s+S\$920\.00/);
   await addExpense(app, '5');
   assert.match(await openCard(app, 'UOB Preferred'), /S\$5\.00 left to pay/);
@@ -77,12 +77,12 @@ test('a card set to pay on its statement date can be paid that day', { timeout: 
 test('fast entry: keypad sums, steps, own categories, suggestions, favourites and repeats', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app);
   await app.go('categories');
-  await app.run(`btn('Add category').click(); set('Name', 'Kopi'); set('Part of', 'dining'); btn('Save').click(); await tick();`);
+  await app.run(`btn('New Category').click(); set('Name', 'Kopi'); set('Part Of', 'dining'); btn('Save').click(); await tick();`);
   // Keypad, then category, then card, in that order.
   await app.run(`document.getElementById('add').click(); await tick();
     for (const k of ['1', '2', '.', '5', '+', '3', '×', '2']) btn(k).click();
     if (!top().querySelector('.sum').textContent.includes('18.50')) throw Error('Sum: ' + top().querySelector('.sum').textContent);
-    btn('Done').click(); choose('Kopi'); choose('UOB PRVI'); set('Merchant', 'Ya Kun'); btn('Save').click(); await tick();`);
+    btn('Done').click(); choose('Dining'); choose('Kopi'); choose('UOB PRVI'); set('Merchant', 'Ya Kun'); btn('Save').click(); await tick();`);
   assert.match(await app.go('transactions'), /Ya Kun\s+Kopi · UOB PRVI Miles\s+S\$18\.50/);
   assert.match(await app.go('stats'), /Dining\s+100%\s+S\$18\.50/);
   assert.match(await app.go('category/dining'), /Kopi\s+S\$18\.50/);
@@ -90,11 +90,11 @@ test('fast entry: keypad sums, steps, own categories, suggestions, favourites an
   await app.run(`const d = await import('/js/domain/dates.js');
     document.getElementById('add').click(); set(top().querySelector('.amount'), '20'); set('Merchant', 'ya'); btn('Ya Kun').click();
     if (!top().textContent.includes('Dining: Kopi')) throw Error('Suggestion not applied');
-    btn('Save as favourite').click(); set('Date', d.addDays(d.today(), -65)); set('Repeat', 'month'); btn('Save').click(); await tick();`);
+    btn('Save as Favourite').click(); set('Date', d.addDays(d.today(), -65)); set('Repeat', 'month'); btn('Save').click(); await tick();`);
   const made = () => app.run(`return JSON.parse(localStorage['mmt.data']).txns.filter((t) => t.id.startsWith('rep:') && !t.deleted).length`);
   assert.equal(await made(), 3);
   await app.reload(); assert.equal(await made(), 3);
-  assert.match(await app.go('repeats'), /Ya Kun[^]*Every month, next on/);
+  assert.match(await app.go('repeats'), /Ya Kun[^]*Every Month, next on/);
   await app.go('transactions');
   await app.run(`document.querySelector('[aria-label=Favourites]').click(); await tick(); top().querySelector('button.item').click(); await tick(); if (top().querySelector('.amount').value !== '20.00') throw Error('Favourite amount'); btn('Cancel').click();`);
   assert.deepEqual(app.errors, []);
@@ -111,17 +111,17 @@ test('data from the first version opens with the same totals', { timeout: 60000 
 
 test('split a dinner, get reminded, record a repayment and write off the rest', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app);
-  await addExpense(app, '120', { merchant: 'Team dinner', save: false });
-  await app.run(`pick('Split with'); await tick(); for (const n of ['Ben', 'Siti', 'Wei']) { set(top().querySelector('.add-row input'), n); btn('Add').click(); } btn('Done').click(); await tick();
+  await addExpense(app, '120', { merchant: 'Team dinner', category: 'Dining', save: false });
+  await app.run(`pick('Split With'); await tick(); for (const n of ['Ben', 'Siti', 'Wei']) { set(top().querySelector('.add-row input'), n); btn('Add').click(); } btn('Done').click(); await tick();
     if (!top().textContent.includes('Your share S$30.00')) throw Error(top().textContent); btn('Save').click(); await tick();`);
   assert.match(await app.go('transactions'), /Your share of S\$120\.00\s+S\$30\.00\s+480 miles/);
   assert.match(await app.go('stats'), /Dining\s+100%\s+S\$30\.00/);
-  assert.match(await app.go('accounts'), /Owed to me\s+S\$90\.00\s+Ben\s+Ask on [^\n]+\s+S\$30\.00\s+owes you/);
+  assert.match(await app.go('accounts'), /Owed to Me\s+S\$90\.00\s+Ben\s+Ask on [^\n]+\s+S\$30\.00\s+owes you/);
   const ben = await app.run(`return JSON.parse(localStorage['mmt.data']).accounts.find((a) => a.name === 'Ben').id`);
   const page = () => app.go(`account/${ben}`);
   // The reminder appears on its day, and sharing it moves the next one a week on.
   await page();
-  await app.run(`const d = await import('/js/domain/dates.js'); btn('Edit').click(); set('Remind me to ask on', d.today()); btn('Save').click(); await tick();
+  await app.run(`const d = await import('/js/domain/dates.js'); btn('Edit').click(); set('Remind Me to Ask On', d.today()); btn('Save').click(); await tick();
     navigator.share = async (x) => { window.sent = x.text; };`);
   assert.match(await app.go('transactions'), /Ben owes you S\$30\.00/);
   await app.run(`btn('Remind').click(); await tick();`);
@@ -129,17 +129,17 @@ test('split a dinner, get reminded, record a repayment and write off the rest', 
   assert.doesNotMatch(await app.go('transactions'), /Ben owes you/);
   // S$10 back, then give up on the rest.
   await page();
-  await app.run(`btn('Record repayment').click(); await tick(); set(top().querySelector('.amount'), '10'); btn('Save').click(); await tick();`);
-  assert.match(await page(), /Owes you\s+S\$20\.00[^]*Ben paid you back/);
-  await app.run(`btn('Write off').click(); await tick(); btn('Save').click(); await tick();`);
+  await app.run(`btn('Record Repayment').click(); await tick(); set(top().querySelector('.amount'), '10'); btn('Save').click(); await tick();`);
+  assert.match(await page(), /Owes You\s+S\$20\.00[^]*Ben paid you back/);
+  await app.run(`btn('Write Off').click(); await tick(); btn('Save').click(); await tick();`);
   assert.match(await page(), /Settled\s+S\$0\.00/);
   const stats = await app.go('stats');
   assert.match(stats, /Expenses\s+S\$50\.00/); assert.match(stats, /Income\s+S\$0\.00/);
   // A friend pays for you, then you pay them back.
   await page();
-  await app.run(`btn('They paid for me').click(); await tick(); set(top().querySelector('.amount'), '15'); btn('Save').click(); await tick();`);
-  assert.match(await page(), /You owe\s+S\$15\.00/);
-  await app.run(`btn('Pay back').click(); await tick(); btn('Save').click(); await tick();`);
+  await app.run(`btn('They Paid for Me').click(); await tick(); set(top().querySelector('.amount'), '15'); btn('Save').click(); await tick();`);
+  assert.match(await page(), /You Owe\s+S\$15\.00/);
+  await app.run(`btn('Pay Back').click(); await tick(); btn('Save').click(); await tick();`);
   assert.match(await page(), /Settled/);
   await app.reload(); assert.match(await app.go('accounts'), /Siti/);
   assert.deepEqual(app.errors, []);
@@ -150,10 +150,10 @@ test('miles finder adds place and card miles, and records the purchase', { timeo
   await app.go('miles');
   await app.run(`document.querySelector('a[href="#finder"]').click(); await tick();`);
   // A typed rate keeps this test independent of promotions that end.
-  const text = await app.run(`set('Where', 'pelago:kris'); set('Amount', '100'); set('Miles per', '5'); return text()`);
-  assert.match(text, /KrisFlyer miles\s+500/); assert.match(text, /Estimated total\s+6[0-9]{2}/);
-  await app.run(`btn('Record this purchase').click(); await tick(); btn('Save').click(); await tick();`);
-  assert.match(await app.go('transactions'), /Pelago\s+Flights & hotels · UOB PRVI Miles\s+S\$100\.00/);
+  const text = await app.run(`set('Where', 'pelago:kris'); set('Amount', '100'); set('Miles Per', '5'); return text()`);
+  assert.match(text, /KrisFlyer miles\s+500/); assert.match(text, /Estimated Total\s+6[0-9]{2}/);
+  await app.run(`btn('Record This Purchase').click(); await tick(); btn('Save').click(); await tick();`);
+  assert.match(await app.go('transactions'), /Pelago\s+Flights & Hotels · UOB PRVI Miles\s+S\$100\.00/);
   assert.match(await app.run(`location.hash = 'finder'; await tick(); set('Where', 'heymax:voucher'); return text()`), /Max Miles\s+100/);
   assert.deepEqual(app.errors, []);
 }));

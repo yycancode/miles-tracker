@@ -8,13 +8,13 @@ describe('nothing overflows sideways', { concurrency: 2 }, () => SIZES.forEach((
   await addAccountsAndCards(app);
   await addExpense(app, '650', { merchant: 'A shop with quite a long name to wrap' });
   await addExpense(app, '120', { daysAgo: 40 });
-  const extra = [['Groceries', 212.4, 2], ['Bus & MRT', 48.2, 1], ['Petrol', 96, 3], ['Flights & hotels', 1480, 12], ['Entertainment', 64, 5], ['Utilities', 131.7, 8], ['Insurance', 88, 9], ['Education', 40, 4], ['Hospital', 25, 6], ['Groceries', 190, 64]];
+  const extra = [['Groceries', 212.4, 2], ['Bus & MRT', 48.2, 1], ['Petrol', 96, 3], ['Flights & Hotels', 1480, 12], ['Entertainment', 64, 5], ['Utilities', 131.7, 8], ['Insurance', 88, 9], ['Education', 40, 4], ['Hospital', 25, 6], ['Groceries', 190, 64]];
   for (const [category, amount, n] of extra) { await addExpense(app, String(amount), { category }); await addExpense(app, String(amount / 2), { category, daysAgo: n, payWith: 'Citi' }); }
   await addExpense(app, '120', { merchant: 'Team dinner', save: false });
-  await app.run(`pick('Split with'); await tick(); for (const n of ['Ben', 'Siti with a longer name', 'Wei']) { set(top().querySelector('.add-row input'), n); btn('Add').click(); } btn('Done').click(); btn('Save').click(); await tick();`);
+  await app.run(`pick('Split With'); await tick(); for (const n of ['Ben', 'Siti with a longer name', 'Wei']) { set(top().querySelector('.add-row input'), n); btn('Add').click(); } btn('Done').click(); btn('Save').click(); await tick();`);
   const friend = await app.run(`return JSON.parse(localStorage['mmt.data']).accounts.find((a) => a.name === 'Ben').id`);
   await app.go('stats');
-  await app.run(`btn('Budget').click(); btn('Set budgets').click(); set('Everything', '700'); btn('Save').click(); await tick(); btn('Month').click();`);
+  await app.run(`btn('Budget').click(); btn('Set Budgets').click(); set('Everything', '700'); btn('Save').click(); await tick(); btn('Month').click();`);
   await app.run(`document.querySelectorAll('.toast').forEach((x) => x.remove())`);
   const card = await app.run(`return JSON.parse(localStorage['mmt.data']).cards[0].id`);
   const check = async (name) => { await app.shot(name); assert.ok(await app.overflow() <= 0, `${name} overflows`); };
@@ -29,7 +29,7 @@ describe('nothing overflows sideways', { concurrency: 2 }, () => SIZES.forEach((
     await app.run(`document.getElementById('add').click(); await tick();`); await check(`${size}-${mode}-keypad`);
     await app.run(`top().querySelector('.done').click(); await tick();`); await check(`${size}-${mode}-category-picker`); await app.run(`btn('Cancel').click(); await tick();`);
     await addExpense(app, '30', { save: false }); await check(`${size}-${mode}-entry-form`);
-    for (const how of ['Equally', 'Amounts', 'Shares']) { await app.run(`pick('Split with'); await tick(); [...top().querySelectorAll('.tick')].find((x) => x.textContent === 'Siti with a longer name').click(); [...top().querySelectorAll('label')].find((x) => x.textContent === '${how}').click(); await tick();`); await check(`${size}-${mode}-split-${how.toLowerCase()}`); await app.run(`btn('Cancel').click(); await tick();`); }
+    for (const how of ['Equally', 'Amounts', 'Shares']) { await app.run(`pick('Split With'); await tick(); [...top().querySelectorAll('.tick')].find((x) => x.textContent === 'Siti with a longer name').click(); [...top().querySelectorAll('label')].find((x) => x.textContent === '${how}').click(); await tick();`); await check(`${size}-${mode}-split-${how.toLowerCase()}`); await app.run(`btn('Cancel').click(); await tick();`); }
     await app.run(`btn('Cancel').click(); await tick();`);
     await app.run(`location.hash = 'card/${card}'; await tick(); btn('Edit').click(); await tick();`); await check(`${size}-${mode}-card-form`); await app.run(`btn('Cancel').click(); await tick();`);
   }

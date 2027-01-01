@@ -28,7 +28,7 @@ export function toCsv(rows) {
   return `\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
 }
 
-export const FIELDS = [['date', 'Date'], ['account', 'Account'], ['amount', 'Amount'], ['type', 'Income or expense'], ['category', 'Category'], ['sub', 'Subcategory'], ['note', 'Note or merchant'], ['description', 'Description'], ['currency', 'Currency'], ['share', 'Your share']];
+export const FIELDS = [['date', 'Date'], ['account', 'Account'], ['amount', 'Amount'], ['type', 'Income or expense'], ['category', 'Category'], ['sub', 'Subcategory'], ['note', 'Note or merchant'], ['description', 'Description'], ['currency', 'Currency'], ['share', 'Your Share']];
 const HEADINGS = {
   date: /^(date|period|date ?& ?time|datetime)$/, account: /^(accounts?|from account|payment method)$/, type: /^(income ?\/ ?expenses?|type|transaction type)$/,
   category: /^(main ?)?category$/, sub: /^sub[ -]?categor(y|ies)$/, note: /^(note|merchant|payee|title)$/, description: /^(description|memo|remarks?|details?)$/, currency: /^currency$/, share: /^your share$/,
@@ -159,11 +159,11 @@ const TYPE = { income: 'Income', expense: 'Exp.', refund: 'Refund', transfer: 'T
 /** Rows for a spreadsheet, newest first, using Money Manager's column names. */
 export function entryRows(txns, m, methodName = () => '') {
   const dollars = (c) => Number((c / 100).toFixed(2));
-  return [['Date', 'Account', 'Category', 'Subcategory', 'Note', 'Amount', 'Income/Expense', 'Description', 'How paid', 'Your share', 'Estimated miles'],
+  return [['Date', 'Account', 'Category', 'Subcategory', 'Note', 'Amount', 'Income/Expense', 'Description', 'How Paid', 'Your Share', 'Estimated Miles'],
     ...[...txns].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt)).map((t) => {
       const spend = t.type === 'expense' || t.type === 'refund'; const main = t.category && m.book.root(t.category);
       const miles = m.cards.find((c) => c.id === t.accountId)?.earned.byTxn.get(t.id)?.miles;
-      return [t.date, m.name(t.accountId), t.type === 'transfer' ? m.name(t.toId) : t.category ? m.book.name(main) : t.type === 'income' ? 'Other income' : '', main && main !== t.category ? m.book.name(t.category) : '', t.merchant || '',
+      return [t.date, m.name(t.accountId), t.type === 'transfer' ? m.name(t.toId) : t.category ? m.book.name(main) : t.type === 'income' ? 'Other Income' : '', main && main !== t.category ? m.book.name(t.category) : '', t.merchant || '',
         dollars(t.amountCents), TYPE[t.type], t.note || '', t.method ? methodName(t.method) : '', spend ? dollars(t.amountCents - friendsPart(t)) : '', miles ? wholeMiles(miles) : ''];
     })];
 }

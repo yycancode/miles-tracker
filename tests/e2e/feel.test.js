@@ -18,9 +18,9 @@ test('a usual expense takes the amount and three taps, and another can follow', 
   await app.run(`document.getElementById('add').click(); await tick(); for (const k of ['1', '2']) btn(k).click(); [...top().querySelectorAll('.often .cat-key')][1].click(); await tick(); [...top().querySelectorAll('.choice')][0].querySelector('input').click(); btn('Save').click(); await tick();`);
   assert.deepEqual(await openSheets(app), []);
   assert.match(await app.go('transactions'), /S\$12\.00/);
-  // Save and add another keeps the day.
-  await app.run(`document.getElementById('add').click(); await tick(); set(top().querySelector('.amount'), '7'); btn('Yesterday').click(); btn('Save and add another').click(); await tick();`);
-  assert.deepEqual(await openSheets(app), ['Add entry']);
+  // Save and Add Another keeps the day.
+  await app.run(`document.getElementById('add').click(); await tick(); set(top().querySelector('.amount'), '7'); btn('Yesterday').click(); btn('Save and Add Another').click(); await tick();`);
+  assert.deepEqual(await openSheets(app), ['Add Entry']);
   assert.deepEqual(await app.run(`const d = await import('/js/domain/dates.js'); return [top().querySelector('.amount').value, ctl('Date').value === d.addDays(d.today(), -1), document.activeElement.className]`), ['', true, 'amount']);
   await app.run(`btn('Cancel').click(); await tick();`);
   // Yesterday can be in another month, so look at what was saved.
@@ -32,13 +32,13 @@ test('sheets pull down to close, and ask before losing what you typed', { timeou
   await addAccountsAndCards(app); await app.colours('light', 'no-preference');
   const add = async () => { await app.run(`document.getElementById('add').click()`); await app.sleep(500); };
   await add(); await pull(app, 60);
-  assert.deepEqual(await openSheets(app), ['Add entry'], 'a short pull springs back');
+  assert.deepEqual(await openSheets(app), ['Add Entry'], 'a short pull springs back');
   assert.equal(await app.run(`return Math.round(top().getBoundingClientRect().bottom)`), 844);
   await pull(app, 260);
   assert.deepEqual(await openSheets(app), []);
   assert.equal(await app.run(`return document.querySelectorAll('dialog').length`), 0, 'nothing is left behind');
   await add(); await app.run(`btn('5').click()`); await pull(app, 260);
-  assert.deepEqual(await openSheets(app), ['Add entry', 'Discard your changes?']);
+  assert.deepEqual(await openSheets(app), ['Add Entry', 'Discard your changes?']);
   await app.run(`btn('Cancel').click()`); await app.sleep(450);
   assert.equal(await app.run(`return top().querySelector('.amount').value`), '5');
   await pull(app, 260); await app.run(`btn('Discard').click()`); await app.sleep(500);
@@ -89,7 +89,7 @@ test('the bar never covers the end of a screen, and everything is big enough to 
 test('text has enough contrast in light and dark', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app);
   await addExpense(app, '650'); await addExpense(app, '20', { category: 'Groceries', daysAgo: 1, payWith: 'Cash' });
-  await app.go('stats'); await app.run(`btn('Budget').click(); btn('Set budgets').click(); set('Everything', '100'); btn('Save').click(); await tick();`);
+  await app.go('stats'); await app.run(`btn('Budget').click(); btn('Set Budgets').click(); set('Everything', '100'); btn('Save').click(); await tick();`);
   await app.run(`document.querySelectorAll('.toast').forEach((x) => x.remove())`);
   const weak = `
     const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
@@ -111,18 +111,18 @@ test('text has enough contrast in light and dark', { timeout: 60000 }, () => wit
     for (const view of ['transactions', 'stats', 'accounts', 'miles', 'more', 'finder', `card/${card}`, 'category/groceries']) { await app.go(view); assert.deepEqual(await app.run(weak), [], `${view} in ${mode}`); }
     await app.run(`document.getElementById('add').click(); await tick(); set(top().querySelector('.amount'), '5');`); assert.deepEqual(await app.run(weak), [], `keypad in ${mode}`);
     await app.run(`btn('Done').click(); await tick();`); assert.deepEqual(await app.run(weak), [], `categories in ${mode}`);
-    await app.run(`pick('Paid with'); await tick();`); assert.deepEqual(await app.run(weak), [], `cards in ${mode}`);
+    await app.run(`pick('Paid With'); await tick();`); assert.deepEqual(await app.run(weak), [], `cards in ${mode}`);
     await app.run(`btn('Cancel').click(); await tick();`);
   }
 }));
 
 test('a category can be added while adding an entry, without losing it', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app);
-  await app.run(`document.getElementById('add').click(); await tick(); for (const k of ['9', '.', '5']) btn(k).click(); btn('Done').click(); await tick(); btn('New category').click(); await tick();
+  await app.run(`document.getElementById('add').click(); await tick(); for (const k of ['9', '.', '5']) btn(k).click(); btn('Done').click(); await tick(); btn('New Category').click(); await tick();
     const box = top().querySelector('[name=icon]').closest('[role=radiogroup]').getBoundingClientRect(); const spots = [...top().querySelectorAll('[name=icon]')].map((x) => x.getBoundingClientRect());
     if (box.width < 300 || spots.some((r) => r.width < 44 || r.height < 44 || r.bottom > box.bottom + 1) || new Set(spots.map((r) => Math.round(r.left) + ',' + Math.round(r.top))).size !== spots.length) throw Error('icon choices overlap');
-    set('Name', 'Pet food'); if (ctl('Counts for miles').value !== 'dining') throw Error('guess: ' + ctl('Counts for miles').value);
-    set('Counts for miles', 'shopping'); top().querySelector('[name=icon][value=pet]').click(); top().querySelector('[name=tone][value=teal]').click(); btn('Save').click(); await tick();`);
+    set('Name', 'Pet food'); if (ctl('Counts for Miles').value !== 'dining') throw Error('guess: ' + ctl('Counts for Miles').value);
+    set('Counts for Miles', 'shopping'); top().querySelector('[name=icon][value=pet]').click(); top().querySelector('[name=tone][value=teal]').click(); btn('Save').click(); await tick();`);
   assert.deepEqual(await app.run(`return [top().querySelector('.amount').value, top().querySelector('[data-panel=category] .name').textContent, top().querySelector('[data-panel=category] .tile').classList.contains('tone-teal'), top().querySelector('[data-panel=account]').getAttribute('aria-expanded')]`), ['9.5', 'Pet food', true, 'true']);
   await app.run(`btn('Save').click(); await tick();`);
   assert.match(await app.go('transactions'), /Pet food\s+UOB Preferred Visa\s+S\$9\.50/);

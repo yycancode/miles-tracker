@@ -9,7 +9,7 @@ const MODES = [['equal', 'Equally'], ['exact', 'Amounts'], ['shares', 'Shares']]
 export function openSplit({ total, split, ask, onDone }) {
   let mode = split?.mode || 'equal';
   let mineIn = (split?.mine ?? 1) > 0;
-  const mineWeight = input({ inputmode: 'numeric', class: 'weight', value: String(split?.mine || 1), 'aria-label': 'My shares', oninput: () => update() });
+  const mineWeight = input({ inputmode: 'numeric', class: 'weight', value: String(split?.mine || 1), 'aria-label': 'My Shares', oninput: () => update() });
   const was = new Map((split?.people || []).map((p) => [p.id, p]));
   const rows = new Map();
   const list = h('ul', { class: 'list' });
@@ -17,7 +17,7 @@ export function openSplit({ total, split, ask, onDone }) {
   const mineValue = h('span', { class: 'num' });
   const message = h('p', { class: 'hint', role: 'status' });
   const newName = input({ placeholder: 'Friend’s name', maxlength: 60, 'aria-label': 'Friend’s name', onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } } });
-  const chase = select([['', 'Don’t remind me'], ['3', 'In 3 days'], ['7', 'In a week'], ['14', 'In 2 weeks'], ['30', 'In a month']], split ? '' : '7');
+  const chase = select([['', 'Don’t Remind Me'], ['3', 'In 3 Days'], ['7', 'In a Week'], ['14', 'In 2 Weeks'], ['30', 'In a Month']], split ? '' : '7');
 
   function rowFor(p, on) {
     const old = was.get(p.id);
@@ -77,17 +77,17 @@ export function openSplit({ total, split, ask, onDone }) {
 
   for (const p of model().people) rowFor(p, was.has(p.id));
   for (const id of was.keys()) if (!rows.has(id)) rowFor({ id, name: 'Deleted friend' }, true);
-  sheet({ title: 'Split bill', saveLabel: 'Done',
+  sheet({ title: 'Split Bill', saveLabel: 'Done',
     body: h('div', { class: 'stack split' }, h('div', { class: 'between' }, h('span', {}, 'Total'), h('strong', { class: 'num' }, money(total))),
-      radios('split-mode', MODES, mode, (v) => { mode = v; draw(); }, 'segmented', 'How to split'), list, message,
+      radios('split-mode', MODES, mode, (v) => { mode = v; draw(); }, 'segmented', 'How to Split'), list, message,
       h('div', { class: 'add-row' }, newName, button('Add', add)),
-      ask && field('Remind me to ask for it', chase, 'Shows in the app. Nothing is sent to your friends.')),
+      ask && field('Remind Me to Ask for It', chase, 'Shows in the app. Nothing is sent to your friends.')),
     onSave() {
       if (newName.value.trim()) { add(); return 'Friend added. Check the split, then choose Done.'; }
       const { split: done, problem } = read();
       if (problem) return problem;
       onDone(done, ask && done && chase.value ? Number(chase.value) : null);
     },
-    onDelete: split ? async () => { onDone(null, null); return true; } : null, deleteLabel: 'Don’t split' });
+    onDelete: split ? async () => { onDone(null, null); return true; } : null, deleteLabel: 'Don’t Split' });
   draw();
 }

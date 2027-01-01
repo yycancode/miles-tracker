@@ -37,7 +37,7 @@ export function openCategory(c, { wanted = kind, onDone } = {}) {
   let chosen = !!c;
   const name = input({ value: c?.name || '', maxlength: 40, oninput: () => { if (!chosen && type === 'expense' && !parent.value) miles.value = guessType(name.value); show(); } });
   const parent = select([['', 'None, it’s a main category'], ...book.top(type, true).filter((x) => x.id !== c?.id).map((x) => [x.id, x.name])], c?.parentId || '', { onchange: () => { if (parent.value && !c) miles.value = ''; if (!parent.value && !miles.value) miles.value = guessType(name.value); wording(); show(); } });
-  const miles = select([['', 'Same as its main category'], ...CATEGORIES.map((x) => [x.id, x.name])], c ? (c.milesType || '') : 'other', { onchange: () => { chosen = true; show(); } });
+  const miles = select([['', 'Same as Its Main Category'], ...CATEGORIES.map((x) => [x.id, x.name])], c ? (c.milesType || '') : 'other', { onchange: () => { chosen = true; show(); } });
   const wording = () => { miles.options[0].hidden = !parent.value; };
   wording();
   const preview = h('div', { class: 'preview' });
@@ -51,16 +51,16 @@ export function openCategory(c, { wanted = kind, onDone } = {}) {
   const tones = options('Colour', 'tone', COLOURS, (v) => h('span', { class: `tone-${v}` }));
   function show() {
     const [i, t] = look();
-    preview.replaceChildren(tile([i, t], 'big'), h('strong', {}, name.value.trim() || 'New category'));
+    preview.replaceChildren(tile([i, t], 'big'), h('strong', {}, name.value.trim() || 'New Category'));
     for (const [box, v] of [[icons, i], [tones, t]]) for (const r of box.querySelectorAll('input')) r.checked = r.value === v;
   }
   show();
   const hidden = h('input', { type: 'checkbox', checked: !!c?.hidden });
   const used = c && (m.txns.some((t) => t.category === c.id) || m.repeats.some((r) => r.template.category === c.id) || m.favourites.some((f) => f.template.category === c.id));
-  sheet({ title: c ? 'Edit category' : type === 'income' ? 'New income category' : 'New category',
-    body: [preview, field('Name', name), h('div', { class: 'field' }, h('p', { class: 'label' }, 'Colour'), tones), h('div', { class: 'field' }, h('p', { class: 'label' }, 'Icon'), icons), subs.length ? null : field('Part of', parent),
-      type === 'expense' && field('Counts for miles as', miles, 'Banks give bonuses by type of shop. This starts as a guess from the name, so check it.'),
-      c && h('label', { class: 'switch' }, h('span', {}, 'Hide when adding entries', h('small', {}, 'Past entries keep it')), hidden)].filter(Boolean),
+  sheet({ title: c ? 'Edit Category' : type === 'income' ? 'New Income Category' : 'New Category',
+    body: [preview, field('Name', name), h('div', { class: 'field' }, h('p', { class: 'label' }, 'Colour'), tones), h('div', { class: 'field' }, h('p', { class: 'label' }, 'Icon'), icons), subs.length ? null : field('Part Of', parent),
+      type === 'expense' && field('Counts for Miles As', miles, 'Banks give bonuses by type of shop. This starts as a guess from the name, so check it.'),
+      c && h('label', { class: 'switch' }, h('span', {}, 'Hide When Adding Entries', h('small', {}, 'Past entries keep it')), hidden)].filter(Boolean),
     onSave() {
       const text = name.value.trim(); if (!text) return 'Enter a name.';
       const parentId = subs.length ? null : parent.value || null;
@@ -72,9 +72,9 @@ export function openCategory(c, { wanted = kind, onDone } = {}) {
       onDone?.(id);
       toast(c ? 'Category updated' : 'Category added');
     },
-    onDelete: c && !used && !subs.length ? async () => await ask(`Delete ${c.name}?`, 'No entries use it. Its budget is removed too.', 'Delete category')
+    onDelete: c && !used && !subs.length ? async () => await ask(`Delete ${c.name}?`, 'No entries use it. Its budget is removed too.', 'Delete Category')
       && attempt(() => { store.remove('categories', c.id); store.remove('budgets', `budget:${c.id}`); }) : null,
-    deleteLabel: 'Delete category' });
+    deleteLabel: 'Delete Category' });
 }
 
 const describe = (t, m) => [t.amountCents ? money(t.amountCents) : 'Amount not set', t.type === 'transfer' ? `${m.name(t.accountId)} to ${m.name(t.toId)}` : m.name(t.accountId)].join(', ');
@@ -83,32 +83,32 @@ const describe = (t, m) => [t.amountCents ? money(t.amountCents) : 'Amount not s
 export function openFavourites() {
   const m = model();
   const ref = sheet({ title: 'Favourites', body: m.favourites.length
-    ? [h('ul', { class: 'list' }, m.favourites.map((f) => h('li', {}, h('button', { type: 'button', class: 'item', onclick: () => { ref.close(); openTxn(null, f.template); } }, h('span', { class: 'grow' }, h('strong', {}, f.name), h('small', {}, describe(f.template, m))))))), h('a', { href: '#favourites', onclick: () => ref.close() }, 'Edit favourites')]
-    : h('p', {}, 'No favourites yet. While adding an entry, open More options and choose Save as favourite.') });
+    ? [h('ul', { class: 'list' }, m.favourites.map((f) => h('li', {}, h('button', { type: 'button', class: 'item', onclick: () => { ref.close(); openTxn(null, f.template); } }, h('span', { class: 'grow' }, h('strong', {}, f.name), h('small', {}, describe(f.template, m))))))), h('a', { href: '#favourites', onclick: () => ref.close() }, 'Edit Favourites')]
+    : h('p', {}, 'No favourites yet. While adding an entry, open More Options and choose Save as Favourite.') });
 }
 export function favourites() {
   const m = model();
   return { title: 'Favourites', back: 'more', body: m.favourites.length ? h('ul', { class: 'list' }, m.favourites.map((f) => h('li', { class: 'item' }, h('span', { class: 'grow' }, h('strong', {}, f.name), h('small', {}, describe(f.template, m))), button('Edit', () => editFavourite(f), 'small'))))
-    : empty('No favourites yet. While adding an entry, open More options and choose Save as favourite.') };
+    : empty('No favourites yet. While adding an entry, open More Options and choose Save as Favourite.') };
 }
 function editFavourite(f) {
   const name = input({ value: f.name, maxlength: 60 });
-  sheet({ title: 'Edit favourite', body: field('Name', name), onSave() { if (!name.value.trim()) return 'Enter a name.'; store.put('favourites', { ...f, name: name.value.trim() }); },
-    onDelete: async () => await ask(`Delete ${f.name}?`, 'Entries you made from it stay.', 'Delete favourite') && attempt(() => store.remove('favourites', f.id)), deleteLabel: 'Delete favourite' });
+  sheet({ title: 'Edit Favourite', body: field('Name', name), onSave() { if (!name.value.trim()) return 'Enter a name.'; store.put('favourites', { ...f, name: name.value.trim() }); },
+    onDelete: async () => await ask(`Delete ${f.name}?`, 'Entries you made from it stay.', 'Delete Favourite') && attempt(() => store.remove('favourites', f.id)), deleteLabel: 'Delete Favourite' });
 }
 
 const repeatName = (r, m) => r.template.merchant || (r.template.type === 'transfer' ? `To ${m.name(r.template.toId)}` : m.book.name(r.template.category));
 export function repeats() {
   const m = model();
-  return { title: 'Repeating entries', back: 'more', body: m.repeats.length ? h('ul', { class: 'list' }, m.repeats.map((r) => h('li', { class: 'item' }, h('span', { class: 'grow' }, h('strong', {}, repeatName(r, m)), h('small', {}, describe(r.template, m)), h('small', {}, `${EVERY.find(([k]) => k === r.every)[1]}, next on ${showDate(nextRepeat(r, m.today))}`)), button('Edit', () => editRepeat(r), 'small'))))
-    : empty('Nothing repeats yet. While adding an entry, open More options and choose how often it repeats.') };
+  return { title: 'Repeating Entries', back: 'more', body: m.repeats.length ? h('ul', { class: 'list' }, m.repeats.map((r) => h('li', { class: 'item' }, h('span', { class: 'grow' }, h('strong', {}, repeatName(r, m)), h('small', {}, describe(r.template, m)), h('small', {}, `${EVERY.find(([k]) => k === r.every)[1]}, next on ${showDate(nextRepeat(r, m.today))}`)), button('Edit', () => editRepeat(r), 'small'))))
+    : empty('Nothing repeats yet. While adding an entry, open More Options and choose how often it repeats.') };
 }
 function editRepeat(r) {
   const m = model();
   const next = nextRepeat(r, m.today);
   const amount = input({ inputmode: 'decimal', value: (r.template.amountCents / 100).toFixed(2) });
   const every = select(EVERY, r.every); const date = input({ type: 'date', value: next, min: addDays(m.today, 1) });
-  sheet({ title: repeatName(r, m), body: [field('Amount', amount, 'Applies to new entries only.'), field('How often', every), field('Next date', date)],
+  sheet({ title: repeatName(r, m), body: [field('Amount', amount, 'Applies to new entries only.'), field('How Often', every), field('Next Date', date)],
     onSave() {
       const amountCents = calcCents(amount.value); if (!(amountCents > 0)) return 'Enter an amount above zero, such as 12.50.';
       if (!isDate(date.value) || date.value <= m.today) return 'Choose a date after today.';
@@ -118,5 +118,5 @@ function editRepeat(r) {
       const start = date.value === next && every.value === r.every ? r.start : date.value;
       store.put('repeats', { ...r, every: every.value, start, template: { ...r.template, amountCents, ...(split && { split }) } });
     },
-    onDelete: async () => await ask('Stop repeating?', 'Entries already added stay.', 'Stop repeating') && attempt(() => store.remove('repeats', r.id)), deleteLabel: 'Stop repeating' });
+    onDelete: async () => await ask('Stop repeating?', 'Entries already added stay.', 'Stop Repeating') && attempt(() => store.remove('repeats', r.id)), deleteLabel: 'Stop Repeating' });
 }
