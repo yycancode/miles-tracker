@@ -1,9 +1,9 @@
 import { h, icon, tile, section, sheet, field, input, moneyInput, select, checks, button, empty, ask, attempt, toast } from '../ui.js';
 import { model, store, newId } from '../model.js';
-import { PRESETS, CATEGORIES, METHODS, presetById, presetRules, LAST_CHECKED } from '../presets.js';
+import { PRESETS, CATEGORIES, GROUPS, METHODS, presetById, presetRules, LAST_CHECKED } from '../presets.js';
 import { money, count, parseCents, centsInput } from '../domain/money.js';
-import { monthOf, showDate, showDay, isDate } from '../domain/dates.js';
-import { mpd } from '../domain/miles.js';
+import { monthOf, showDate, showDay, isDate, quarterStart, nextQuarter } from '../domain/dates.js';
+import { mpd, picksAt, changePicks } from '../domain/miles.js';
 import { closeFor } from '../domain/cycles.js';
 import { openTxn, payPreset } from './txn-form.js';
 import { capBars, billDates } from './bills.js';
@@ -40,6 +40,7 @@ export function cardPage(redraw, id, back = 'miles') {
   const due = c.statements.filter((s) => s.open || s.remainingCents > 0);
   return { title: c.name, back, actions: [button('Edit', () => openCard(c), 'quiet')], body: h('div', { class: 'card-page' }, face(c),
     section('To Pay', null, h('ul', { class: 'list' }, due.map((s) => statementRow(c, s)), h('li', {}, h('a', { class: 'item', href: `#statements/${encodeURIComponent(id)}` }, h('span', { class: 'grow' }, 'All Statements'), icon('right'))))),
+    bonusLine(c, m),
     c.caps.length > 0 && section('Bonus Caps', null, h('div', { class: 'list' }, capBars(c)), h('p', { class: 'hint inset' }, c.rules.capPeriod === 'statement' ? `Caps reset after ${showDay(closeFor(m.today, c.statementDay))}.` : 'Caps reset on the 1st of the month.')),
     section('Entries', null, swipe(h('div', { class: 'ledger' }, monthNav(redraw), totals([['Payments & Refunds', sum((n) => n > 0), 'in'], ['Purchases', sum((n) => n < 0), 'out']]),
       list.length ? dayGroups(list, m, { forId: id }) : h('p', { class: 'muted' }, 'Nothing recorded this month.')), redraw))) };
@@ -52,6 +53,46 @@ export function statementsPage(redraw, id) {
   const shown = c.statements.filter((s) => s.open || s.remainingCents > 0 || s.amountCents);
   return { title: 'Statements', back: `${home === 'accounts' ? 'account' : 'card'}/${encodeURIComponent(id)}`, tab: home, body: [
     h('p', { class: 'muted' }, `${c.name}. Tap an amount to enter what the bank billed.`), h('ul', { class: 'list' }, shown.map((s) => statementRow(c, s)))] };
+}
+
+const groupNames = (ids) => ids.map((g) => GROUPS[g]?.[0]).filter(Boolean).join(' and ');
+/** The line for cards where you choose what earns the bonus: the bank's own choices, or any types on a card you've set up yourself. */
+function bonusLine(c, m) {
+  const own = c.presetId === 'custom' && c.rules.bonuses[0];
+  if (!c.rules.choose && !own) return null;
+  const line = (value, detail, onclick) => h('section', {}, h('ul', { class: 'list' }, h('li', {}, h('button', { type: 'button', class: 'item', onclick }, h('span', { class: 'grow' }, 'Bonus Categories', h('small', {}, value), detail && h('small', {}, detail)), icon('right')))));
+  if (own) return line(own.categories === '*' ? 'Everything' : CATEGORIES.filter((x) => own.categories.includes(x.id)).map((x) => x.name).join(', ') || 'None chosen yet', null, () => openOwnBonus(c));
+  const next = (c.picks || []).find((p) => p.from > m.today);
+  return line(groupNames(picksAt(c.picks, m.today)) || 'None chosen yet', next && `${groupNames(next.groups)} from ${showDate(next.from)}`, () => openPicks(c));
+}
+/** One list for each category the bank lets you choose. */
+function pickers(count, groups) {
+  const els = Array.from({ length: count }, (_, i) => select([['', 'Choose'], ...Object.entries(GROUPS).map(([k, [name]]) => [k, name])], groups[i] || ''));
+  return { fields: els.map((el, i) => field(count > 1 ? `Bonus Category ${i + 1}` : 'Bonus Category', el)),
+    read: () => { const v = els.map((el) => el.value).filter(Boolean); return new Set(v).size < v.length ? 'Choose two different bonus categories.' : v; } };
+}
+function openPicks(c) {
+  const { today } = model(); const first = !c.picks?.length; const latest = c.picks?.at(-1)?.groups || [];
+  const p = pickers(c.rules.choose, latest);
+  const starts = select([[nextQuarter(today), `Next Quarter, ${showDate(nextQuarter(today))}`], [quarterStart(today), 'This Quarter, to Fix a Mistake']], nextQuarter(today));
+  sheet({ title: 'Bonus Categories', body: [p.fields, !first && field('Starts', starts), h('p', { class: 'hint' }, first ? 'This is used for everything on the card until you change it.' : 'The bank lets you change this each quarter. Miles from before then stay the same.'), h('p', { class: 'hint' }, 'Choose the same ones with the bank, as this app can’t do that for you.')],
+    onSave() {
+      const groups = p.read(); if (typeof groups === 'string') return groups;
+      if (!groups.length) return 'Choose at least one category.';
+      const { picks } = c; const { statements, earned, owed, caps, miles, ...saved } = c;
+      store.put('cards', { ...saved, picks: changePicks(picks, groups, first ? quarterStart(today) : starts.value) });
+      toast('Bonus categories updated');
+    } });
+}
+function openOwnBonus(c) {
+  const b = c.rules.bonuses[0]; const all = CATEGORIES.map((x) => [x.id, x.name]);
+  const box = checks(all, b.categories === '*' ? all.map(([id]) => id) : b.categories);
+  sheet({ title: 'Bonus Categories', body: [h('p', { class: 'hint' }, 'Tick the types of spending that earn this card’s bonus rate. This also updates miles already recorded.'), box.el],
+    onSave() {
+      const { statements, earned, owed, caps, miles, ...saved } = c;
+      store.put('cards', { ...saved, rules: { ...c.rules, bonuses: c.rules.bonuses.map((x, i) => (i ? x : { ...x, categories: box.get(), except: [] })) } });
+      toast('Bonus categories updated');
+    } });
 }
 
 function statementRow(c, s) {
@@ -89,8 +130,12 @@ export function openCard(existing, from) {
   const name = input({ value: c.name || PRESETS[0].name, maxlength: 60 });
   const preset = select(PRESETS.map((p) => [p.id, p.name]), c.presetId, { onchange: () => {
     if (PRESETS.some((p) => p.name === name.value) || !name.value) name.value = presetById(preset.value).name;
-    drawRules(preset.value, presetRules(preset.value));
+    drawRules(preset.value, presetRules(preset.value)); drawPicks();
   } });
+  // A new card asks for its first choice here. Later changes have a start date, so they're made from the card's page.
+  const picksBox = h('div', { class: 'stack' }); let picks = null;
+  const drawPicks = () => { const count = presetRules(preset.value).choose; picks = count && (!existing || existing.presetId !== preset.value) ? pickers(count, []) : null; picksBox.replaceChildren(...(picks?.fields || [])); picksBox.hidden = !picks; };
+  drawPicks();
   drawRules(c.presetId, c.rules || presetRules(c.presetId));
   const last4 = input({ inputmode: 'numeric', maxlength: 4, value: c.last4 || '', placeholder: 'Optional' });
   const day = input({ inputmode: 'numeric', maxlength: 2, value: c.statementDay ?? '' });
@@ -110,7 +155,8 @@ export function openCard(existing, from) {
   const owedDate = input({ type: 'date', value: c.openingDate });
   const miles = input({ inputmode: 'numeric', value: c.openingMiles || '' });
   sheet({ title: existing ? 'Edit Card' : from ? 'Change to Credit Card' : 'Add Card',
-    body: [field('Card Type', preset), h('div', { class: 'cols' }, field('Name', name), field('Last 4 Digits', last4)),
+    body: [field('Card Type', preset), h('div', { class: 'cols' }, field('Name', name), field('Last 4 Digits', last4)), picksBox,
+      existing?.rules.choose && h('p', { class: 'hint' }, 'To change your bonus categories, tap Bonus Categories on the card’s page.'),
       field('Statement Day', day, 'The day of the month your statement closes, 1 to 31.'),
       h('div', { class: 'cols' }, field('Payment Due', mode), dueField),
       h('div', { class: 'cols' }, field('Pay On', payOn), payDayField),
@@ -132,7 +178,9 @@ export function openCard(existing, from) {
       if (!isDate(owedDate.value)) return 'Choose an “as of” date.';
       const mText = miles.value.trim().replace(/,/g, '') || '0'; if (!/^-?\d{1,9}$/.test(mText)) return 'Enter miles as a whole number.';
       const r = editor.read(); if (typeof r === 'string') return r;
-      store.put('cards', { id: c.id, name: name.value.trim(), presetId: preset.value, last4: last4.value, statementDay, dueMode: mode.value, dueValue, payOn: payOn.value, payDay: payDayValue, payFromId: payFrom.value || null, openingOwedCents, openingDate: owedDate.value, openingMiles: Number(mText), rules: r }, ...(from ? ['accounts', { id: from.id, deleted: true }] : []));
+      const groups = picks ? picks.read() : []; if (typeof groups === 'string') return groups;
+      const chosen = picks ? (groups.length ? [{ from: quarterStart(model().today), groups }] : null) : r.choose ? existing?.picks : null;
+      store.put('cards', { id: c.id, name: name.value.trim(), presetId: preset.value, last4: last4.value, statementDay, dueMode: mode.value, dueValue, payOn: payOn.value, payDay: payDayValue, payFromId: payFrom.value || null, openingOwedCents, openingDate: owedDate.value, openingMiles: Number(mText), rules: r, ...(chosen && { picks: chosen }) }, ...(from ? ['accounts', { id: from.id, deleted: true }] : []));
       toast(existing ? 'Card updated' : from ? `${name.value.trim()} is now a credit card` : 'Card added');
     },
     onDelete: existing && (async () => await ask(`Delete ${c.name}?`, 'Its miles, caps and statements disappear. Its expenses stay in your history and budget.', 'Delete Card') && attempt(() => store.remove('cards', c.id))),
@@ -169,7 +217,7 @@ function rulesEditor(presetId, rules) {
       h('div', { class: 'cols' }, field('Points', pts), field('Convert to This Many Miles', mi)),
       caps.length > 0 && h('div', { class: 'cols' }, field('Caps Reset', period), field('Caps Go By', basis)),
       caps.map(({ c, el: x }) => field(`${c.name} Cap`, x)),
-      bonuses.map((b) => h('fieldset', {}, h('legend', {}, `Bonus: ${b.b.name}`), field('Rate', b.rate), h('p', { class: 'label' }, 'Ways of Paying'), b.methods.el, h('p', { class: 'label' }, 'Categories'), b.cats.el)),
+      bonuses.map((b) => h('fieldset', {}, h('legend', {}, `Bonus: ${b.b.name}`), field('Rate', b.rate), b.b.slot == null && [h('p', { class: 'label' }, 'Ways of Paying'), b.methods.el, h('p', { class: 'label' }, 'Categories'), b.cats.el])),
       h('fieldset', {}, h('legend', {}, 'Earns Nothing'), none.el)));
   return { el, read() {
     const all = [local, foreign, pts, mi, ...bonuses.map((b) => b.rate)].map(value);
@@ -179,7 +227,7 @@ function rulesEditor(presetId, rules) {
     r.base = { local: value(local), foreign: value(foreign) }; r.ratio = { points: value(pts), miles: value(mi) };
     r.capPeriod = period.value; r.capDate = basis.value; r.excluded = none.get();
     r.caps = caps.map(({ c }, i) => ({ ...c, limitCents: limits[i] }));
-    r.bonuses = bonuses.map(({ b, rate, methods, cats: k }) => ({ ...b, rate: value(rate), methods: methods.get(), categories: k.get(), except: [] }));
+    r.bonuses = bonuses.map(({ b, rate, methods, cats: k }) => ({ ...b, rate: value(rate), ...(b.slot == null && { methods: methods.get(), categories: k.get(), except: [] }) }));
     return r;
   } };
 }

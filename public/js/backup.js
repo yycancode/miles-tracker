@@ -1,5 +1,5 @@
 import { isDate } from './domain/dates.js';
-import { ACCOUNT_KINDS, CATEGORIES, METHODS, RENAMED } from './presets.js';
+import { ACCOUNT_KINDS, CATEGORIES, GROUPS, METHODS, RENAMED } from './presets.js';
 import { seedCategories, tidySeeds } from './domain/categories.js';
 import { EVERY } from './domain/repeats.js';
 
@@ -29,9 +29,9 @@ const rules = (v) => shape({
   blockCents: (x) => Number.isInteger(x) && x >= 1 && x <= 100000,
   pointRounding: oneOf('floor', 'nearest'), roundMonthly: (x) => typeof x === 'boolean',
   monthlyCategories: arr(category), capPeriod: oneOf('calendar', 'statement'), capDate: oneOf('post', 'txn'),
-  excluded: arr(category),
-  caps: arr(shape({ id, name: str, limitCents: (x) => cents(x) && x >= 0 })),
-  bonuses: arr(shape({ id, name: str, rate: num, capId: opt(id), methods: arr(method),
+  excluded: arr(category), choose: opt(shares), bonusMonthly: opt((x) => typeof x === 'boolean'),
+  caps: arr(shape({ id, slot: opt(shares), name: str, limitCents: (x) => cents(x) && x >= 0 })),
+  bonuses: arr(shape({ id, slot: opt(shares), name: str, rate: num, capId: opt(id), methods: arr(method),
     categories: (x) => x === '*' || arr(category)(x), except: arr(category) })),
 })(v);
 
@@ -46,7 +46,8 @@ const SPECS = {
   cards: (c) => (c.payOn !== 'custom' || day(c.payDay)) && shape({ name: str, presetId: id, last4: opt((v) => /^\d{0,4}$/.test(v)), statementDay: day,
     dueMode: oneOf('days', 'fixed'), dueValue: (v) => Number.isInteger(v) && v >= 1 && v <= 60,
     payOn: opt(oneOf('statement', 'due', 'custom')), payDay: (v) => opt(day)(v), payFromId: opt(id),
-    openingOwedCents: cents, openingDate: isDate, openingMiles: (v) => Number.isSafeInteger(v), rules })(c),
+    openingOwedCents: cents, openingDate: isDate, openingMiles: (v) => Number.isSafeInteger(v), rules,
+    picks: opt(arr(shape({ from: isDate, groups: arr(oneOf(...Object.keys(GROUPS))) }))) })(c),
   txns: (v) => shape({
     type: oneOf('expense', 'refund', 'income', 'transfer', 'adjustment'),
     amountCents: (x) => cents(x) && (v.type === 'adjustment' || x > 0),

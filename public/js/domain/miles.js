@@ -1,5 +1,6 @@
 import { closeFor } from './cycles.js';
 import { monthOf } from './dates.js';
+import { GROUPS } from '../presets.js';
 
 /*
  * Estimates points per transaction. Rates are in the bank's own points per S$1:
@@ -22,12 +23,18 @@ export function periodKey(card, date) {
   return card.rules.capPeriod === 'statement' ? closeFor(date, card.statementDay) : monthOf(date);
 }
 
-export function findBonus(rules, t) {
+/** The bonus categories chosen for a date. Before the first choice, that first one is assumed. */
+export const picksAt = (picks, date) => ((picks || []).filter((p) => p.from <= date).at(-1) || picks?.[0])?.groups || [];
+/** Adds a choice from a date on, in place of any that would have started then or later. */
+export const changePicks = (picks, groups, from) => [...(picks || []).filter((p) => p.from < from), { from, groups }];
+
+export function findBonus(rules, t, picks) {
   const mode = t.milesMode || 'auto';
   if (mode === 'base') return null;
   const byMethod = (b) => b.methods.includes(t.method);
   if (mode === 'bonus') return rules.bonuses.find(byMethod) || rules.bonuses[0] || null;
-  return rules.bonuses.find((b) => byMethod(b) && (b.categories === '*'
+  const groups = picksAt(picks, postDate(t));
+  return rules.bonuses.find((b) => byMethod(b) && (b.slot != null ? !!GROUPS[groups[b.slot]]?.[1].includes(typeOf(t)) : b.categories === '*'
     ? !b.except.includes(typeOf(t))
     : b.categories.includes(typeOf(t)))) || null;
 }
@@ -42,9 +49,9 @@ export function computeMiles(card, txns) {
   const running = new Map();
 
   // Spend that counts after rounding; monthly-rounded spend is rounded on its running total.
-  const counted = (t, cents, key) => {
-    if (!rules.roundMonthly && !rules.monthlyCategories.includes(typeOf(t))) return floorTo(cents, rules.blockCents);
-    const k = `${monthOf(postDate(t))}|${rules.roundMonthly ? '' : typeOf(t)}|${key}`;
+  const counted = (t, cents, key, monthly) => {
+    if (!monthly && !rules.roundMonthly && !rules.monthlyCategories.includes(typeOf(t))) return floorTo(cents, rules.blockCents);
+    const k = `${monthOf(postDate(t))}|${monthly || rules.roundMonthly ? '' : typeOf(t)}|${key}`;
     const before = running.get(k) || 0;
     running.set(k, before + cents);
     return floorTo(before + cents, rules.blockCents) - floorTo(before, rules.blockCents);
@@ -72,9 +79,9 @@ export function computeMiles(card, txns) {
 
     let bonusPts = 0;
     let label = 'Base Rate';
-    const bonus = findBonus(rules, t);
+    const bonus = findBonus(rules, t, card.picks);
     if (bonus) {
-      const eligible = counted(t, cents, `bonus-${bonus.capId || bonus.id}`);
+      const eligible = counted(t, cents, `bonus-${bonus.capId || bonus.id}`, rules.bonusMonthly);
       let part = eligible;
       const cap = rules.caps.find((c) => c.id === bonus.capId);
       if (cap) {
@@ -86,7 +93,7 @@ export function computeMiles(card, txns) {
       }
       bonusPts = round(part / 100 * Math.max(0, bonus.rate - baseRate));
       if (eligible && !part) label = 'Cap Used, Base Rate';
-      else label = part === eligible ? bonus.name : `${bonus.name}, part over cap`;
+      else { const name = (bonus.slot != null && GROUPS[picksAt(card.picks, postDate(t))[bonus.slot]]?.[0]) || bonus.name; label = part === eligible ? name : `${name}, part over cap`; }
     }
     const points = basePts + bonusPts;
     byTxn.set(t.id, { points, miles: toMiles(points, rules), label });
@@ -115,7 +122,8 @@ export function previewMiles(card, txns, candidate) {
 
 export function capStatus(card, result, date) {
   const key = periodKey(card, date);
-  return card.rules.caps.map((cap) => {
+  return card.rules.caps.map((raw) => {
+    const cap = raw.slot == null ? raw : { ...raw, name: GROUPS[picksAt(card.picks, date)[raw.slot]]?.[0] || raw.name };
     const used = result.usage.get(`${key}|${cap.id}`) || 0;
     return { ...cap, used, left: cap.limitCents - used };
   });

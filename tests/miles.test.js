@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeMiles, capStatus, sumMiles, previewMiles, wholeMiles, mpd } from '../public/js/domain/miles.js';
+import { computeMiles, capStatus, sumMiles, previewMiles, wholeMiles, mpd, changePicks } from '../public/js/domain/miles.js';
+import { quarterStart, nextQuarter } from '../public/js/domain/dates.js';
 import { card, txn } from './helpers.js';
 
 const one = (preset, cents, extra) => { const t = txn(cents, extra); return wholeMiles(computeMiles(card(preset), [t]).byTxn.get(t.id).miles); };
@@ -93,4 +94,40 @@ test('a refund in a later month takes back the bonus miles too, without adding r
   const r = computeMiles(c, [txn(60000, { date: '2027-01-05' }), txn(60000, { date: '2027-02-15', type: 'refund' })]);
   assert.equal(sumMiles(r), 0);
   assert.ok(capStatus(c, r, '2027-02-20').every((x) => x.used === 0 && x.left === x.limitCents));
+});
+
+// UOB's terms, August 2025: 1 UNI$ per S$5, plus 9 in your category, up to 1,800 bonus UNI$ a month (Lady's) or 1,350 for each of two (Solitaire).
+const lady = (groups, extra = {}) => card('uob-ladys', { picks: [{ from: '2027-01-01', groups }], ...extra });
+const total = (c, ...txns) => sumMiles(computeMiles(c, txns));
+test('UOB Lady’s: only the chosen category earns the bonus, however you pay', () => {
+  for (const method of ['tap', 'online', 'card', 'inapp']) assert.equal(total(lady(['dining']), txn(10000, { method })), 400);
+  assert.equal(total(lady(['dining']), txn(10000, { category: 'delivery' })), 400);
+  assert.equal(total(lady(['dining']), txn(10000, { category: 'groceries' })), 40);
+  assert.equal(total(lady(['family']), txn(10000, { category: 'groceries' })), 400);
+  assert.equal(total(lady(['transport']), txn(10000, { category: 'petrol' })), 400);
+  assert.equal(total(lady(['dining']), txn(10000, { category: 'insurance' })), 0);
+  assert.equal(total(card('uob-ladys'), txn(10000)), 40); // nothing chosen yet
+});
+test('UOB Lady’s: the cap is S$1,000 a month, and small purchases add up for the bonus', () => {
+  assert.equal(total(lady(['dining']), txn(150000)), 4000 + 200);
+  // S$3.50 three times is S$10.50: no base miles, and two full S$5 blocks of bonus, 18 UNI$.
+  assert.equal(total(lady(['dining']), ...[1, 2, 3].map(() => txn(350))), 36);
+});
+test('UOB Lady’s Solitaire: two categories, S$750 each, with no sharing', () => {
+  const c = card('uob-ladys-solitaire', { picks: [{ from: '2027-01-01', groups: ['dining', 'travel'] }] });
+  assert.equal(total(c, txn(75000), txn(75000, { category: 'travel' })), 6000);
+  assert.equal(total(c, txn(150000)), 3000 + 300);
+  const caps = capStatus(c, computeMiles(c, [txn(50000, { category: 'travel' })]), '2027-01-10');
+  assert.deepEqual(caps.map((x) => [x.name, x.used]), [['Dining', 0], ['Travel', 50000]]);
+});
+test('changing category starts next quarter and leaves past miles alone', () => {
+  const march = txn(10000, { date: '2027-03-30' }); const april = txn(10000, { date: '2027-04-02' });
+  const before = lady(['dining']); const after = lady(['dining'], { picks: changePicks(before.picks, ['travel'], '2027-04-01') });
+  assert.equal(total(before, march), 400); assert.equal(total(after, march), 400); assert.equal(total(after, april), 40);
+  assert.equal(total(after, txn(10000, { date: '2027-04-02', category: 'travel' })), 400);
+  // The bank goes by posting date.
+  assert.equal(total(after, { ...march, postDate: '2027-04-01' }), 40);
+  // Changing your mind before it starts replaces it.
+  assert.deepEqual(changePicks(after.picks, ['fashion'], '2027-04-01'), [before.picks[0], { from: '2027-04-01', groups: ['fashion'] }]);
+  assert.deepEqual([quarterStart('2027-02-10'), nextQuarter('2027-02-10'), nextQuarter('2027-12-31')], ['2027-01-01', '2027-04-01', '2028-01-01']);
 });

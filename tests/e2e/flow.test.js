@@ -157,3 +157,18 @@ test('miles finder adds place and card miles, and records the purchase', { timeo
   assert.match(await app.run(`location.hash = 'finder'; await tick(); set('Where', 'heymax:voucher'); return text()`), /Max Miles\s+100/);
   assert.deepEqual(app.errors, []);
 }));
+
+test('a card with a category you choose earns the bonus there, and a change waits for next quarter', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app);
+  await app.run(`btn('Add Card').click(); set('Card Type', 'uob-ladys'); set('Statement Day', '9'); set('Bonus Category', 'dining'); btn('Save').click(); await tick();`);
+  await addExpense(app, '100', { category: 'Dining', payWith: 'UOB Lady', how: 'card' }); await addExpense(app, '100', { category: 'Groceries', payWith: 'UOB Lady', how: 'card' });
+  const page = await openCard(app, 'UOB Lady');
+  assert.match(page, /440/); assert.match(page, /Bonus Categories\s+Dining/); assert.match(page, /Dining[^]*S\$900\.00/);
+  await app.shot('lady-card');
+  await app.run(`[...document.querySelectorAll('button.item')].find((x) => x.textContent.startsWith('Bonus Categories')).click(); await tick(); set('Bonus Category', 'travel'); btn('Save').click(); await tick();`);
+  assert.match(await app.run('return text()'), /Bonus Categories\s+Dining\s+Travel from 1 (Jan|Apr|Jul|Oct) \d{4}/); assert.match(await app.run('return text()'), /440/);
+  // Editing the card keeps the choices. A card whose bank decides has no such line.
+  await app.run(`btn('Edit').click(); await tick(); set('Last 4 Digits', '1234'); btn('Save').click(); await tick();`); assert.match(await app.run('return text()'), /Travel from/);
+  assert.doesNotMatch(await openCard(app, 'UOB Preferred'), /Bonus Categories/);
+  assert.deepEqual(app.errors, []);
+}));

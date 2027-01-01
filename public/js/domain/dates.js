@@ -16,6 +16,9 @@ export const addMonths = (ym, n) => {
   const i = y * 12 + (m - 1) + n;
   return `${Math.floor(i / 12)}-${pad((i % 12) + 1)}`;
 };
+/** Banks let you change some choices once a quarter: January, April, July and October. */
+export const quarterStart = (d) => makeDate(Number(d.slice(0, 4)), Math.floor((Number(d.slice(5, 7)) - 1) / 3) * 3 + 1, 1);
+export const nextQuarter = (d) => `${addMonths(monthOf(quarterStart(d)), 3)}-01`;
 /** Sunday-first weeks that cover a month, as [first day, last day]. */
 export const weeksOf = (ym) => {
   const first = `${ym}-01`;

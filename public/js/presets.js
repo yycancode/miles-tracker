@@ -1,3 +1,8 @@
+/** Bonus categories a bank lets you choose between, and the types of shop each covers. */
+export const GROUPS = {
+  beauty: ['Beauty & Wellness', ['beauty', 'health']], dining: ['Dining', ['dining', 'delivery']], entertainment: ['Entertainment', ['entertainment']],
+  family: ['Family', ['groceries']], fashion: ['Fashion', ['fashion']], transport: ['Transport', ['ride', 'transit', 'petrol']], travel: ['Travel', ['travel']],
+};
 export const LAST_CHECKED = '2027-01-01';
 
 /** Built-in spending types. Card rules refer to these; your own categories each point at one. */
@@ -30,6 +35,17 @@ const EXCLUDED = ['utilities', 'insurance', 'hospital', 'education', 'government
 const common = {
   blockCents: 500, pointRounding: 'floor', roundMonthly: false, monthlyCategories: [],
   capPeriod: 'calendar', capDate: 'post', excluded: EXCLUDED, bonuses: [], caps: [],
+};
+/** `slot` is which of your chosen categories a bonus and its cap are for. */
+const chosen = (count, limitCents) => ({
+  choose: count, bonusMonthly: true,
+  caps: Array.from({ length: count }, (_, i) => ({ id: `choice${i + 1}`, name: count > 1 ? `Chosen Category ${i + 1}` : 'Chosen Category', slot: i, limitCents })),
+  bonuses: Array.from({ length: count }, (_, i) => ({ id: `choice${i + 1}`, name: count > 1 ? `Chosen Category ${i + 1}` : 'Chosen Category', slot: i, rate: 2, capId: `choice${i + 1}`, methods: METHODS.map((m) => m.id), categories: [], except: [] })),
+});
+const LADYS = {
+  color: '#9c2f45', sources: ['https://www.uob.com.sg/assets/pdfs/ladys-cards-tcs.pdf', 'https://mainlymiles.com/2026/10/26/uob-ladys-cards-review-2026/'],
+  notes: ['The bonus goes by the shop’s own code with the bank, so some purchases may not earn it.', 'Travel covers airlines and hotels only. Family covers supermarkets, grocers and children’s clothes.',
+    'The bonus is rounded on the month’s total, according to MainlyMiles. UOB’s terms don’t say.', 'Extra miles from a Lady’s Savings Account aren’t included.'],
 };
 const ML = 'https://milelion.com/2026';
 const MM = 'https://mainlymiles.com';
@@ -92,6 +108,14 @@ export const PRESETS = [
     notes: ['Spend in IDR, MYR, THB or VND earns 3 mpd. Enter the exact miles on those expenses.',
       'Foreign charges processed in Singapore earn the local rate.'],
     rules: { ...common, pointName: 'UNI$', base: { local: 0.7, foreign: 1.2 }, ratio: { points: 1, miles: 2 } },
+  },
+  {
+    id: 'uob-ladys', name: 'UOB Lady’s Card', ...LADYS,
+    rules: { ...common, pointName: 'UNI$', base: { local: 0.2, foreign: 0.2 }, ratio: { points: 1, miles: 2 }, ...chosen(1, 100000) },
+  },
+  {
+    id: 'uob-ladys-solitaire', name: 'UOB Lady’s Solitaire Card', ...LADYS, color: '#3b3338',
+    rules: { ...common, pointName: 'UNI$', base: { local: 0.2, foreign: 0.2 }, ratio: { points: 1, miles: 2 }, ...chosen(2, 75000) },
   },
   {
     id: 'dbs-altitude', name: 'DBS Altitude', color: '#36556b',

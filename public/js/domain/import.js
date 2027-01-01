@@ -27,7 +27,7 @@ export function guessKind(name) {
   const n = name.toLowerCase(); const found = KINDS.find(([, re]) => re.test(n))?.[0];
   return found || (guessPreset(name) !== 'custom' ? 'card' : /saving/.test(n) ? 'savings' : 'bank');
 }
-const CARDS = [['uob-pv', /preferred|\bppv\b/], ['citi-pm', /premier ?miles/], ['uob-prvi', /\bprvi\b/], ['citi-rewards', /citi.*rewards?/], ['dbs-wwmc', /wom[ae]n.?s/], ['hsbc-revo', /revo(lution)?\b/], ['dbs-altitude', /altitude/]];
+const CARDS = [['uob-ladys-solitaire', /solitaire/], ['uob-ladys', /lady.?s/], ['uob-pv', /preferred|\bppv\b/], ['citi-pm', /premier ?miles/], ['uob-prvi', /\bprvi\b/], ['citi-rewards', /citi.*rewards?/], ['dbs-wwmc', /wom[ae]n.?s/], ['hsbc-revo', /revo(lution)?\b/], ['dbs-altitude', /altitude/]];
 /** The built-in card a name suggests, or "custom". */
 export const guessPreset = (name) => CARDS.find(([id, re]) => re.test(name.toLowerCase()) && PRESETS.some((p) => p.id === id))?.[0] || 'custom';
 const idFor = (key) => `ca:${hash(key)}`;
