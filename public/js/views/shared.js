@@ -3,7 +3,7 @@ import { categoryLook } from '../icons.js';
 import { model } from '../model.js';
 import { money, count } from '../domain/money.js';
 import { flow, moved } from '../domain/ledger.js';
-import { monthOf, addMonths, addDays, showMonth, showWeekday, showDay, showDate } from '../domain/dates.js';
+import { monthOf, addMonths, addDays, showMonth, showDate, dayHeading } from '../domain/dates.js';
 import { friendsPart, personEffect } from '../domain/split.js';
 import { wholeMiles } from '../domain/miles.js';
 import { openTxn } from './txn-form.js';
@@ -66,7 +66,7 @@ export function dayGroups(txns, m, { withMonth = false, forId } = {}) {
   for (const t of [...txns].sort(newestFirst)) { if (!days.has(t.date)) days.set(t.date, []); days.get(t.date).push(t); }
   return [...days].map(([d, list]) => {
     const f = flow(list);
-    const name = d === m.today ? 'Today' : d === addDays(m.today, -1) ? 'Yesterday' : withMonth ? showDate(d) : `${showWeekday(d)}, ${showDay(d)}`;
+    const name = withMonth && d !== m.today && d !== addDays(m.today, -1) ? showDate(d) : dayHeading(d, m.today);
     return h('section', { class: 'day' }, h('header', {}, h('h3', {}, name),
       !forId && h('span', { class: 'num in' }, f.income ? `+${money(f.income)}` : ''), !forId && h('span', { class: 'num' }, f.spent ? money(f.spent) : '')),
     h('ul', { class: 'list' }, list.map((t) => txnRow(t, m, forId))));
