@@ -1,9 +1,10 @@
-import { emptyState, validateState } from './backup.js';
+import { emptyState, validateState, SCHEMA } from './backup.js';
 
 const KEY = 'mmt.data';
 const UNDO = 'mmt.undo';
 const META = 'mmt.meta';
 const DAMAGED = 'mmt.damaged';
+const OLD = 'mmt.before-upgrade';
 
 export function createStore(storage) {
   const listeners = new Set();
@@ -11,7 +12,13 @@ export function createStore(storage) {
   const read = () => {
     const text = storage.getItem(KEY);
     if (!text) return emptyState();
-    try { return validateState(JSON.parse(text)); } catch {
+    try {
+      const data = JSON.parse(text);
+      const ready = validateState(data);
+      // Keep the original before the first save in a newer format replaces it. Not fatal if there's no room.
+      if (data.version < SCHEMA && !storage.getItem(OLD)) { try { storage.setItem(OLD, text); } catch { /* carry on */ } }
+      return ready;
+    } catch {
       // Never overwrite unreadable data silently: keep the original text aside.
       damaged = true;
       storage.setItem(DAMAGED, text);
@@ -56,6 +63,10 @@ export function createStore(storage) {
         if (at >= 0) s[collection][at] = { id, deleted: true, updatedAt: Math.max(Date.now(), s[collection][at].updatedAt + 1) };
       });
     },
+    /** Adds entries created by the app itself, keeping their fixed edit time so your own edits always win a merge. */
+    addGenerated(records) {
+      if (records.length) edit((s) => { const have = new Set(s.txns.map((t) => t.id)); s.txns.push(...records.filter((r) => !have.has(r.id))); validateState(s); });
+    },
     /** Replaces everything, keeping one undo copy. */
     replaceAll(next) {
       const before = JSON.stringify(read());
@@ -70,7 +81,7 @@ export function createStore(storage) {
       storage.removeItem(UNDO);
     },
     erase() {
-      for (const k of [UNDO, META, DAMAGED]) storage.removeItem(k);
+      for (const k of [UNDO, META, DAMAGED, OLD]) storage.removeItem(k);
       damaged = false;
       write(emptyState());
     },
@@ -88,7 +99,7 @@ export function backupDue(state, meta, now = Date.now()) {
   let first = Infinity; let last = 0;
   for (const list of Object.values(state)) {
     if (!Array.isArray(list)) continue;
-    for (const r of list) { first = Math.min(first, r.updatedAt); last = Math.max(last, r.updatedAt); }
+    for (const r of list) if (r.updatedAt > 1) { first = Math.min(first, r.updatedAt); last = Math.max(last, r.updatedAt); }
   }
   if (!last || last <= (meta.lastBackupAt || 0)) return false;
   return now - (meta.lastBackupAt || first) > 7 * DAY;

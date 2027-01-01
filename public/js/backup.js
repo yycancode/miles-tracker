@@ -1,9 +1,12 @@
 import { isDate } from './domain/dates.js';
-import { CATEGORIES, METHODS } from './presets.js';
+import { ACCOUNT_KINDS, CATEGORIES, METHODS } from './presets.js';
+import { seedCategories } from './domain/categories.js';
+import { EVERY } from './domain/repeats.js';
 
-export const SCHEMA = 1;
-export const COLLECTIONS = ['accounts', 'cards', 'txns', 'statements', 'budgets'];
-export const emptyState = () => ({ version: SCHEMA, accounts: [], cards: [], txns: [], statements: [], budgets: [] });
+export const SCHEMA = 2;
+export const COLLECTIONS = ['accounts', 'cards', 'txns', 'statements', 'budgets', 'categories', 'favourites', 'repeats'];
+const blank = () => ({ version: SCHEMA, ...Object.fromEntries(COLLECTIONS.map((c) => [c, []])) });
+export const emptyState = () => ({ ...blank(), categories: seedCategories() });
 
 const str = (v, max = 300) => typeof v === 'string' && v.length <= max;
 const id = (v) => str(v, 120) && v.length > 0;
@@ -32,7 +35,7 @@ const rules = (v) => shape({
 })(v);
 
 const SPECS = {
-  accounts: shape({ name: str, kind: oneOf('bank', 'cash', 'ewallet'), openingCents: cents }),
+  accounts: shape({ name: str, kind: oneOf(...ACCOUNT_KINDS.map(([k]) => k)), openingCents: cents }),
   cards: (c) => (c.payOn !== 'custom' || day(c.payDay)) && shape({ name: str, presetId: id, last4: opt((v) => /^\d{0,4}$/.test(v)), statementDay: day,
     dueMode: oneOf('days', 'fixed'), dueValue: (v) => Number.isInteger(v) && v >= 1 && v <= 60,
     payOn: opt(oneOf('statement', 'due', 'custom')), payDay: (v) => opt(day)(v), payFromId: opt(id),
@@ -42,21 +45,36 @@ const SPECS = {
     amountCents: (x) => cents(x) && (v.type === 'adjustment' || x > 0),
     date: isDate, postDate: opt(isDate), accountId: id, toId: v.type === 'transfer' ? id : opt(id),
     statementId: opt(id), merchant: opt(str), note: opt((x) => str(x, 2000)), createdAt: Number.isFinite,
-    category: ['expense', 'refund'].includes(v.type) ? category : opt(category), method: opt(method),
+    category: ['expense', 'refund'].includes(v.type) ? id : opt(id), method: opt(method),
     foreign: opt((x) => typeof x === 'boolean'), milesMode: opt(oneOf('auto', 'bonus', 'base', 'none', 'exact')),
     milesExact: opt(num),
   })(v),
   statements: shape({ cardId: id, closeDate: isDate, billedCents: opt(cents) }),
-  budgets: shape({ category: (v) => v === '_total' || category(v), limitCents: (v) => cents(v) && v >= 0 }),
+  budgets: shape({ category: (v) => id(v), limitCents: (v) => cents(v) && v >= 0 }),
 };
-const LABEL = { accounts: 'account', cards: 'card', txns: 'transaction', statements: 'statement', budgets: 'budget' };
+const template = (v) => SPECS.txns({ ...v, date: '2000-01-01', createdAt: 0 });
+Object.assign(SPECS, {
+  categories: shape({ name: (v) => str(v, 60) && v.length > 0, kind: oneOf('expense', 'income'), parentId: opt(id), milesType: opt(category),
+    order: Number.isFinite, hidden: opt((v) => typeof v === 'boolean') }),
+  // A favourite may leave the amount out, to be typed each time.
+  favourites: shape({ name: (v) => str(v, 100) && v.length > 0, template: (v) => v && typeof v === 'object' && template({ ...v, amountCents: v.amountCents ?? 1 }) }),
+  repeats: shape({ every: oneOf(...EVERY.map(([k]) => k)), start: isDate, template: (v) => v && typeof v === 'object' && template(v) }),
+});
+const LABEL = { categories: 'category', favourites: 'favourite', repeats: 'repeating entry', accounts: 'account', cards: 'card', txns: 'transaction', statements: 'statement', budgets: 'budget' };
+
+/** Brings older data up to the current version. Version 1 had fixed categories, and no favourites or repeats. */
+export function upgrade(data) {
+  if (data?.version !== 1) return data;
+  return { ...data, version: 2, categories: seedCategories(), favourites: [], repeats: [] };
+}
 
 /** Returns a clean state or throws an Error with a readable message. */
-export function validateState(data) {
+export function validateState(raw) {
+  const data = upgrade(raw);
   if (!data || typeof data !== 'object') throw new Error('This file has no tracker data in it.');
   if (!Number.isInteger(data.version) || data.version < 1) throw new Error('This file has no valid version number.');
   if (data.version > SCHEMA) throw new Error('This backup is from a newer version of the app. Reload the app to update it, then try again.');
-  const out = emptyState();
+  const out = blank();
   for (const c of COLLECTIONS) {
     if (!Array.isArray(data[c])) throw new Error(`This backup is missing its ${LABEL[c]} list.`);
     const seen = new Set();
@@ -90,7 +108,7 @@ function wins(a, b) {
 }
 
 export function mergeStates(mine, theirs) {
-  const state = emptyState();
+  const state = blank();
   const summary = { added: 0, updated: 0, deleted: 0 };
   for (const c of COLLECTIONS) {
     const map = new Map(mine[c].map((r) => [r.id, r]));

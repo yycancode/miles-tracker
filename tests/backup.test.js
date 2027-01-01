@@ -20,8 +20,8 @@ test('bad backups are rejected', () => {
   assert.throws(() => parseBackup('nope'), /readable/);
   assert.throws(() => parseBackup('{"app":"x"}'), /isn’t a backup/);
   assert.throws(() => validateState({ ...emptyState(), version: 99 }), /newer/);
-  assert.throws(() => validateState({ version: 1 }), /missing/);
-  for (const bad of [{ amountCents: 1.5 }, { amountCents: '5' }, { date: '2027-13-01' }, { category: '<b>' }, { type: 'x' }]) {
+  assert.throws(() => validateState({ version: 2 }), /missing/);
+  for (const bad of [{ amountCents: 1.5 }, { amountCents: '5' }, { date: '2027-13-01' }, { category: '' }, { type: 'x' }]) {
     assert.throws(() => validateState(state(txn(500, bad))), /transaction 1/);
   }
   const t = txn(1); assert.throws(() => validateState(state(t, t)), /transaction 2/);
@@ -63,9 +63,46 @@ test('failed save reports an error and keeps the old state; damaged data is set 
   assert.equal(d.damaged, true); assert.equal(d.damagedText(), '{broken');
 });
 test('backup reminder', () => {
-  const s = state(txn(1)); const DAY = 86400000;
+  const s = { ...state(txn(1, { updatedAt: 2 })), cards: [] }; const DAY = 86400000;
   assert.equal(backupDue(emptyState(), {}, 99 * DAY), false);
+  assert.equal(backupDue({ ...s, txns: [], cards: [] }, {}, 99 * DAY), false);
   assert.equal(backupDue(s, {}, 6 * DAY), false);
   assert.equal(backupDue(s, {}, 8 * DAY), true);
-  assert.equal(backupDue(s, { lastBackupAt: 2 }, 99 * DAY), false);
+  assert.equal(backupDue(s, { lastBackupAt: 3 }, 99 * DAY), false);
+});
+
+const V1 = { version: 1, accounts: [{ id: 'a', name: 'Bank', kind: 'bank', openingCents: 5000, updatedAt: 9 }], cards: [card('uob-pv')],
+  txns: [txn(999), txn(500, { type: 'income', accountId: 'a', merchant: 'Pay' })], statements: [], budgets: [{ id: 'budget:dining', category: 'dining', limitCents: 100, updatedAt: 9 }] };
+test('version 1 data upgrades without changing entries, and the original is kept', () => {
+  const before = structuredClone(V1);
+  const s = validateState(V1);
+  for (const k of ['accounts', 'cards', 'txns', 'budgets']) assert.deepEqual(s[k], before[k]);
+  assert.equal(s.version, 2);
+  assert.equal(s.categories.find((c) => c.id === 'dining').name, 'Dining');
+  assert.deepEqual(V1, before);
+  const m = memory(); m.setItem('mmt.data', JSON.stringify(V1));
+  createStore(m).put('txns', txn(1));
+  assert.deepEqual(JSON.parse(m.getItem('mmt.before-upgrade')), before);
+  assert.equal(JSON.parse(m.getItem('mmt.data')).txns.length, 3);
+});
+test('merging an old backup doesn’t undo category changes', () => {
+  const mine = validateState(V1); const i = mine.categories.findIndex((c) => c.id === 'dining');
+  mine.categories[i] = { ...mine.categories[i], name: 'Food', updatedAt: 50 };
+  const { state: s, summary } = mergeStates(mine, validateState(V1));
+  assert.equal(s.categories.find((c) => c.id === 'dining').name, 'Food');
+  assert.deepEqual(summary, { added: 0, updated: 0, deleted: 0 });
+});
+test('favourites and repeats are checked', () => {
+  const t = { type: 'expense', amountCents: 500, accountId: 'c1', category: 'dining', method: 'tap' };
+  const ok = (extra) => validateState({ ...emptyState(), ...extra });
+  ok({ favourites: [{ id: 'f', name: 'Kopi', template: { ...t, amountCents: null }, updatedAt: 5 }], repeats: [{ id: 'r', every: 'month', start: '2027-01-31', template: t, updatedAt: 5 }] });
+  assert.throws(() => ok({ repeats: [{ id: 'r', every: 'hour', start: '2027-01-31', template: t, updatedAt: 5 }] }), /repeating entry 1/);
+  assert.throws(() => ok({ favourites: [{ id: 'f', name: 'x', template: null, updatedAt: 5 }] }), /favourite 1/);
+});
+test('generated entries aren’t added twice, and your edit beats a regenerated copy', () => {
+  const s = createStore(memory()); const g = { ...txn(500), id: 'rep:r:2027-01-01' };
+  s.addGenerated([g]); s.addGenerated([g]); assert.equal(s.state.txns.length, 1);
+  s.put('txns', { ...g, amountCents: 700 });
+  assert.equal(mergeStates({ ...emptyState(), txns: [{ ...g, updatedAt: 1 }] }, s.state).state.txns[0].amountCents, 700);
+  s.remove('txns', g.id); s.addGenerated([g]); assert.equal(s.state.txns[0].deleted, true);
 });

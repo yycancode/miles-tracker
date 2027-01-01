@@ -11,6 +11,8 @@ const floorPts = (n) => Math.sign(n) * Math.floor(Math.abs(n) + EPS);
 const nearestPts = (n) => Math.sign(n) * Math.floor(Math.abs(n) + 0.5 + EPS);
 const floorTo = (c, block) => Math.sign(c) * Math.floor(Math.abs(c) / block) * block;
 
+/** Card rules use built-in spending types. `milesType` is filled in for your own categories. */
+const typeOf = (t) => t.milesType || t.category;
 export const postDate = (t) => t.postDate || t.date;
 export const toMiles = (points, rules) => points * rules.ratio.miles / rules.ratio.points;
 export const wholeMiles = (n) => Math.sign(n) * Math.floor(Math.abs(n) + EPS);
@@ -26,8 +28,8 @@ export function findBonus(rules, t) {
   const byMethod = (b) => b.methods.includes(t.method);
   if (mode === 'bonus') return rules.bonuses.find(byMethod) || rules.bonuses[0] || null;
   return rules.bonuses.find((b) => byMethod(b) && (b.categories === '*'
-    ? !b.except.includes(t.category)
-    : b.categories.includes(t.category))) || null;
+    ? !b.except.includes(typeOf(t))
+    : b.categories.includes(typeOf(t)))) || null;
 }
 
 /** Returns { byTxn: Map(id -> earning), usage: Map('period|capId' -> cents used) }. */
@@ -41,8 +43,8 @@ export function computeMiles(card, txns) {
 
   // Spend that counts after rounding; monthly-rounded spend is rounded on its running total.
   const counted = (t, cents, key) => {
-    if (!rules.roundMonthly && !rules.monthlyCategories.includes(t.category)) return floorTo(cents, rules.blockCents);
-    const k = `${monthOf(postDate(t))}|${rules.roundMonthly ? '' : t.category}|${key}`;
+    if (!rules.roundMonthly && !rules.monthlyCategories.includes(typeOf(t))) return floorTo(cents, rules.blockCents);
+    const k = `${monthOf(postDate(t))}|${rules.roundMonthly ? '' : typeOf(t)}|${key}`;
     const before = running.get(k) || 0;
     running.set(k, before + cents);
     return floorTo(before + cents, rules.blockCents) - floorTo(before, rules.blockCents);
@@ -60,7 +62,7 @@ export function computeMiles(card, txns) {
       byTxn.set(t.id, { miles, points: miles * rules.ratio.points / rules.ratio.miles, label: 'Exact figure' });
       continue;
     }
-    if (mode === 'none' || (mode === 'auto' && rules.excluded.includes(t.category))) {
+    if (mode === 'none' || (mode === 'auto' && rules.excluded.includes(typeOf(t)))) {
       byTxn.set(t.id, { miles: 0, points: 0, label: 'Earns nothing' });
       continue;
     }

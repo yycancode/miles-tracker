@@ -16,7 +16,7 @@ export function accountBalance(account, txns) {
   return n;
 }
 
-const charge = (t) => (t.type === 'refund' ? -t.amountCents : t.type === 'expense' ? t.amountCents : 0);
+export const charge = (t) => (t.type === 'refund' ? -t.amountCents : t.type === 'expense' ? t.amountCents : 0);
 export const statementId = (cardId, close) => `stmt:${cardId}:${close}`;
 
 /** Statements for a card, newest first. Payments not tied to a statement clear the oldest first. */
@@ -91,14 +91,40 @@ export function cardOwed(card, txns, statements) {
   return n;
 }
 
-/** Net spending in a month by category. Transfers, bill payments, income and adjustments don't count. */
-export function monthSpend(txns, month) {
-  const byCategory = new Map();
-  let total = 0;
+/** Money in and out of your pocket for a set of entries. Transfers and adjustments are neither. */
+export function flow(txns) {
+  let income = 0; let spent = 0;
+  for (const t of txns) { if (t.type === 'income') income += t.amountCents; else spent += charge(t); }
+  return { income, spent, net: income - spent };
+}
+
+/** Net spending (or income) by category id over any set of entries. */
+export function byCategory(txns, kind = 'expense', key = (id) => id) {
+  const out = new Map();
   for (const t of txns) {
-    if (monthOf(t.date) !== month || !charge(t)) continue;
-    total += charge(t);
-    byCategory.set(t.category, (byCategory.get(t.category) || 0) + charge(t));
+    const n = kind === 'income' ? (t.type === 'income' ? t.amountCents : 0) : charge(t);
+    if (!n) continue;
+    const k = key(t.category || (kind === 'income' ? 'income-other' : 'other'));
+    out.set(k, (out.get(k) || 0) + n);
   }
-  return { total, byCategory };
+  return out;
+}
+
+/** Each merchant's latest entry, best match first, for suggestions while typing. */
+export function suggestMerchants(txns, text, type, limit = 4) {
+  const q = text.trim().toLowerCase();
+  const seen = new Map();
+  for (const t of txns) {
+    if (t.type !== type || !t.merchant || !t.merchant.toLowerCase().includes(q)) continue;
+    const k = t.merchant.toLowerCase(); const old = seen.get(k);
+    if (!old || t.date > old.date || (t.date === old.date && t.createdAt > old.createdAt)) seen.set(k, { ...t, uses: (old?.uses || 0) + 1 });
+    else old.uses++;
+  }
+  return [...seen.values()].sort((a, b) => b.merchant.toLowerCase().startsWith(q) - a.merchant.toLowerCase().startsWith(q) || b.uses - a.uses).slice(0, limit);
+}
+
+/** Net spending in a month by category. Transfers, bill payments, income and adjustments don't count. */
+export function monthSpend(txns, month, key) {
+  const list = txns.filter((t) => monthOf(t.date) === month);
+  return { total: flow(list).spent, byCategory: byCategory(list, 'expense', key) };
 }

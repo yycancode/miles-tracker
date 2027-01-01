@@ -1,5 +1,6 @@
 export const LAST_CHECKED = '2027-01-01';
 
+/** Built-in spending types. Card rules refer to these; your own categories each point at one. */
 export const CATEGORIES = [
   ['dining', 'Dining'], ['delivery', 'Food delivery'], ['groceries', 'Groceries'],
   ['fashion', 'Department stores & clothing'], ['shopping', 'Other shopping'],
@@ -10,7 +11,11 @@ export const CATEGORIES = [
   ['education', 'Education'], ['government', 'Tax & government'], ['rent', 'Rent'],
   ['donations', 'Donations'], ['topup', 'Wallet top-ups'], ['other', 'Other'],
 ].map(([id, name]) => ({ id, name }));
-export const categoryName = (id) => CATEGORIES.find((c) => c.id === id)?.name || 'Other';
+
+export const ACCOUNT_KINDS = [
+  ['cash', 'Cash'], ['bank', 'Bank accounts'], ['savings', 'Savings'], ['ewallet', 'E-wallets'],
+  ['investment', 'Investments'], ['cpf', 'CPF'], ['other', 'Other'], ['loan', 'Loans'],
+];
 
 export const METHODS = [
   { id: 'tap', name: 'Phone tap' }, { id: 'online', name: 'Online' },

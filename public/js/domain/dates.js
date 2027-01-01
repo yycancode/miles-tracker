@@ -16,6 +16,15 @@ export const addMonths = (ym, n) => {
   const i = y * 12 + (m - 1) + n;
   return `${Math.floor(i / 12)}-${pad((i % 12) + 1)}`;
 };
+/** Sunday-first weeks that cover a month, as [first day, last day]. */
+export const weeksOf = (ym) => {
+  const first = `${ym}-01`;
+  let d = addDays(first, -toUTC(first).getUTCDay());
+  const out = [];
+  while (d.slice(0, 7) <= ym) { out.push([d, addDays(d, 6)]); d = addDays(d, 7); }
+  return out;
+};
+
 /** Today's date in Singapore, whatever timezone the device is in. */
 export const today = (now = new Date()) => {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
@@ -26,5 +35,8 @@ export const today = (now = new Date()) => {
 const fmt = (opts) => { const f = new Intl.DateTimeFormat('en-SG', { timeZone: 'UTC', ...opts }); return (d) => f.format(toUTC(d)); };
 export const showDate = fmt({ day: 'numeric', month: 'short', year: 'numeric' });
 export const showDay = fmt({ weekday: 'short', day: 'numeric', month: 'short' });
+export const showWeekday = fmt({ weekday: 'short' });
+const monthShort = fmt({ month: 'short' });
+export const showMonthShort = (ym) => monthShort(`${ym}-01`);
 const monthFmt = fmt({ month: 'long', year: 'numeric' });
 export const showMonth = (ym) => monthFmt(`${ym}-01`);
