@@ -1,0 +1,109 @@
+/** Creates a DOM element. Text always goes in as text, never as HTML. */
+export function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'vars') for (const [n, x] of Object.entries(v)) el.style.setProperty(n, x);
+    else if (['value', 'checked', 'selected', 'disabled', 'hidden', 'open', 'required'].includes(k)) el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kids.flat(Infinity).filter((x) => x != null && x !== false));
+  return el;
+}
+
+const ICONS = {
+  home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  expenses: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  cards: 'M3 6h18v12H3zM3 10h18M7 15h3',
+  accounts: 'M3 9l9-5 9 5zM5 9v9M10 9v9M14 9v9M19 9v9M3 20h18',
+  budget: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  plus: 'M12 5v14M5 12h14',
+};
+export function icon(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.classList.add('icon');
+  const p = document.createElementNS(NS, 'path'); p.setAttribute('d', ICONS[name]); svg.append(p);
+  return svg;
+}
+
+let seq = 0;
+/** A labelled control. `control` is an element; `hint` is optional help text. */
+export function field(label, control, hint) {
+  control.id ||= `f${++seq}`;
+  const hintId = hint && `${control.id}-h`;
+  if (hintId) control.setAttribute('aria-describedby', hintId);
+  return h('div', { class: 'field' }, h('label', { for: control.id }, label), control, hint && h('p', { class: 'hint', id: hintId }, hint));
+}
+export const input = (props) => h('input', { type: 'text', autocomplete: 'off', ...props });
+export const moneyInput = (props) => input({ inputmode: 'decimal', placeholder: '0.00', ...props });
+export const select = (options, value, props = {}) => {
+  const el = h('select', props, options.map(([v, text]) => h('option', { value: v }, text)));
+  if (value != null) el.value = value;
+  return el;
+};
+export function radios(name, options, value, onchange, cls = 'segmented', label = name) {
+  return h('div', { class: cls, role: 'radiogroup', 'aria-label': label }, options.map(([v, text]) => h('label', {},
+    h('input', { type: 'radio', name, value: v, checked: v === value, onchange: () => onchange(v) }), h('span', {}, text))));
+}
+export function checks(options, chosen) {
+  const boxes = options.map(([v, text]) => [v, h('input', { type: 'checkbox', checked: chosen.includes(v) }), text]);
+  return { el: h('div', { class: 'checks' }, boxes.map(([, b, text]) => h('label', {}, b, text))), get: () => boxes.filter(([, b]) => b.checked).map(([v]) => v) };
+}
+
+export const bar = (fraction, label, tone = '') => h('div', { class: `bar ${tone}`, role: 'progressbar', 'aria-label': label,
+  'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(Math.min(1, Math.max(0, fraction)) * 100) },
+h('div', { vars: { width: `${Math.min(100, Math.max(0, fraction * 100))}%` } }));
+
+export const button = (text, onclick, cls = '') => h('button', { type: 'button', class: `btn ${cls}`, onclick }, text);
+export const section = (title, action, ...kids) => h('section', {}, h('div', { class: 'section-head' }, h('h2', {}, title), action), ...kids);
+export const empty = (text, action) => h('div', { class: 'empty' }, h('p', {}, text), action);
+
+export function toast(text, action) {
+  const box = document.getElementById('toasts');
+  box.querySelectorAll('.toast:not(.sticky)').forEach((x) => x.remove());
+  const el = h('div', { class: action?.sticky ? 'toast sticky' : 'toast' }, h('span', {}, text), action && button(action.label, () => { el.remove(); action.run(); }));
+  box.append(el);
+  // Popovers sit above open dialogs, so messages stay visible over a form.
+  if (box.showPopover) { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }
+  if (!action?.sticky) setTimeout(() => { el.remove(); if (!box.children.length) box.hidePopover?.(); }, action ? 8000 : 4000);
+}
+/** Runs a save and reports failure instead of losing it silently. Returns true on success. */
+export function attempt(fn) {
+  try { fn(); return true; } catch (e) { toast(e.message); return false; }
+}
+
+/** Opens a form sheet. onSave returns an error message to keep it open, or nothing to close. */
+export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, deleteLabel = 'Delete' }) {
+  const error = h('p', { class: 'error', role: 'alert' });
+  const dlg = h('dialog', { 'aria-label': title });
+  const close = () => dlg.close();
+  const form = h('form', { novalidate: true, onsubmit: (e) => {
+    e.preventDefault();
+    error.textContent = '';
+    try {
+      const problem = onSave?.();
+      if (problem) { error.textContent = problem; error.scrollIntoView({ block: 'nearest' }); } else close();
+    } catch (err) { error.textContent = err.message; }
+  } },
+  h('header', {}, button('Cancel', close, 'quiet'), h('h2', {}, title), onSave ? h('button', { class: 'btn primary' }, saveLabel) : h('span')),
+  h('div', { class: 'sheet-body' }, error, body,
+    onDelete && button(deleteLabel, async () => { if (await onDelete()) close(); }, 'danger wide')));
+  dlg.append(form);
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  return { close, form };
+}
+
+export function ask(title, text, action, danger = true) {
+  return new Promise((resolve) => {
+    const dlg = h('dialog', { class: 'ask', 'aria-label': title }, h('h2', {}, title), h('p', {}, text),
+      h('div', { class: 'row' }, button('Cancel', () => dlg.close()), button(action, () => { dlg.returnValue = 'yes'; dlg.close('yes'); }, danger ? 'danger' : 'primary')));
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(dlg.returnValue === 'yes'); });
+    document.body.append(dlg);
+    dlg.showModal();
+  });
+}

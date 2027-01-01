@@ -1,0 +1,106 @@
+export const LAST_CHECKED = '2027-01-01';
+
+export const CATEGORIES = [
+  ['dining', 'Dining'], ['delivery', 'Food delivery'], ['groceries', 'Groceries'],
+  ['fashion', 'Department stores & clothing'], ['shopping', 'Other shopping'],
+  ['ride', 'Taxi & ride-hailing'], ['transit', 'Bus & MRT'], ['petrol', 'Petrol'],
+  ['travel', 'Flights & hotels'], ['entertainment', 'Entertainment'], ['subscriptions', 'Subscriptions'],
+  ['telco', 'Phone & internet'], ['health', 'Health & pharmacy'], ['home', 'Home'],
+  ['utilities', 'Utilities'], ['insurance', 'Insurance'], ['hospital', 'Hospital'],
+  ['education', 'Education'], ['government', 'Tax & government'], ['rent', 'Rent'],
+  ['donations', 'Donations'], ['topup', 'Wallet top-ups'], ['other', 'Other'],
+].map(([id, name]) => ({ id, name }));
+export const categoryName = (id) => CATEGORIES.find((c) => c.id === id)?.name || 'Other';
+
+export const METHODS = [
+  { id: 'tap', name: 'Phone tap' }, { id: 'online', name: 'Online' },
+  { id: 'card', name: 'Physical card' }, { id: 'inapp', name: 'In-app wallet' },
+];
+
+const EXCLUDED = ['utilities', 'insurance', 'hospital', 'education', 'government', 'rent', 'donations', 'topup'];
+const common = {
+  blockCents: 500, pointRounding: 'floor', roundMonthly: false, monthlyCategories: [],
+  capPeriod: 'calendar', capDate: 'post', excluded: EXCLUDED, bonuses: [], caps: [],
+};
+const ML = 'https://milelion.com/2026';
+const MM = 'https://mainlymiles.com';
+
+export const PRESETS = [
+  {
+    id: 'uob-pv', name: 'UOB Preferred Visa', color: '#1f3f77',
+    sources: [`${ML}/03/29/review-uob-preferred-platinum-visa-card/`, `${MM}/review/uob-preferred-visa`],
+    notes: ['Formerly UOB Preferred Platinum Visa.', 'Tapping the physical card earns only the base rate. Use your phone or watch.',
+      'Bus and MRT fares are assumed to share the phone tap cap and are rounded on the monthly total.',
+      'Petrol at Shell and SPC, and recurring online payments, are reported as excluded. Set those expenses yourself.'],
+    rules: { ...common, pointName: 'UNI$', base: { local: 0.2, foreign: 0.2 }, ratio: { points: 1, miles: 2 },
+      monthlyCategories: ['transit'],
+      caps: [{ id: 'tap', name: 'Phone tap', limitCents: 60000 }, { id: 'online', name: 'Selected online', limitCents: 60000 }],
+      bonuses: [
+        { id: 'tap', name: 'Phone tap', rate: 2, capId: 'tap', methods: ['tap'], categories: '*', except: [] },
+        { id: 'online', name: 'Selected online', rate: 2, capId: 'online', methods: ['online', 'inapp'],
+          categories: ['dining', 'delivery', 'groceries', 'fashion', 'shopping', 'entertainment'], except: [] },
+      ] },
+  },
+  {
+    id: 'citi-rewards', name: 'Citi Rewards Mastercard', color: '#0d6a8b',
+    sources: [`${ML}/12/21/review-citi-rewards-credit-card/`],
+    notes: ['The cap resets with your statement, so the statement day must be right.',
+      'The reviews don’t say whether the cap goes by transaction or posting date. Posting date is assumed.',
+      'Some recurring payments may not earn the bonus.', 'A batch of Citi Rewards Visa cards retires on 24 Feb 2027.'],
+    rules: { ...common, pointName: 'ThankYou Points', base: { local: 1, foreign: 1 }, ratio: { points: 5, miles: 2 },
+      blockCents: 100, capPeriod: 'statement',
+      caps: [{ id: 'main', name: 'Online & fashion', limitCents: 100000 }],
+      bonuses: [
+        { id: 'fashion', name: 'Department stores & clothing', rate: 10, capId: 'main', methods: ['online', 'tap', 'card'], categories: ['fashion'], except: [] },
+        { id: 'online', name: 'Online', rate: 10, capId: 'main', methods: ['online'], categories: '*', except: ['travel', 'transit'] },
+      ] },
+  },
+  {
+    id: 'dbs-wwmc', name: 'DBS Woman’s World Card', color: '#8a2f4f',
+    sources: [`${ML}/08/11/review-dbs-womans-world-card/`],
+    notes: ['The cap goes by transaction date. Purchases on the first or last day of a month can land in the neighbouring month.',
+      'Points expire after about 12 to 15 months.'],
+    rules: { ...common, pointName: 'DBS Points', base: { local: 0.2, foreign: 0.6 }, ratio: { points: 1, miles: 2 },
+      blockCents: 1, capDate: 'txn',
+      caps: [{ id: 'online', name: 'Online', limitCents: 100000 }],
+      bonuses: [{ id: 'online', name: 'Online', rate: 2, capId: 'online', methods: ['online', 'inapp'], categories: '*', except: [] }] },
+  },
+  {
+    id: 'hsbc-revo', name: 'HSBC Revolution', color: '#a3302b',
+    sources: [`${MM}/review/hsbc-revo`],
+    notes: ['Miles use the KrisFlyer rate of 3 points to 1 mile, so the advertised 4 mpd works out to about 3.33. For partners at 2.5 points, change the conversion to 5 points = 2 miles.',
+      'Physical card payments are assumed to be tapped. Inserting the chip earns only the base rate.',
+      'Fast food and supermarkets don’t earn the bonus. The higher rate for S$50,000 deposits isn’t included.'],
+    rules: { ...common, pointName: 'HSBC points', base: { local: 1, foreign: 1 }, ratio: { points: 3, miles: 1 },
+      blockCents: 100, roundMonthly: true,
+      caps: [{ id: 'main', name: 'Bonus spend', limitCents: 100000 }],
+      bonuses: [{ id: 'main', name: 'Bonus categories', rate: 10, capId: 'main', methods: ['online', 'inapp', 'tap', 'card'],
+        categories: ['dining', 'delivery', 'fashion', 'shopping', 'ride', 'travel'], except: [] }] },
+  },
+  {
+    id: 'uob-prvi', name: 'UOB PRVI Miles', color: '#3c3a6e',
+    sources: [`${MM}/2026/10/09/uob-prvi-miles-review-2026/`],
+    notes: ['Spend in IDR, MYR, THB or VND earns 3 mpd. Enter the exact miles on those expenses.',
+      'Foreign charges processed in Singapore earn the local rate.'],
+    rules: { ...common, pointName: 'UNI$', base: { local: 0.7, foreign: 1.2 }, ratio: { points: 1, miles: 2 } },
+  },
+  {
+    id: 'dbs-altitude', name: 'DBS Altitude', color: '#36556b',
+    sources: [`${MM}/review/dbs-altitude`], notes: ['DBS Points earned on this card don’t expire.'],
+    rules: { ...common, pointName: 'DBS Points', base: { local: 0.65, foreign: 1.1 }, ratio: { points: 1, miles: 2 }, blockCents: 1 },
+  },
+  {
+    id: 'citi-pm', name: 'Citi PremierMiles', color: '#22604f',
+    sources: [`${MM}/2026/04/29/citi-premiermiles-card-review-2026/`], notes: ['Citi Miles don’t expire while the card is active.'],
+    rules: { ...common, pointName: 'Citi Miles', base: { local: 1.2, foreign: 2.2 }, ratio: { points: 1, miles: 1 },
+      blockCents: 100, pointRounding: 'nearest' },
+  },
+  {
+    id: 'custom', name: 'Another card', color: '#565b63', sources: [], notes: ['Set this card’s rates under Miles rules.'],
+    rules: { ...common, pointName: 'points', base: { local: 1, foreign: 1 }, ratio: { points: 1, miles: 1 }, blockCents: 100,
+      caps: [{ id: 'main', name: 'Bonus spend', limitCents: 100000 }],
+      bonuses: [{ id: 'main', name: 'Bonus spend', rate: 4, capId: 'main', methods: ['online'], categories: [], except: [] }] },
+  },
+];
+export const presetById = (id) => PRESETS.find((p) => p.id === id) || PRESETS.at(-1);
+export const presetRules = (id) => structuredClone(presetById(id).rules);

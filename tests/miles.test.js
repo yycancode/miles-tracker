@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { computeMiles, capStatus, sumMiles, previewMiles, wholeMiles, mpd } from '../public/js/domain/miles.js';
+import { card, txn } from './helpers.js';
+
+const one = (preset, cents, extra) => { const t = txn(cents, extra); return wholeMiles(computeMiles(card(preset), [t]).byTxn.get(t.id).miles); };
+
+test('published worked examples', () => {
+  assert.equal(one('uob-pv', 999), 20);
+  assert.equal(one('citi-rewards', 999, { method: 'online' }), 36);
+  assert.equal(one('dbs-altitude', 5799), 74);
+  assert.equal(one('dbs-altitude', 154), 2);
+  assert.equal(one('dbs-altitude', 153), 0);
+  assert.equal(one('uob-prvi', 999), 6); // 3 UNI$
+  assert.equal(one('uob-prvi', 1000), 14); // 7 UNI$
+  assert.equal(one('citi-pm', 2100), 25);
+});
+test('foreign base rates', () => {
+  assert.equal(one('uob-prvi', 10000, { foreign: true }), 240);
+  assert.equal(one('dbs-altitude', 10000, { foreign: true }), 220);
+  assert.equal(one('citi-pm', 10000, { foreign: true }), 220);
+  assert.equal(one('dbs-wwmc', 10000, { foreign: true, method: 'card' }), 120);
+  assert.equal(one('dbs-wwmc', 10000, { foreign: true, method: 'online' }), 400);
+});
+test('DBS Woman’s World rounds base and bonus separately', () => {
+  // 9.99/5 = 1.998 -> 1 base; x9 = 17.98 -> 17 bonus; 18 points = 36 miles
+  assert.equal(one('dbs-wwmc', 999, { method: 'online' }), 36);
+});
+test('eligibility', () => {
+  assert.equal(one('uob-pv', 10000, { method: 'card' }), 40);
+  assert.equal(one('uob-pv', 10000, { method: 'online', category: 'travel' }), 40);
+  assert.equal(one('citi-rewards', 10000, { method: 'online', category: 'travel' }), 40);
+  assert.equal(one('citi-rewards', 10000, { method: 'inapp' }), 40);
+  assert.equal(one('citi-rewards', 10000, { method: 'card', category: 'fashion' }), 400);
+  assert.equal(one('hsbc-revo', 10000, { category: 'groceries' }), 33);
+  assert.equal(one('hsbc-revo', 10000), 333);
+  for (const p of ['uob-pv', 'citi-rewards', 'uob-prvi']) assert.equal(one(p, 10000, { category: 'insurance' }), 0);
+});
+test('overrides', () => {
+  assert.equal(one('uob-pv', 10000, { category: 'insurance', milesMode: 'bonus' }), 400);
+  assert.equal(one('uob-pv', 10000, { milesMode: 'base' }), 40);
+  assert.equal(one('uob-pv', 10000, { milesMode: 'none' }), 0);
+  assert.equal(one('hsbc-revo', 10000, { milesMode: 'exact', milesExact: 123 }), 123);
+});
+test('UOB caps are separate, and spend over a cap splits', () => {
+  const c = card('uob-pv');
+  const a = txn(50000); const b = txn(20000); const o = txn(60000, { method: 'online' });
+  const r = computeMiles(c, [a, b, o]);
+  assert.equal(r.byTxn.get(a.id).miles, 2000);
+  assert.equal(r.byTxn.get(b.id).miles, 100 * 4 + 100 * 0.4);
+  assert.equal(r.byTxn.get(o.id).miles, 2400);
+  assert.deepEqual(capStatus(c, r, '2027-01-31').map((x) => x.left), [0, 0]);
+  assert.deepEqual(capStatus(c, r, '2027-02-01').map((x) => x.left), [60000, 60000]);
+});
+test('UOB cap month follows posting date; DBS follows transaction date', () => {
+  const late = { date: '2027-01-31', postDate: '2027-02-02', method: 'online' };
+  const u = card('uob-pv'); const d = card('dbs-wwmc'); const t = txn(10000, late);
+  assert.equal(capStatus(u, computeMiles(u, [t]), '2027-02-10')[1].used, 10000);
+  assert.equal(capStatus(d, computeMiles(d, [t]), '2027-01-10')[0].used, 10000);
+});
+test('Citi cap is shared and resets the day after the statement', () => {
+  const c = card('citi-rewards');
+  const r = computeMiles(c, [
+    txn(60000, { method: 'online', date: '2027-01-10' }), txn(60000, { category: 'fashion', date: '2027-01-11' }),
+    txn(10000, { method: 'online', date: '2027-01-12' })]);
+  assert.equal(capStatus(c, r, '2027-01-11')[0].left, 0);
+  assert.equal(capStatus(c, r, '2027-01-12')[0].left, 90000);
+  assert.equal(sumMiles(r), 1000 * 4 + 200 * 0.4 + 400);
+});
+test('monthly rounding: HSBC totals, and UOB bus and MRT fares', () => {
+  const h = computeMiles(card('hsbc-revo'), [txn(150), txn(150)]);
+  assert.equal([...h.byTxn.values()].reduce((s, e) => s + e.points, 0), 30);
+  const fares = Array.from({ length: 10 }, () => txn(150, { category: 'transit' }));
+  assert.equal(sumMiles(computeMiles(card('uob-pv'), fares)), 60);
+});
+test('a full refund cancels its miles and frees the cap', () => {
+  const c = card('citi-rewards');
+  const r = computeMiles(c, [txn(120000, { method: 'online' }), txn(120000, { method: 'online', type: 'refund' })]);
+  assert.equal(sumMiles(r), 0);
+  assert.equal(capStatus(c, r, '2027-01-05')[0].left, 100000);
+});
+test('preview uses remaining cap and ignores the saved copy of an edited entry', () => {
+  const c = card('uob-pv'); const t = txn(60000);
+  assert.equal(previewMiles(c, [t], t).miles, 2400);
+  assert.equal(previewMiles(c, [t], txn(10000, { accountId: 'other' })).miles, 40);
+});
+test('displayed mpd', () => {
+  assert.equal(mpd(10, card('hsbc-revo').rules), 3.33);
+  assert.equal(mpd(2, card('uob-pv').rules), 4);
+});

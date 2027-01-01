@@ -1,0 +1,95 @@
+import { emptyState, validateState } from './backup.js';
+
+const KEY = 'mmt.data';
+const UNDO = 'mmt.undo';
+const META = 'mmt.meta';
+const DAMAGED = 'mmt.damaged';
+
+export function createStore(storage) {
+  const listeners = new Set();
+  let damaged = false;
+  const read = () => {
+    const text = storage.getItem(KEY);
+    if (!text) return emptyState();
+    try { return validateState(JSON.parse(text)); } catch {
+      // Never overwrite unreadable data silently: keep the original text aside.
+      damaged = true;
+      storage.setItem(DAMAGED, text);
+      return emptyState();
+    }
+  };
+  const readMeta = () => { try { return JSON.parse(storage.getItem(META)) || {}; } catch { return {}; } };
+  let state = read();
+
+  const write = (next) => {
+    try { storage.setItem(KEY, JSON.stringify(next)); } catch {
+      throw new Error('Couldn’t save. This device’s storage for the app is full or turned off.');
+    }
+    state = next;
+    listeners.forEach((f) => f());
+  };
+  const edit = (fn) => { const next = structuredClone(read()); fn(next); write(next); };
+
+  return {
+    get state() { return state; },
+    get damaged() { return damaged; },
+    damagedText: () => storage.getItem(DAMAGED),
+    subscribe(f) { listeners.add(f); },
+    refresh() { state = read(); listeners.forEach((f) => f()); },
+    /** Inserts or updates records: put('txns', record, 'cards', record, ...) in one save. */
+    put(...pairs) {
+      edit((s) => {
+        for (let i = 0; i < pairs.length; i += 2) {
+          const list = s[pairs[i]];
+          const at = list.findIndex((r) => r.id === pairs[i + 1].id);
+          // Always move the clock forward so an edit beats the version it replaces.
+          const updatedAt = Math.max(Date.now(), at >= 0 ? list[at].updatedAt + 1 : 0);
+          const rec = { ...pairs[i + 1], updatedAt };
+          if (at >= 0) list[at] = rec; else list.push(rec);
+        }
+        validateState(s);
+      });
+    },
+    remove(collection, id) {
+      edit((s) => {
+        const at = s[collection].findIndex((r) => r.id === id);
+        if (at >= 0) s[collection][at] = { id, deleted: true, updatedAt: Math.max(Date.now(), s[collection][at].updatedAt + 1) };
+      });
+    },
+    /** Replaces everything, keeping one undo copy. */
+    replaceAll(next) {
+      const before = JSON.stringify(read());
+      try { storage.setItem(UNDO, before); } catch { throw new Error('Couldn’t import. There isn’t room to keep an undo copy.'); }
+      write(next);
+    },
+    get canUndo() { return !!storage.getItem(UNDO); },
+    undoImport() {
+      const text = storage.getItem(UNDO);
+      if (!text) return;
+      write(validateState(JSON.parse(text)));
+      storage.removeItem(UNDO);
+    },
+    erase() {
+      for (const k of [UNDO, META, DAMAGED]) storage.removeItem(k);
+      damaged = false;
+      write(emptyState());
+    },
+    get meta() { return readMeta(); },
+    setMeta(patch) {
+      try { storage.setItem(META, JSON.stringify({ ...readMeta(), ...patch })); } catch { /* preferences only */ }
+    },
+    isOurs: (key) => key === null || key === KEY,
+  };
+}
+
+const DAY = 86400000;
+/** True when there are unsaved-to-backup changes and the last backup (or first entry) is over 7 days old. */
+export function backupDue(state, meta, now = Date.now()) {
+  let first = Infinity; let last = 0;
+  for (const list of Object.values(state)) {
+    if (!Array.isArray(list)) continue;
+    for (const r of list) { first = Math.min(first, r.updatedAt); last = Math.max(last, r.updatedAt); }
+  }
+  if (!last || last <= (meta.lastBackupAt || 0)) return false;
+  return now - (meta.lastBackupAt || first) > 7 * DAY;
+}

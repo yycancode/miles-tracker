@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { emptyState, mergeStates, parseBackup, serialize, validateState } from '../public/js/backup.js';
+import { createStore, backupDue } from '../public/js/store.js';
+import { PRESETS } from '../public/js/presets.js';
+import { card, txn } from './helpers.js';
+
+const memory = (limit = Infinity) => {
+  const m = new Map();
+  return { getItem: (k) => m.get(k) ?? null, removeItem: (k) => m.delete(k),
+    setItem: (k, v) => { if (v.length > limit) throw new Error('quota'); m.set(k, v); } };
+};
+const state = (...txns) => ({ ...emptyState(), cards: [card('uob-pv')], txns });
+
+test('round trip, and every preset validates', () => {
+  const s = { ...state(txn(500)), cards: PRESETS.map((p) => card(p.id, { id: p.id })) };
+  assert.deepEqual(parseBackup(serialize(s)).state, s);
+});
+test('bad backups are rejected', () => {
+  assert.throws(() => parseBackup('nope'), /readable/);
+  assert.throws(() => parseBackup('{"app":"x"}'), /isn’t a backup/);
+  assert.throws(() => validateState({ ...emptyState(), version: 99 }), /newer/);
+  assert.throws(() => validateState({ version: 1 }), /missing/);
+  for (const bad of [{ amountCents: 1.5 }, { amountCents: '5' }, { date: '2027-13-01' }, { category: '<b>' }, { type: 'x' }]) {
+    assert.throws(() => validateState(state(txn(500, bad))), /transaction 1/);
+  }
+  const t = txn(1); assert.throws(() => validateState(state(t, t)), /transaction 2/);
+});
+test('merge keeps both devices’ entries, newest edits and deletions, in either order', () => {
+  const [a, b, c, d] = [txn(1), txn(2), txn(3), txn(4)];
+  const mac = state(a, b, c); const phone = state({ ...a, amountCents: 9, updatedAt: 5 }, { id: b.id, deleted: true, updatedAt: 6 }, d);
+  const x = mergeStates(mac, phone); const y = mergeStates(phone, mac);
+  assert.deepEqual(x.summary, { added: 1, updated: 1, deleted: 1 });
+  const key = (s) => s.txns.map((t) => JSON.stringify(t)).sort();
+  assert.deepEqual(key(x.state), key(y.state));
+  assert.deepEqual(mergeStates(x.state, phone).summary, { added: 0, updated: 0, deleted: 0 });
+});
+test('store saves, deletes, undoes an import and erases', () => {
+  const m = memory(); const s = createStore(m); const t = txn(500);
+  s.put('txns', t);
+  assert.equal(createStore(m).state.txns[0].amountCents, 500);
+  s.replaceAll(emptyState()); assert.equal(s.state.txns.length, 0);
+  s.undoImport(); assert.equal(s.state.txns.length, 1); assert.equal(s.canUndo, false);
+  s.remove('txns', t.id); assert.equal(s.state.txns[0].deleted, true);
+  s.erase(); assert.equal(s.state.txns.length, 0);
+});
+test('two open tabs don’t overwrite each other', () => {
+  const m = memory(); const a = createStore(m); const b = createStore(m);
+  a.put('txns', txn(1)); b.put('txns', txn(2));
+  assert.equal(b.state.txns.length, 2);
+});
+test('failed save reports an error and keeps the old state; damaged data is set aside', () => {
+  const s = createStore(memory(150));
+  assert.throws(() => s.put('txns', txn(1, { note: 'x'.repeat(200) })), /Couldn’t save/);
+  assert.equal(s.state.txns.length, 0);
+  const m = memory(); m.setItem('mmt.data', '{broken'); const d = createStore(m);
+  assert.equal(d.damaged, true); assert.equal(d.damagedText(), '{broken');
+});
+test('backup reminder', () => {
+  const s = state(txn(1)); const DAY = 86400000;
+  assert.equal(backupDue(emptyState(), {}, 99 * DAY), false);
+  assert.equal(backupDue(s, {}, 6 * DAY), false);
+  assert.equal(backupDue(s, {}, 8 * DAY), true);
+  assert.equal(backupDue(s, { lastBackupAt: 2 }, 99 * DAY), false);
+});

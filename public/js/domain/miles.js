@@ -1,0 +1,120 @@
+import { closeFor } from './cycles.js';
+import { monthOf } from './dates.js';
+
+/*
+ * Estimates points per transaction. Rates are in the bank's own points per S$1:
+ * every eligible dollar earns the base rate, and bonus dollars earn (bonus - base) on top,
+ * up to the cap. Base and bonus points are rounded separately, as the banks do.
+ */
+const EPS = 1e-7;
+const floorPts = (n) => Math.sign(n) * Math.floor(Math.abs(n) + EPS);
+const nearestPts = (n) => Math.sign(n) * Math.floor(Math.abs(n) + 0.5 + EPS);
+const floorTo = (c, block) => Math.sign(c) * Math.floor(Math.abs(c) / block) * block;
+
+export const postDate = (t) => t.postDate || t.date;
+export const toMiles = (points, rules) => points * rules.ratio.miles / rules.ratio.points;
+export const wholeMiles = (n) => Math.sign(n) * Math.floor(Math.abs(n) + EPS);
+export const mpd = (pointsPerDollar, rules) => Math.round(toMiles(pointsPerDollar, rules) * 100) / 100;
+
+export function periodKey(card, date) {
+  return card.rules.capPeriod === 'statement' ? closeFor(date, card.statementDay) : monthOf(date);
+}
+
+export function findBonus(rules, t) {
+  const mode = t.milesMode || 'auto';
+  if (mode === 'base') return null;
+  const byMethod = (b) => b.methods.includes(t.method);
+  if (mode === 'bonus') return rules.bonuses.find(byMethod) || rules.bonuses[0] || null;
+  return rules.bonuses.find((b) => byMethod(b) && (b.categories === '*'
+    ? !b.except.includes(t.category)
+    : b.categories.includes(t.category))) || null;
+}
+
+/** Returns { byTxn: Map(id -> earning), usage: Map('period|capId' -> cents used) }. */
+export function computeMiles(card, txns) {
+  const { rules } = card;
+  const capDate = (t) => (rules.capDate === 'txn' ? t.date : postDate(t));
+  const round = rules.pointRounding === 'nearest' ? nearestPts : floorPts;
+  const byTxn = new Map();
+  const capTotals = new Map();
+  const running = new Map();
+
+  // Spend that counts after rounding; monthly-rounded spend is rounded on its running total.
+  const counted = (t, cents, key) => {
+    if (!rules.roundMonthly && !rules.monthlyCategories.includes(t.category)) return floorTo(cents, rules.blockCents);
+    const k = `${monthOf(postDate(t))}|${rules.roundMonthly ? '' : t.category}|${key}`;
+    const before = running.get(k) || 0;
+    running.set(k, before + cents);
+    return floorTo(before + cents, rules.blockCents) - floorTo(before, rules.blockCents);
+  };
+
+  const list = txns
+    .filter((t) => t.accountId === card.id && (t.type === 'expense' || t.type === 'refund'))
+    .sort((a, b) => cmp(capDate(a), capDate(b)) || cmp(a.date, b.date) || (a.createdAt - b.createdAt) || cmp(a.id, b.id));
+
+  for (const t of list) {
+    const mode = t.milesMode || 'auto';
+    const sign = t.type === 'refund' ? -1 : 1;
+    if (mode === 'exact') {
+      const miles = sign * (t.milesExact || 0);
+      byTxn.set(t.id, { miles, points: miles * rules.ratio.points / rules.ratio.miles, label: 'Exact figure' });
+      continue;
+    }
+    if (mode === 'none' || (mode === 'auto' && rules.excluded.includes(t.category))) {
+      byTxn.set(t.id, { miles: 0, points: 0, label: 'Earns nothing' });
+      continue;
+    }
+    const cents = sign * t.amountCents;
+    const baseRate = t.foreign ? rules.base.foreign : rules.base.local;
+    const basePts = round(counted(t, cents, `base${baseRate}`) / 100 * baseRate);
+
+    let bonusPts = 0;
+    let label = 'Base rate';
+    const bonus = findBonus(rules, t);
+    if (bonus) {
+      const eligible = counted(t, cents, `bonus-${bonus.capId || bonus.id}`);
+      let part = eligible;
+      const cap = rules.caps.find((c) => c.id === bonus.capId);
+      if (cap) {
+        const k = `${periodKey(card, capDate(t))}|${cap.id}`;
+        const before = capTotals.get(k) || 0;
+        const after = Math.max(0, before + eligible);
+        capTotals.set(k, after);
+        part = Math.min(after, cap.limitCents) - Math.min(before, cap.limitCents);
+      }
+      bonusPts = round(part / 100 * Math.max(0, bonus.rate - baseRate));
+      if (eligible && !part) label = 'Cap used, base rate';
+      else label = part === eligible ? bonus.name : `${bonus.name}, part over cap`;
+    }
+    const points = basePts + bonusPts;
+    byTxn.set(t.id, { points, miles: toMiles(points, rules), label });
+  }
+
+  const usage = new Map();
+  for (const [k, v] of capTotals) {
+    const cap = rules.caps.find((c) => k.endsWith(`|${c.id}`));
+    usage.set(k, Math.min(v, cap.limitCents));
+  }
+  return { byTxn, usage };
+}
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+export const sumMiles = (result, filter = () => true) => {
+  let n = 0;
+  for (const [id, e] of result.byTxn) if (filter(id)) n += e.miles;
+  return wholeMiles(n);
+};
+
+/** What one candidate transaction would earn on `card`, given what is already recorded. */
+export function previewMiles(card, txns, candidate) {
+  const others = txns.filter((t) => t.id !== candidate.id);
+  return computeMiles(card, [...others, { ...candidate, accountId: card.id }]).byTxn.get(candidate.id);
+}
+
+export function capStatus(card, result, date) {
+  const key = periodKey(card, date);
+  return card.rules.caps.map((cap) => {
+    const used = result.usage.get(`${key}|${cap.id}`) || 0;
+    return { ...cap, used, left: cap.limitCents - used };
+  });
+}

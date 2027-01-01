@@ -1,0 +1,17 @@
+// Saves the app's files for offline use. `npm run stamp` rewrites the next two lines after any change.
+const VERSION = 'app-9832ad90c432';
+const FILES = ["/icons/180.png","/icons/192.png","/icons/512.png","/","/js/app.js","/js/backup.js","/js/domain/cycles.js","/js/domain/dates.js","/js/domain/ledger.js","/js/domain/miles.js","/js/domain/money.js","/js/model.js","/js/presets.js","/js/store.js","/js/ui.js","/js/views/accounts.js","/js/views/budget.js","/js/views/cards.js","/js/views/expenses.js","/js/views/home.js","/js/views/settings.js","/js/views/txn-form.js","/manifest.webmanifest","/styles.css"];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('message', (e) => { if (e.data === 'activate') self.skipWaiting(); });
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  const key = e.request.mode === 'navigate' ? '/' : url.pathname;
+  e.respondWith(caches.open(VERSION).then((c) => c.match(key)).then((hit) => hit || fetch(e.request)));
+});
