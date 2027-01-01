@@ -1,0 +1,95 @@
+// Drives the real app in headless Chrome. Each call uses its own server, port and empty profile.
+import { spawn } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const SERVE = fileURLToPath(new URL('../../scripts/serve.js', import.meta.url));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const freePort = () => new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
+async function until(what, fn) {
+  for (const end = Date.now() + 15000; Date.now() < end; await sleep(50)) {
+    try { const v = await fn(); if (v) return v; } catch { /* not ready yet */ }
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+// Helpers available inside every run() snippet.
+const IN_PAGE = `
+const top = () => [...document.querySelectorAll('dialog[open]')].at(-1) || document;
+const tick = () => new Promise((r) => setTimeout(r, 60));
+const btn = (t) => { const b = [...top().querySelectorAll('button')].find((x) => x.textContent.trim() === t); if (!b) throw Error('No button: ' + t); return b; };
+const ctl = (l) => { const e = [...top().querySelectorAll('label')].find((x) => x.textContent.trim().startsWith(l)); if (!e) throw Error('No field: ' + l); return e.htmlFor ? document.getElementById(e.htmlFor) : e.querySelector('input'); };
+const set = (l, v) => { const e = typeof l === 'string' ? ctl(l) : l; e.value = v; for (const n of ['input', 'change']) e.dispatchEvent(new Event(n, { bubbles: true })); };
+const text = () => document.querySelector('main').innerText;`;
+
+export async function withApp(fn) {
+  const dir = mkdtempSync(join(tmpdir(), 'miles-e2e-'));
+  const downloads = join(dir, 'downloads'); mkdirSync(downloads);
+  const port = await freePort();
+  const server = spawn(process.execPath, [SERVE], { env: { ...process.env, PORT: port }, stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${join(dir, 'profile')}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+  const exited = new Promise((r) => { chrome.once('exit', r); chrome.once('error', r); });
+  let ws;
+  try {
+    const debug = await until('Chrome', () => readFileSync(join(dir, 'profile/DevToolsActivePort'), 'utf8').split('\n')[0]);
+    const target = await until('a tab', async () => (await (await fetch(`http://127.0.0.1:${debug}/json`)).json()).find((t) => t.type === 'page'));
+    await until('the server', async () => (await fetch(`http://localhost:${port}/`)).ok);
+    ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+    let n = 0; const waiting = new Map(); const errors = [];
+    ws.onmessage = ({ data }) => {
+      const m = JSON.parse(data);
+      if (m.id) { const [ok, no] = waiting.get(m.id); waiting.delete(m.id); if (m.error) no(new Error(m.error.message)); else ok(m.result); return; }
+      if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+      if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(m.params.entry.text);
+    };
+    const send = (method, params = {}) => new Promise((ok, no) => { const id = ++n; waiting.set(id, [ok, no]); ws.send(JSON.stringify({ id, method, params })); });
+    const run = async (code) => {
+      const r = await send('Runtime.evaluate', { expression: `(async () => {${IN_PAGE}\n${code}\n})()`, awaitPromise: true, returnByValue: true });
+      if (r.exceptionDetails) throw new Error(`${r.exceptionDetails.exception?.description}\nin: ${code}`);
+      return r.result.value;
+    };
+    const ready = () => until('the app', () => run(`return document.readyState === 'complete' && document.querySelector('main').children.length > 0 && !document.querySelector('noscript')`));
+    const app = {
+      errors, downloads, run, ready, sleep, until,
+      go: async (view) => { await run(`location.hash = '${view}'; await tick();`); return run('return text()'); },
+      size: (width, height, mobile = true) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1.5, mobile }),
+      colours: (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] }),
+      reload: async () => { await run('window.stale = true'); await send('Page.reload'); await until('reload', () => run('return !window.stale')); await ready(); },
+      offline: async () => { server.kill(); await until('the server to stop', async () => { try { await fetch(`http://localhost:${port}/`); return false; } catch { return true; } }); },
+      chooseFile: async (path) => { const { root } = await send('DOM.getDocument'); const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]' }); await send('DOM.setFileInputFiles', { nodeId, files: [path] }); },
+      shot: async (name) => { if (!process.env.SHOTS) return; mkdirSync(process.env.SHOTS, { recursive: true }); const { data } = await send('Page.captureScreenshot'); writeFileSync(join(process.env.SHOTS, `${name}.png`), Buffer.from(data, 'base64')); },
+      overflow: () => run(`const d = document.querySelector('dialog[open]'); return Math.max(document.documentElement.scrollWidth - innerWidth, d ? d.scrollWidth - d.clientWidth : 0)`),
+    };
+    for (const d of ['Page', 'Runtime', 'Log', 'DOM']) await send(`${d}.enable`);
+    await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
+    await app.size(390, 844); await app.colours('light');
+    await send('Page.navigate', { url: `http://localhost:${port}/` });
+    await ready();
+    await fn(app);
+  } finally {
+    ws?.close(); server.kill(); chrome.kill(); await exited;
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+}
+
+/** Sets up two accounts and three cards through the forms. */
+export async function addAccountsAndCards(app) {
+  await app.go('accounts');
+  await app.run(`btn('Add account').click(); set('Name', 'Test <b>Bank</b>'); set('Current balance', '5,000.50'); btn('Save').click();`);
+  await app.run(`btn('Add account').click(); set('Name', 'Cash'); set('Type', 'cash'); set('Current balance', '100'); btn('Save').click();`);
+  await app.go('cards');
+  for (const [id, day] of [['uob-pv', 11], ['citi-rewards', 20], ['uob-prvi', 5]]) await app.run(`btn('Add card').click(); set('Card type', '${id}'); set('Statement day', '${day}'); btn('Save').click();`);
+}
+
+export const addExpense = (app, amount, { merchant = 'Shop', daysAgo = 0, how = 'tap', payWith = 'UOB Preferred', save = true } = {}) => app.run(`
+  const d = await import('/js/domain/dates.js');
+  document.getElementById('add').click();
+  set(top().querySelector('.amount'), '${amount}'); set('Merchant', ${JSON.stringify(merchant)}); set('Date', d.addDays(d.today(), ${-daysAgo}));
+  top().querySelector('[name=method][value=${how}]').click();
+  [...top().querySelectorAll('.choice')].find((x) => x.textContent.includes('${payWith}')).querySelector('input').click();
+  ${save ? `btn('Save').click(); if (document.querySelector('dialog[open]')) throw Error(top().querySelector('.error').textContent);` : ''}`);
