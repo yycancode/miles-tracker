@@ -46,7 +46,7 @@ export function openCategory(c, { wanted = kind, onDone } = {}) {
     const draft = { id: 'draft', kind: type, parentId: parent.value || null, milesType: type === 'expense' ? miles.value || null : null, ...picked };
     return categoryLook(c?.id || 'draft', { get: (id) => (id === (c?.id || 'draft') ? draft : book.get(id)), root: () => parent.value || c?.id || 'draft', milesType: () => draft.milesType || book.milesType(parent.value) });
   };
-  const options = (label, key, list, draw) => h('div', { class: `swatches ${key}`, role: 'radiogroup', 'aria-label': label }, list.map(([v, text]) => h('label', { title: text }, h('input', { type: 'radio', name: key, value: v, 'aria-label': text, onchange: () => { picked[key] = v; show(); } }), draw(v))));
+  const options = (label, key, list, draw) => h('div', { class: `swatches pick-${key}`, role: 'radiogroup', 'aria-label': label }, list.map(([v, text]) => h('label', { title: text }, h('input', { type: 'radio', name: key, value: v, 'aria-label': text, onchange: () => { picked[key] = v; show(); } }), draw(v))));
   const icons = options('Icon', 'icon', CHOICES, (v) => h('span', {}, icon(v)));
   const tones = options('Colour', 'tone', COLOURS, (v) => h('span', { class: `tone-${v}` }));
   function show() {
