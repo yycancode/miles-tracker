@@ -3,10 +3,11 @@ import { model, store, addDueEntries } from '../model.js';
 import { serialize, parseBackup, mergeStates } from '../backup.js';
 import { showDate, today } from '../domain/dates.js';
 import { openCard } from './cards.js';
+import { openExport } from './import.js';
 import { presetById } from '../presets.js';
 
-async function saveFile(text, name) {
-  const file = new File([text], name, { type: 'application/json' });
+export async function saveFile(text, name, type = 'application/json') {
+  const file = new File([text], name, { type });
   // iPhone and iPad use the share sheet; Macs download.
   if (navigator.maxTouchPoints > 0 && navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return true; } catch (e) {
@@ -36,13 +37,13 @@ async function importFile(file) {
   const { summary } = mergeStates(store.state, backup.state);
   // Merge with what's saved at that moment, as another tab may have added entries.
   const merged = () => { store.refresh(); return mergeStates(store.state, backup.state).state; };
-  const apply = (next, text) => () => { if (attempt(() => { store.replaceAll(next()); addDueEntries(); })) { ref.close(); toast(text, { label: 'Undo', run: undo }); } };
+  const apply = (next, text) => () => { if (attempt(() => { store.replaceAll(next()); addDueEntries(); })) { ref.close(); toast(text, { label: 'Undo', run: undoImport }); } };
   const ref = sheet({ title: 'Import backup', body: [
     h('p', {}, `This file has ${describe(size(backup.state))}. This device has ${describe(size(store.state))}.`),
     h('div', { class: 'panel' }, h('h3', {}, 'Merge'), h('p', {}, `Keeps entries from both. ${summary.added} added, ${summary.updated} updated and ${summary.deleted} deleted on this device.`), button('Merge', apply(merged, 'Backup merged'), 'primary')),
     h('div', { class: 'panel' }, h('h3', {}, 'Replace'), h('p', {}, 'Removes what’s on this device and uses only the file.'), button('Replace', apply(() => backup.state, 'Data replaced'), 'danger'))] });
 }
-const undo = () => { if (attempt(() => store.undoImport())) toast('Import undone'); };
+export const undoImport = () => { if (attempt(() => store.undoImport())) toast('Import undone'); };
 
 const inside = (look, text, detail) => [tile(look), h('span', { class: 'grow' }, text, detail && h('small', {}, detail))];
 const link = (look, href, text, detail) => h('li', {}, h('a', { class: 'item', href }, inside(look, text, detail), icon('right')));
@@ -55,8 +56,9 @@ export function more() {
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => { if (file.files[0]) importFile(file.files[0]); file.value = ''; } });
   return [
     group([link(['other', 'orange'], '#categories', 'Categories', 'Add your own, or change icons and colours'), link(['star', 'brown'], '#favourites', 'Favourites', m.favourites.length ? `${m.favourites.length} saved` : 'Entries you make often'), link(['subscriptions', 'purple'], '#repeats', 'Repeating entries', m.repeats.length ? `${m.repeats.length} active` : 'Bills, salary and subscriptions')]),
+    group([link(['import', 'green'], '#import', 'Import entries', 'From Money Manager, CSV or Excel'), act(['export', 'green'], 'Export entries', openExport)]),
     section('Backup', null, h('ul', { class: 'list' }, act(['export', 'blue'], 'Export backup', exportBackup), act(['import', 'blue'], 'Import backup', () => file.click()),
-      store.canUndo && act(['subscriptions', 'grey'], 'Undo last import', async () => { if (await ask('Undo the last import?', 'This goes back to the data from before the import. Entries added since then are lost.', 'Undo import')) undo(); })),
+      store.canUndo && act(['subscriptions', 'grey'], 'Undo last import', async () => { if (await ask('Undo the last import?', 'This goes back to the data from before the import. Entries added since then are lost.', 'Undo import')) undoImport(); })),
     h('p', { class: 'hint inset' }, `${last ? `Last backed up ${showDate(today(new Date(last)))}.` : 'Not backed up yet.'} Your data is stored only on this device. Removing the app or clearing website data deletes it. Backup files aren’t encrypted, so keep them somewhere private.`), file),
     store.hasDamaged && section('Unreadable data', null, h('p', { class: 'muted' }, 'Some saved data couldn’t be read, so it was set aside. Save a copy in case it can be recovered. Erase all data also deletes it.'), button('Save copy', exportDamaged)),
     m.cards.length > 0 && section('Card details and miles rules', null, h('ul', { class: 'list' }, m.cards.map((c) => h('li', {}, h('button', { type: 'button', class: 'item', onclick: () => openCard(c) }, miniCard(presetById(c.presetId).color), h('span', { class: 'grow' }, c.name), icon('right')))))),

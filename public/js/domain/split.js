@@ -13,6 +13,7 @@ export function shareOut(total, { mode, mine = 1, people }) {
 
 /** How one entry changes what a friend owes you: up when you paid for them, down when they pay you or pay for you. */
 export function personEffect(id, t) {
+  if (t.history) return 0;
   const share = t.split?.people.find((p) => p.id === id)?.cents || 0;
   let n = t.type === 'refund' ? -share : share;
   if (t.accountId === id) n += t.type === 'refund' ? t.amountCents : -t.amountCents;

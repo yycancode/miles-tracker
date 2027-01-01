@@ -195,3 +195,7 @@ dialog { color: inherit; background: var(--bg); border: 0; padding: 0; width: 10
 @media (max-height: 500px) { .entry-sheet { overflow: auto; } .entry-sheet form { display: block; height: auto; } .entry-sheet .sheet-body { overflow: visible; } .dock-body, .dock-head + .dock-body { height: auto; } }
 /* Very large text on a small phone: stack what normally sits side by side. */
 @media (max-width: 16em) { .totals, .kinds { grid-template-columns: minmax(0, 1fr); } .item, .day > header, .between { flex-wrap: wrap; } .entry .grow small, .num { white-space: normal; } .item .grow { min-width: 60%; } .bill { grid-template-columns: minmax(0, 1fr); } .bill > :not(.grow) { justify-self: start; } }
+/* Import: names from the file on the left, what they become on the right. */
+.form-group .match > label { min-width: 0; flex: 1 1 0; overflow-wrap: anywhere; } .match label small, .rows small { display: block; color: var(--muted); font-size: .875rem; } .form-group .match > :is(select, input) { flex: 0 0 52%; width: 52%; min-width: 0; padding-left: 0; border: 0; background-color: transparent; box-shadow: none; text-align: right; text-align-last: right; text-overflow: ellipsis; color: var(--accent); }
+.facts dt { margin-right: auto; } .facts dd { text-align: right; } .rows { list-style: none; } .rows li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; overflow-wrap: anywhere; } .rows li > :first-child { min-width: 0; }
+.file { overflow-wrap: anywhere; }

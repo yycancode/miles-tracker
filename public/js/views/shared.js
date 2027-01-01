@@ -2,7 +2,7 @@ import { h, iconButton, tile } from '../ui.js';
 import { categoryLook } from '../icons.js';
 import { model } from '../model.js';
 import { money, count } from '../domain/money.js';
-import { flow, effect } from '../domain/ledger.js';
+import { flow, moved } from '../domain/ledger.js';
 import { monthOf, addMonths, addDays, showMonth, showWeekday, showDay, showDate } from '../domain/dates.js';
 import { friendsPart, personEffect } from '../domain/split.js';
 import { wholeMiles } from '../domain/miles.js';
@@ -47,12 +47,12 @@ const look = (t, m) => (t.type === 'adjustment' ? ['adjust', 'grey'] : t.type !=
 export function txnRow(t, m, forId) {
   const miles = m.cards.find((c) => c.id === t.accountId)?.earned.byTxn.get(t.id)?.miles;
   const isPerson = m.people.some((p) => p.id === forId);
-  const change = forId ? (isPerson ? personEffect : effect)(forId, t) : null;
+  const change = forId ? (isPerson ? personEffect : moved)(forId, t) : null;
   const shared = friendsPart(t);
   const gain = forId ? change > 0 : t.type === 'income' || t.type === 'refund';
   const amount = forId ? change : t.amountCents - shared;
   const name = title(t, m);
-  const about = [KIND[t.type] || (t.category ? m.book.name(t.category) : 'Income'), t.accountId !== forId && m.name(t.accountId)].filter((x) => x && x !== name).join(' · ');
+  const about = [KIND[t.type] || (t.category ? m.book.name(t.category) : 'Income'), t.accountId !== forId && m.name(t.accountId), forId && t.history && 'History'].filter((x) => x && x !== name).join(' · ');
   return h('li', {}, h('button', { type: 'button', class: 'item entry', onclick: () => openTxn(t) }, tile(look(t, m)),
     h('span', { class: 'grow' }, h('strong', {}, name), about && h('small', {}, about), shared ? h('small', {}, forId ? 'Split' : `Your share of ${money(t.amountCents)}`) : null),
     h('span', { class: 'right num' }, h('span', { class: gain ? 'in' : '' }, `${gain ? '+' : ''}${money(amount)}`), miles ? h('small', {}, `${count(wholeMiles(miles))} miles`) : null)));

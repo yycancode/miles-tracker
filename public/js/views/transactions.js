@@ -18,7 +18,7 @@ const short = (c) => { const n = Math.abs(c) / 100; return (c < 0 ? '−' : '') 
 
 export function transactions(redraw) {
   const m = model();
-  if (!m.accounts.length && !m.cards.length) return welcome();
+  if (!m.accounts.length && !m.cards.length && !m.txns.length) return welcome();
   const actions = [iconButton('search', view.search ? 'Close search' : 'Search', () => { view.search = !view.search; view.text = ''; redraw(); document.querySelector('#main [type=search]')?.focus(); }, { 'aria-pressed': String(view.search) }),
     iconButton('star', 'Favourites', () => openFavourites())];
   if (view.search) return { actions, body: search(m) };
@@ -35,7 +35,7 @@ export function transactions(redraw) {
 const welcome = () => h('div', { class: 'welcome' }, h('h2', {}, 'Start with a card or an account'),
   h('p', {}, 'Cards track miles, caps and due dates. Accounts track your bank, cash and e-wallet balances.'),
   h('div', { class: 'row' }, button('Add card', () => openCard(), 'primary'), button('Add account', () => openAccount())),
-  h('p', { class: 'hint' }, 'On iPhone or iPad, add this app to your Home Screen before entering anything. Data is saved only on this device. To bring data from another device, import a backup under More.'));
+  h('p', { class: 'hint' }, 'On iPhone or iPad, add this app to your Home Screen before entering anything. Data is saved only on this device. To bring data from another device, import a backup under More. To bring in past spending from Money Manager, use Import entries there.'));
 
 function notices(m) {
   const { ready } = billsToPay(m.cards);
@@ -88,7 +88,7 @@ function monthly(m, shown, redraw) {
 }
 
 function search(m) {
-  for (const k of ['account', 'category']) if (view[k] && !(k === 'account' ? [...m.cards, ...m.accounts, ...m.people].some((a) => a.id === view[k]) : m.book.get(view[k]))) view[k] = '';
+  for (const k of ['account', 'category']) if (view[k] && !(k === 'account' ? [...m.cards, ...m.accounts, ...m.people, ...m.closed].some((a) => a.id === view[k]) : m.book.get(view[k]))) view[k] = '';
   const out = h('div', { class: 'ledger' });
   let limit = PAGE;
   const draw = () => {
@@ -105,5 +105,5 @@ function search(m) {
   return [h('div', { class: 'filters' },
     input({ type: 'search', placeholder: 'Search all months', 'aria-label': 'Search entries', value: view.text, oninput: (e) => { view.text = e.target.value; limit = PAGE; draw(); } }),
     pick('category', [['', 'All categories'], ...[...m.book.top('expense', true), ...m.book.top('income', true)].flatMap((c) => [c, ...m.book.children(c.id, true)]).map((c) => [c.id, m.book.fullName(c.id)])], 'Category'),
-    pick('account', [['', 'All cards and accounts'], ...m.cards.map((c) => [c.id, c.name]), ...[...m.accounts, ...m.people].map((a) => [a.id, a.name])], 'Card, account or friend')), out];
+    pick('account', [['', 'All cards and accounts'], ...m.cards.map((c) => [c.id, c.name]), ...[...m.accounts, ...m.people].map((a) => [a.id, a.name]), ...m.closed.map((a) => [a.id, `${a.name} (closed)`])], 'Card, account or friend')), out];
 }

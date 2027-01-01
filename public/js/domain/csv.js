@@ -56,6 +56,13 @@ export function findColumns(table) {
   return best || { row: 0, found: 0, unit: null, ...Object.fromEntries(FIELDS.map(([k]) => [k, -1])) };
 }
 
+/** Changes which column holds something, after someone picks it from the list. */
+export function withColumn(cols, table, key, index) {
+  const c = { ...cols, [key]: index };
+  if (key === 'amount') { const head = String(table[cols.row]?.[index] ?? '').trim(); c.unit = /^[A-Z]{3}$/.test(head) && !isSgd(head) ? head : null; if (isSgd(head)) c.currency = -1; }
+  return c;
+}
+
 const SLASHED = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?=$|[ ,T])/;
 /** Whether dates are day-first or month-first. Null means they could be either; "any" means it doesn't matter. */
 export function dateOrder(table, cols) {
@@ -98,7 +105,7 @@ function readType(text, cents) {
 }
 
 /** A short fixed id for some text. Not for security: it only needs to differ between entries. */
-function hash(text) {
+export function hash(text) {
   let a = 0xdeadbeef; let b = 0x41c6ce57;
   for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
   a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
@@ -124,7 +131,7 @@ export function readEntries(table, cols, order) {
     if (cents < 0 && type === 'expense') { type = 'refund'; cents = -cents; }
     if (cents < 0) return bad('The amount is below zero');
     let account = get('account'); if (!account) return bad('There’s no account');
-    const entry = { type, date, cents, account, to: null, category: get('category'), sub: get('sub'), merchant: get('note').slice(0, 100), note: get('description').slice(0, 2000), i };
+    const entry = { type, date, cents, account, to: null, category: get('category'), sub: get('sub'), merchant: get('note').slice(0, 100), note: get('description').slice(0, 2000), row: cols.row + i + 2 };
     if (type === 'transfer' || type === 'received') {
       if (!entry.category) return bad('There’s no account for the other side of the transfer');
       entry.to = entry.category; entry.category = ''; entry.sub = '';
@@ -140,6 +147,8 @@ export function readEntries(table, cols, order) {
   return { problems, entries: kept.map(({ received, ...e }) => { const k = key(e); const n = (seen.get(k) || 0) + 1; seen.set(k, n); return { ...e, id: `csv:${hash(`${k}#${n}`)}` }; }) };
 }
 
+/** A name without case, punctuation or emoji, for comparing. Names made only of emoji are kept whole. */
+export const nameKey = (s) => plain(s) || String(s).trim();
 const plain = (s) => clean(s).normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** Compares names without case, punctuation or emoji. */
 export const sameName = (a, b) => plain(a) !== '' && plain(a) === plain(b);
