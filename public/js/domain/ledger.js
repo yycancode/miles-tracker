@@ -95,6 +95,13 @@ export function billsToPay(cards) {
   return { ready: all.filter(isReady), upcoming: all.filter((b) => !isReady(b)) };
 }
 
+/** What an account already owed before its recorded entries, for turning it into a card that owes the same in total. */
+export function owedBefore(account, txns) {
+  let n = -account.balance;
+  for (const t of txns) { if (t.history) continue; if (t.accountId === account.id) n -= billed(t); if (t.type === 'transfer' && t.toId === account.id) n += t.amountCents; }
+  return n || 0;
+}
+
 /** Total owed: recorded charges, corrected by any billed amounts entered, less payments. */
 export function cardOwed(card, txns, statements) {
   let n = 0;

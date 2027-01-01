@@ -7,6 +7,9 @@ import { diffDays, showDate } from '../domain/dates.js';
 import { livePromos, placeMiles, rankCards, rateFor } from '../domain/finder.js';
 import { openTxn } from './txn-form.js';
 
+/** Your own category for a type of shop. Without one, the entry keeps the type so its miles are still right. */
+const categoryFor = (type, book) => { const c = book.top('expense').find((x) => x.milesType === type); return c ? { category: c.id } : { category: 'other', milesType: type }; };
+
 const WAYS = PLACES.flatMap((place) => place.ways.map((way) => ({ place, way, id: `${place.id}:${way.id}` })));
 const saved = { way: WAYS[0].id, amount: '100', rate: null, category: null };
 const ext = (href, text) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
@@ -50,7 +53,7 @@ function calculator(m) {
       same && h('div', {}, h('dt', {}, 'Estimated total'), h('dd', { class: 'num' }, count(extra + (best?.miles || 0))))),
     ranked.length ? h('ul', { class: 'list' }, ranked.map((r) => h('li', { class: 'item' }, h('span', { class: 'grow' }, h('strong', {}, r.card.name), h('small', {}, r.label)), h('span', { class: 'num' }, `${count(r.miles)} miles`))))
       : h('p', { class: 'hint' }, 'Add your cards under Miles to see which earns most here.'),
-    best ? h('div', {}, button('Record this purchase', () => openTxn(null, { ...buy, accountId: best.card.id, merchant: w.place.name })), h('p', { class: 'hint' }, `This records the purchase and its card miles. ${w.place.miles} from ${w.place.name} aren’t added to your total here.`)) : '');
+    best ? h('div', {}, button('Record this purchase', () => openTxn(null, { ...buy, ...categoryFor(buy.category, m.book), accountId: best.card.id, merchant: w.place.name })), h('p', { class: 'hint' }, `This records the purchase and its card miles. ${w.place.miles} from ${w.place.name} aren’t added to your total here.`)) : '');
   }
   fill();
   return h('div', { class: 'panel stack calc' }, field('Where', way), h('div', { class: 'cols' }, field('Amount in S$', amount), rateField, categoryField), out);

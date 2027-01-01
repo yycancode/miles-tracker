@@ -20,7 +20,7 @@ export function model() {
   const people = alive(s.accounts).filter((a) => a.kind === 'person').map((p) => ({ ...p, balance: txns.reduce((n, t) => n + personEffect(p.id, t), p.openingCents) }))
     .sort((a, b) => a.name.localeCompare(b.name));
   // Closed accounts only give old entries a name, so they stay out of totals and lists.
-  const closed = alive(s.accounts).filter((a) => a.closed);
+  const closed = alive(s.accounts).filter((a) => a.closed).map((a) => ({ ...a, balance: accountBalance(a, txns) }));
   const open = alive(s.accounts).filter((a) => a.kind !== 'person' && !a.closed).map((a) => ({ ...a, balance: accountBalance(a, txns) }));
   const accounts = open.filter((a) => a.kind !== 'debit');
   // A debit card spends from its bank account, so it isn't money of its own. Without a live bank account it can't be used yet.

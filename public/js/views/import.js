@@ -1,13 +1,12 @@
-import { h, button, select, moneyInput, radios, section, sheet, field, attempt, toast, empty } from '../ui.js';
+import { h, button, select, input, moneyInput, radios, section, sheet, field, attempt, toast, empty } from '../ui.js';
 import { model, store } from '../model.js';
-import { ACCOUNT_KINDS, METHODS } from '../presets.js';
+import { ACCOUNT_KINDS, METHODS, PRESETS } from '../presets.js';
 import { FIELDS, parseTable, findColumns, withColumn, dateOrder, readEntries, toCsv, entryRows } from '../domain/csv.js';
-import { groupNames, matchAll, buildImport } from '../domain/import.js';
+import { groupNames, matchAll, buildImport, guessPreset } from '../domain/import.js';
 import { readXlsx } from '../xlsx.js';
 import { money, count, parseCents, centsInput } from '../domain/money.js';
 import { monthOf, showDate, showMonth, today } from '../domain/dates.js';
 import { flow } from '../domain/ledger.js';
-import { openCard } from './cards.js';
 import { saveFile, undoImport } from './settings.js';
 import { period } from './shared.js';
 
@@ -33,7 +32,7 @@ async function readFile(file) {
   const best = sheets.filter((t) => t.length > 1).map((table) => ({ table, cols: findColumns(table) })).sort((a, b) => b.cols.found - a.cols.found)[0];
   if (!best) throw new Error('There are no entries in this file.');
   if (since1904) for (const r of best.table) { const d = r[best.cols.date]; if (/^\d{4,5}(\.\d+)?$/.test(d)) r[best.cols.date] = String(Number(d) + 1462); }
-  return { name: file.name, ...best, order: null, picked: { accounts: {}, categories: {}, fresh: {} }, includeDuplicates: false, bad: new Set() };
+  return { name: file.name, ...best, order: null, picked: { accounts: {}, categories: {}, fresh: {} }, includeDuplicates: false, bad: new Map() };
 }
 
 const picker = (text, redraw, cls) => {
@@ -51,7 +50,7 @@ export function importPage(redraw) {
     h('p', {}, 'Choose a file exported from Money Manager, or any CSV or Excel file with one entry on each row. It’s read on this device and isn’t uploaded.'),
     h('ul', { class: 'notes' }, h('li', {}, 'Imported entries count in Transactions, Stats and budgets.'), h('li', {}, 'They don’t change your balances, card bills or miles.'), h('li', {}, 'Nothing is saved until you’ve checked it.')),
     h('div', { class: 'row' }, picker('Choose file', redraw, 'primary'))),
-  h('p', { class: 'hint inset' }, 'Add your cards and accounts first, so old entries can be matched to them. Export a backup too, in case you want to go back.'));
+  h('p', { class: 'hint inset' }, 'Your accounts, cards and categories are made from the file. Export a backup first, in case you want to go back.'));
 
   const { table, cols } = job; const mine = job;
   const again = h('div', { class: 'between file' }, h('strong', { class: 'grow' }, job.name), picker('Change file', redraw, 'small'));
@@ -68,33 +67,48 @@ export function importPage(redraw) {
 
   const m = model(); const read = job.read?.cols === cols && job.read.order === order ? job.read : (job.read = { cols, order, ...readEntries(table, cols, order) });
   if (!read.entries.length) return page(again, dates, empty('No entries in this file could be read.'), trouble(read.problems), columns);
-  const names = groupNames(read.entries); const accounts = [...m.cards, ...m.accounts, ...m.closed];
-  const choices = matchAll(names, { accounts, book: m.book }, job.picked);
-  for (const [k, v] of Object.entries(choices.accounts)) if (v === 'new' && !Object.hasOwn(job.picked.fresh, k)) job.picked.fresh[k] = { kind: 'bank', openingCents: 0 };
-  const plan = (state) => buildImport(read.entries, names, choices, state, { includeDuplicates: job.includeDuplicates });
+  const names = groupNames(read.entries); const accounts = [...m.cards, ...m.accounts, ...m.debits, ...m.closed];
+  const match = () => matchAll(names, { accounts, book: m.book }, mine.picked); const choices = match();
+  const plan = (state) => buildImport(read.entries, names, match(), state, { includeDuplicates: mine.includeDuplicates, today: m.today });
   const out = plan(store.state); const f = flow(out.added); const days = out.added.map((t) => t.date).sort(); const moved = out.added.filter((t) => t.type === 'transfer').length;
 
+  const kinds = [...ACCOUNT_KINDS.map(([k, , one]) => [`new:${k}`, `New ${one}`]), ['new:card', 'New Credit Card']];
   const accountRow = (g) => {
-    const fresh = choices.accounts[g.key] === 'new' && job.picked.fresh[g.key];
-    return [row(g.name, entries(g.count), select([...accounts.map((a) => [a.id, a.closed ? `${a.name} (closed)` : a.name]), ['closed', 'Closed account'], ['new', 'New account']], choices.accounts[g.key], { 'data-key': `acc-${g.key}`, onchange: (e) => { job.picked.accounts[g.key] = e.target.value; redraw(); } })),
-      fresh && row(`Group for ${g.name}`, null, select(ACCOUNT_KINDS, fresh.kind, { onchange: (e) => { fresh.kind = e.target.value; } })),
-      fresh && row(`Balance of ${g.name} today`, null, moneyInput({ value: centsInput(fresh.openingCents), oninput: (e) => { const v = e.target.value.trim() ? parseCents(e.target.value, { allowNegative: true }) : 0; if (v == null) mine.bad.add(g.key); else { mine.bad.delete(g.key); fresh.openingCents = v; } } }))];
+    const isNew = choices.accounts[g.key] === 'new'; const f = choices.fresh[g.key];
+    /** Remembers a detail of a new account. Typing doesn't redraw, so the keyboard stays open. */
+    const keep = (patch, draw) => { mine.picked.fresh[g.key] = { ...match().fresh[g.key], ...patch }; if (draw) redraw(); };
+    const amount = (text, key, sign = 1) => row(text, g.name, moneyInput({ value: f[key] ? centsInput(sign * f[key]) : '', oninput: (e) => {
+      const v = e.target.value.trim() ? parseCents(e.target.value, { allowNegative: true }) : 0;
+      if (v == null) mine.bad.set(g.key, `Enter an amount for ${g.name}, such as 2500.00.`); else { mine.bad.delete(g.key); keep({ [key]: sign * v }); } } }));
+    const day = (text, key, value) => row(text, g.name, input({ inputmode: 'numeric', maxlength: 2, value: value ?? '', 'data-key': `${key}-${g.key}`, oninput: (e) => keep({ [key]: e.target.value.trim() }) }));
+    const details = !isNew ? [] : f.kind === 'card' ? [row('Card Type', g.name, select(PRESETS.map((x) => [x.id, x.name]), f.presetId || guessPreset(g.name), { onchange: (e) => keep({ presetId: e.target.value }) })),
+      day('Statement Day', 'statementDay', f.statementDay), day('Due, Days After Statement', 'dueValue', f.dueValue ?? 25), amount('Owed Today', 'openingOwedCents')]
+      : f.kind === 'debit' ? [row('Bank Account It Uses', g.name, select([['', 'Link Later'], ...choices.banks], f.bankId || '', { onchange: (e) => keep({ bankId: e.target.value || null }) }))]
+        : [f.kind === 'loan' ? amount('Owed Today', 'openingCents', -1) : amount('Balance Today', 'openingCents')];
+    return h('div', { class: 'match-group' }, row(g.name, entries(g.count), select([...kinds, ...accounts.map((a) => [a.id, a.closed ? `${a.name} (Closed)` : a.name]), ['closed', 'Closed Account']], isNew ? `new:${f.kind}` : choices.accounts[g.key], { 'data-key': `acc-${g.key}`, onchange: (e) => {
+      const { value } = e.target; const kind = value.startsWith('new:') && value.slice(4); const v = kind ? 'new' : value;
+      mine.picked.accounts[g.key] = v; mine.bad.delete(g.key); if (kind) keep({ kind }, true); else redraw(); } })), details);
   };
   const categoryRow = ([id, g]) => row(g.name, `${entries(g.count)}${g.subs.size ? `, ${g.subs.size} ${g.subs.size === 1 ? 'subcategory' : 'subcategories'}` : ''}`,
     select([['new', 'Add as new'], ...m.book.top(g.kind, true).flatMap((c) => [c, ...m.book.children(c.id, true)]).map((c) => [c.id, m.book.fullName(c.id)])], choices.categories[id], { 'data-key': `cat-${id}`, onchange: (e) => { job.picked.categories[id] = e.target.value; redraw(); } }));
   const categories = (kind, title) => { const list = [...names.categories].filter(([, g]) => g.kind === kind); return list.length > 0 && section(title, null, h('div', { class: 'form-group' }, list.map(categoryRow))); };
 
   const save = () => {
-    const bad = Object.entries(choices.accounts).find(([k, v]) => v === 'new' && job.bad.has(k));
-    if (bad) { toast(`Enter a balance for ${names.accounts.get(bad[0]).name}, such as 2500.00.`); return; }
+    const now = match(); const whole = (v, max) => /^\d+$/.test(v) && +v >= 1 && +v <= max;
+    for (const [k, v] of Object.entries(now.accounts)) {
+      if (v !== 'new') continue;
+      const f = now.fresh[k]; const { name } = names.accounts.get(k);
+      const problem = mine.bad.get(k) || (f.kind === 'card' && (!whole(String(f.statementDay ?? ''), 31) ? `Enter the statement day for ${name}, from 1 to 31.` : !whole(String(f.dueValue ?? 25), 60) ? `Enter how many days after the statement ${name} is due.` : null));
+      if (problem) { toast(problem); return; }
+      if (f.kind === 'card') mine.picked.fresh[k] = { ...f, statementDay: Number(f.statementDay), dueValue: Number(f.dueValue ?? 25) };
+    }
     // Another tab may have saved something since this was worked out.
     let n = 0; if (!attempt(() => { store.refresh(); const last = plan(store.state); n = last.added.length; store.replaceAll(last.state); })) return;
     job = null; period.month = monthOf(days.at(-1)); location.hash = 'transactions';
     toast(`${entries(n)} imported`, { label: 'Undo', run: undoImport });
   };
   return page(again, dates,
-    section('Accounts', null, h('p', { class: 'muted' }, 'Choose what each one is here. A closed account only shows its name on old entries.'), h('div', { class: 'form-group' }, [...names.accounts.values()].map(accountRow)),
-      h('p', { class: 'hint' }, 'Is one of these a credit card you haven’t added yet?'), button('Add card', () => openCard(), 'small')),
+    section('Accounts', null, h('p', { class: 'muted' }, 'Each one is added as new, with a type guessed from its name. Change any that are wrong. A closed account only keeps its name on old entries.'), h('div', { class: 'form-group' }, [...names.accounts.values()].map(accountRow))),
     categories('expense', 'Expense categories'), categories('income', 'Income categories'),
     section('Check before importing', null, h('dl', { class: 'form-group facts' }, [['New entries', count(out.added.length)], days.length && ['Dates', days[0] === days.at(-1) ? showDate(days[0]) : `${showDate(days[0])} to ${showDate(days.at(-1))}`], ['Income', money(f.income)], ['Expenses', money(f.spent)], moved && ['Transfers', count(moved)], out.already && ['Already imported, skipped', count(out.already)]].filter(Boolean).map(([k, v]) => h('div', { class: 'line' }, h('dt', {}, k), h('dd', { class: 'num' }, v))))),
     out.duplicates.length > 0 && h('div', { class: 'form-group' }, h('label', { class: 'switch' }, h('span', {}, 'Include possible duplicates', h('small', {}, `${entries(out.duplicates.length)} with the same date, amount and account as one already here`)), h('input', { type: 'checkbox', checked: job.includeDuplicates, 'data-key': 'dupes', onchange: (e) => { job.includeDuplicates = e.target.checked; redraw(); } })),

@@ -23,8 +23,8 @@ export function categories(redraw) {
   const top = book.top(kind, true);
   return { title: 'Categories', back: 'more', body: [
     tabs('Kind', [['expense', 'Expenses'], ['income', 'Income']], kind, (v) => { kind = v; redraw(); }, 'switcher'),
-    h('ul', { class: 'list' }, top.flatMap((c, i) => { const subs = book.children(c.id, true); return [row(c, i, top, false), ...subs.map((x, n) => row(x, n, subs, true))]; })),
-    button('Add category', () => openCategory(null), 'primary')] };
+    !top.length ? empty(kind === 'income' ? 'No income categories yet.' : 'No categories yet. Add your own, such as Hawker or Groceries.') : h('ul', { class: 'list' }, top.flatMap((c, i) => { const subs = book.children(c.id, true); return [row(c, i, top, false), ...subs.map((x, n) => row(x, n, subs, true))]; })),
+    button('New Category', () => openCategory(null, { wanted: kind }), 'primary')] };
 }
 
 /** Adds or edits a category. `wanted` sets the kind and name for a new one, and `onDone` gets its id. */
@@ -72,7 +72,7 @@ export function openCategory(c, { wanted = kind, onDone } = {}) {
       onDone?.(id);
       toast(c ? 'Category updated' : 'Category added');
     },
-    onDelete: c && !used && !subs.length && c.id !== 'other' ? async () => await ask(`Delete ${c.name}?`, 'No entries use it. Its budget is removed too.', 'Delete category')
+    onDelete: c && !used && !subs.length ? async () => await ask(`Delete ${c.name}?`, 'No entries use it. Its budget is removed too.', 'Delete category')
       && attempt(() => { store.remove('categories', c.id); store.remove('budgets', `budget:${c.id}`); }) : null,
     deleteLabel: 'Delete category' });
 }

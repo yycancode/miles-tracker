@@ -15,7 +15,7 @@ import { openCategory } from './manage.js';
 const TYPES = [['income', 'Income'], ['expense', 'Expense'], ['transfer', 'Transfer'], ['refund', 'Refund']];
 const KEYS = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '.', '0', 'erase', '+'];
 const WORDS = { '÷': 'Divide', '×': 'Multiply', '−': 'Subtract', '+': 'Add', '.': 'Decimal point', erase: 'Erase last' };
-const TEMPLATE_KEYS = ['type', 'amountCents', 'accountId', 'toId', 'merchant', 'note', 'category', 'method', 'foreign', 'milesMode', 'milesExact', 'split'];
+const TEMPLATE_KEYS = ['type', 'amountCents', 'accountId', 'toId', 'merchant', 'note', 'category', 'method', 'foreign', 'milesMode', 'milesExact', 'split', 'bankId', 'milesType'];
 const templateOf = (rec) => Object.fromEntries(TEMPLATE_KEYS.filter((k) => rec[k] != null).map((k) => [k, rec[k]]));
 
 /**
@@ -28,7 +28,8 @@ export function openTxn(existing, preset = {}) {
   const last = store.meta;
   const isAccount = (id) => m.accounts.some((a) => a.id === id);
   const person = (id) => model().people.find((p) => p.id === id);
-  const known = (id) => isAccount(id) || !!person(id) || m.cards.some((c) => c.id === id);
+  const debit = (id) => m.debits.find((d) => d.id === id);
+  const known = (id) => isAccount(id) || !!debit(id) || !!person(id) || m.cards.some((c) => c.id === id);
   const t = {
     id: newId(), type: 'expense', amountCents: null, date: m.today, postDate: null, merchant: '', note: '',
     method: last.method || 'tap', foreign: false, milesMode: 'auto', milesExact: null,
@@ -38,13 +39,13 @@ export function openTxn(existing, preset = {}) {
   if (t.type === 'adjustment') return openAdjustment(t);
   // An old entry may use an account that's been deleted. It stays as it was unless you change it.
   const original = (key, id) => !!existing && !!id && t.type === existing.type && id === existing[key];
-  const usable = (key, id) => known(id) || original(key, id);
+  const usable = (key, id) => (known(id) && !(debit(id) && (key === 'toId' || !spend()))) || original(key, id);
   // A new entry made from a favourite can only be split with friends you still have.
   if (!existing && t.split) { const people = t.split.people.filter((p) => person(p.id)); t.split = people.length ? { ...t.split, people } : null; }
   const spend = () => t.type === 'expense' || t.type === 'refund';
   // Each type remembers its own choices while you switch between them.
-  const cat = { expense: spend() && t.category ? t.category : 'dining', income: t.type === 'income' ? t.category || null : 'salary' };
-  const payer = { spend: t.accountId, own: isAccount(t.accountId) || (t.type === 'transfer' && known(t.accountId)) || (!spend() && original('accountId', t.accountId)) ? t.accountId : m.accounts[0]?.id };
+  const cat = { expense: spend() && m.book.get(t.category) ? t.category : null, income: t.type === 'income' && m.book.get(t.category) ? t.category : null };
+  const payer = { spend: t.accountId, own: isAccount(t.accountId) || (t.type === 'transfer' && known(t.accountId) && !debit(t.accountId)) || (!spend() && original('accountId', t.accountId)) ? t.accountId : m.accounts[0]?.id };
   let chaseDays = null;
   const fresh = !existing && !preset.amountCents && !preset.category;
   let steps = fresh;
@@ -67,14 +68,14 @@ export function openTxn(existing, preset = {}) {
   const dock = h('div', { class: 'dock' });
   const touched = () => ref?.touched();
   /** A card's picture or an account's icon. */
-  const badge = (id) => { const c = m.cards.find((x) => x.id === id); return c ? miniCard(presetById(c.presetId).color) : tile(kindLook(person(id) ? 'person' : m.accounts.find((a) => a.id === id)?.kind), 'small'); };
+  const badge = (id) => { const c = m.cards.find((x) => x.id === id); return c ? miniCard(presetById(c.presetId).color) : debit(id) ? tile(kindLook('debit'), 'small') : tile(kindLook(person(id) ? 'person' : m.accounts.find((a) => a.id === id)?.kind), 'small'); };
   // How often each category is used, so the usual ones come first.
   const used = new Map(); for (const x of m.txns) if (x.category) used.set(x.category, (used.get(x.category) || 0) + 1);
   const usual = () => { const all = m.book.top(kind()).flatMap((c) => [c, ...m.book.children(c.id)]); return [...all.filter((c) => used.has(c.id)).sort((a, b) => used.get(b.id) - used.get(a.id)), ...all.filter((c) => !used.has(c.id) && !c.parentId)].slice(0, 4); };
 
   const cents = () => calcCents(amount.value);
   const kind = () => (t.type === 'income' ? 'income' : 'expense');
-  const draft = () => ({ ...t, history: false, category: cat.expense, milesType: m.book.milesType(cat.expense), amountCents: Math.max(0, cents() || 0), date: isDate(date.value) ? date.value : t.date, postDate: isDate(post.value) ? post.value : null });
+  const draft = () => ({ ...t, history: false, category: cat.expense || 'other', milesType: cat.expense ? m.book.milesType(cat.expense) : t.milesType || 'other', amountCents: Math.max(0, cents() || 0), date: isDate(date.value) ? date.value : t.date, postDate: isDate(post.value) ? post.value : null });
   const ranked = () => {
     const d = draft();
     const list = m.cards.map((c) => { const e = t.milesMode === 'exact' ? { miles: 0, label: '' } : previewMiles(c, m.txns, d); return { c, label: e.label, miles: Math.abs(wholeMiles(e.miles)) }; });
@@ -104,7 +105,7 @@ export function openTxn(existing, preset = {}) {
     const friends = t.split?.people.length;
     setValue('split', friends ? `${friends} ${friends === 1 ? 'person' : 'people'}` : 'Not split', friends && cents() > 0 && `Your share ${money(cents() - friendsPart(t))}`);
     const splitRow = fields.querySelector('[data-panel=split]'); if (splitRow) splitRow.hidden = !!person(payer.spend);
-    setValue('category', cat[kind()] ? m.book.fullName(cat[kind()]) : 'Choose', null, cat[kind()] && tile(categoryLook(cat[kind()], m.book), 'small'));
+    setValue('category', cat[kind()] ? m.book.fullName(cat[kind()]) : 'No Category', null, cat[kind()] && tile(categoryLook(cat[kind()], m.book), 'small'));
     if (panel === 'account' || panel === 'to') drawDock();
   }
   function show(name) {
@@ -137,6 +138,8 @@ export function openTxn(existing, preset = {}) {
       h('span', { class: 'grow' }, h('strong', {}, text), detail && h('small', {}, detail)), value && h('span', { class: 'num' }, value));
   }
   const accountChoices = (name, chosen, pick) => m.accounts.map((a) => choice(name, a.id, a.name, null, money(a.balance), chosen === a.id, pick));
+  /** Debit cards spend from their bank account, so one has to be linked first. */
+  const debitChoices = () => m.debits.map((d) => choice('pay', d.id, d.name, d.bankId ? `From ${m.name(d.bankId)}` : 'Link a bank account first', d.bankId ? money(m.accounts.find((a) => a.id === d.bankId).balance) : null, payer.spend === d.id, (id) => { payer.spend = id; }));
   const owes = (p) => (p.balance > 0 ? `Owes you ${money(p.balance)}` : p.balance < 0 ? `You owe ${money(-p.balance)}` : 'Settled');
   const peopleChoices = (name, chosen, detail, pick) => model().people.map((p) => choice(name, p.id, p.name, `${detail}. ${owes(p)}`, null, chosen === p.id, pick));
   const categoryButton = (c, text, chosen) => h('button', { type: 'button', class: 'key cat-key', 'aria-pressed': String(chosen), onclick: () => {
@@ -151,16 +154,17 @@ export function openTxn(existing, preset = {}) {
   } }, tile(categoryLook(c.id, m.book)), h('span', {}, c.name));
 
   const PANELS = {
-    amount: [null, () => [t.type !== 'transfer' && h('div', { class: 'cat-grid often', role: 'group', 'aria-label': 'Usual categories' }, usual().map(shortcut)), h('div', { class: 'keypad' }, KEYS.map((k) => h('button', { type: 'button', class: `key ${WORDS[k] && k !== '.' ? 'op' : ''}`, 'aria-label': WORDS[k], onclick: () => { amount.value = k === 'erase' ? amount.value.slice(0, -1) : amount.value + k; touched(); refresh(); } }, k === 'erase' ? icon('erase') : k)),
+    amount: [null, () => [t.type !== 'transfer' && usual().length > 0 && h('div', { class: 'cat-grid often', role: 'group', 'aria-label': 'Usual categories' }, usual().map(shortcut)), h('div', { class: 'keypad' }, KEYS.map((k) => h('button', { type: 'button', class: `key ${WORDS[k] && k !== '.' ? 'op' : ''}`, 'aria-label': WORDS[k], onclick: () => { amount.value = k === 'erase' ? amount.value.slice(0, -1) : amount.value + k; touched(); refresh(); } }, k === 'erase' ? icon('erase') : k)),
       h('button', { type: 'button', class: 'key done', onclick: amountDone }, 'Done'))]],
     category: ['Category', () => {
       const chosen = cat[kind()]; const root = chosen && m.book.root(chosen); const subs = root ? m.book.children(root) : [];
       const first = [...new Set(usual().map((c) => m.book.root(c.id)))]; const place = (c) => { const i = first.indexOf(c.id); return i < 0 ? first.length : i; };
       const grid = h('div', { class: 'cat-grid' }, [...m.book.top(kind())].sort((a, b) => place(a) - place(b)).map((c) => categoryButton(c, c.name, root === c.id)));
-      return [subs.length > 0 && h('div', { class: 'cat-grid subs' }, categoryButton(m.book.get(root), `All ${m.book.name(root)}`, chosen === root), subs.map((c) => categoryButton(c, c.name, chosen === c.id))), grid];
+      return [subs.length > 0 && h('div', { class: 'cat-grid subs' }, categoryButton(m.book.get(root), `All ${m.book.name(root)}`, chosen === root), subs.map((c) => categoryButton(c, c.name, chosen === c.id))), m.book.top(kind()).length ? grid : h('div', { class: 'empty' }, h('p', {}, 'No categories yet. Make one, or carry on without.')),
+        button(steps ? 'Skip' : 'No Category', () => { cat[kind()] = null; touched(); next('category'); }, 'wide')];
     }],
     account: ['', () => h('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'Account' }, spend()
-      ? [...ranked().map(({ c, label, miles }) => choice('pay', c.id, c.name, showMiles() ? label : c.last4 && `Ending ${c.last4}`, showMiles() ? `${count(miles)} miles` : null, payer.spend === c.id, (id) => { payer.spend = id; })), ...accountChoices('pay', payer.spend, (id) => { payer.spend = id; }), ...peopleChoices('pay', payer.spend, t.type === 'refund' ? 'They received it for you' : 'They paid for you', (id) => { payer.spend = id; })]
+      ? [...ranked().map(({ c, label, miles }) => choice('pay', c.id, c.name, showMiles() ? label : c.last4 && `Ending ${c.last4}`, showMiles() ? `${count(miles)} miles` : null, payer.spend === c.id, (id) => { payer.spend = id; })), ...debitChoices(), ...accountChoices('pay', payer.spend, (id) => { payer.spend = id; }), ...peopleChoices('pay', payer.spend, t.type === 'refund' ? 'They received it for you' : 'They paid for you', (id) => { payer.spend = id; })]
       : [...accountChoices('pay', payer.own, (id) => { payer.own = id; }), ...(t.type === 'transfer' ? peopleChoices('pay', payer.own, 'They’re paying you back', (id) => { payer.own = id; }) : [])])],
     to: ['To', () => h('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'To' }, m.cards.map((c) => choice('to', c.id, c.name, 'Bill payment', `${money(c.owed)} owed`, t.toId === c.id, (id) => { if (id !== t.toId) t.statementId = null; t.toId = id; })), accountChoices('to', t.toId, (id) => { t.toId = id; t.statementId = null; }), peopleChoices('to', t.toId, 'You’re paying them back', (id) => { t.toId = id; t.statementId = null; }))],
   };
@@ -170,7 +174,7 @@ export function openTxn(existing, preset = {}) {
     if (!panel) { dock.replaceChildren(); return; }
     const [name, make] = PANELS[panel];
     const scroll = dock.querySelector('.dock-body')?.scrollTop || 0;
-    dock.replaceChildren(...(name === null ? [] : [h('div', { class: 'between dock-head' }, h('strong', { class: 'grow' }, name || accountLabel()), panel === 'category' && button('New category', addCategory, 'quiet'), button('Close', () => { steps = false; show(null); }, 'quiet'))]), h('div', { class: 'dock-body' }, [make()].flat().filter(Boolean)));
+    dock.replaceChildren(...(name === null ? [] : [h('div', { class: 'between dock-head' }, h('strong', { class: 'grow' }, name || accountLabel()), panel === 'category' && button('New Category', addCategory, 'quiet'), button('Close', () => { steps = false; show(null); }, 'quiet'))]), h('div', { class: 'dock-body' }, [make()].flat().filter(Boolean)));
     dock.querySelector('.dock-body').scrollTop = dock.dataset.panel === panel ? scroll : 0;
     dock.dataset.panel = panel;
   }
@@ -232,6 +236,9 @@ export function openTxn(existing, preset = {}) {
     if (!spend() && !m.accounts.length) return 'Add a bank, cash or e-wallet account first.';
     const accountId = spend() ? payer.spend : payer.own;
     if (!usable('accountId', accountId)) return 'Choose how this was paid.';
+    // An entry keeps the bank account it came from, even if the card is linked to another one later.
+    const bankId = !spend() || !debit(accountId) ? null : existing?.accountId === accountId ? existing.bankId ?? null : debit(accountId).bankId;
+    if (spend() && debit(accountId) && !bankId && !t.history && existing?.accountId !== accountId) return `Link ${debit(accountId).name} to a bank account first, under Accounts.`;
     const rec = { id: t.id, type: t.type, amountCents, date: date.value, accountId, note: note.value.trim(), createdAt: t.createdAt };
     if (spend()) {
       if (post.value && (!isDate(post.value) || post.value < date.value)) return 'The posting date can’t be before the purchase date.';
@@ -240,7 +247,7 @@ export function openTxn(existing, preset = {}) {
         if (!/^\d{1,6}$/.test(exact.value.trim())) return 'Enter the miles as a whole number.';
         milesExact = Number(exact.value);
       }
-      Object.assign(rec, { merchant: merchant.value.trim(), category: cat.expense, method: t.method, foreign: t.foreign, postDate: post.value && post.value !== date.value ? post.value : null, milesMode: t.milesMode, milesExact });
+      Object.assign(rec, { merchant: merchant.value.trim(), category: cat.expense || 'other', ...(!cat.expense && t.milesType && { milesType: t.milesType }), ...(bankId && { bankId }), method: t.method, foreign: t.foreign, postDate: post.value && post.value !== date.value ? post.value : null, milesMode: t.milesMode, milesExact });
       if (t.split?.people.length && !person(accountId)) {
         // Without an amount, a favourite keeps who to split with, and works out the shares when used.
         if (!amountCents) rec.split = { ...t.split, people: t.split.people.map((p) => ({ ...p, cents: 0 })) };

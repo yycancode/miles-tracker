@@ -7,7 +7,8 @@ import { mpd } from '../domain/miles.js';
 import { closeFor } from '../domain/cycles.js';
 import { openTxn, payPreset } from './txn-form.js';
 import { capBars, billDates } from './bills.js';
-import { effect } from '../domain/ledger.js';
+import { effect, owedBefore } from '../domain/ledger.js';
+import { guessPreset } from '../domain/import.js';
 import { period, monthNav, swipe, totals, dayGroups } from './shared.js';
 
 const STATUS = { open: 'In progress', upcoming: 'Coming up', ready: 'Ready to pay', overdue: 'Overdue', paid: 'Paid' };
@@ -78,8 +79,10 @@ function openStatement(c, s) {
     } });
 }
 
-export function openCard(existing) {
-  const c = existing || { id: newId(), name: '', presetId: PRESETS[0].id, last4: '', statementDay: null, dueMode: 'days', dueValue: 25, openingOwedCents: 0, openingDate: model().today, openingMiles: 0 };
+/** Adds or edits a card. `from` is an account that turns into one. It keeps its id, so every entry comes with it. */
+export function openCard(existing, from) {
+  const type = from ? guessPreset(from.name) : PRESETS[0].id;
+  const c = existing || { id: from?.id || newId(), name: from?.name || '', presetId: type, last4: '', statementDay: null, dueMode: 'days', dueValue: 25, openingOwedCents: from ? owedBefore(from, model().txns) : 0, openingDate: model().today, openingMiles: 0 };
   let editor;
   const rulesBox = h('div');
   const drawRules = (id, rules) => { editor = rulesEditor(id, rules); rulesBox.replaceChildren(editor.el); };
@@ -106,7 +109,7 @@ export function openCard(existing) {
   const owed = moneyInput({ value: c.openingOwedCents ? centsInput(c.openingOwedCents) : '' });
   const owedDate = input({ type: 'date', value: c.openingDate });
   const miles = input({ inputmode: 'numeric', value: c.openingMiles || '' });
-  sheet({ title: existing ? 'Edit card' : 'Add card',
+  sheet({ title: existing ? 'Edit Card' : from ? 'Change to Credit Card' : 'Add Card',
     body: [field('Card type', preset), h('div', { class: 'cols' }, field('Name', name), field('Last 4 digits', last4)),
       field('Statement day', day, 'The day of the month your statement closes, 1 to 31.'),
       h('div', { class: 'cols' }, field('Payment due', mode), dueField),
@@ -129,8 +132,8 @@ export function openCard(existing) {
       if (!isDate(owedDate.value)) return 'Choose an “as of” date.';
       const mText = miles.value.trim().replace(/,/g, '') || '0'; if (!/^-?\d{1,9}$/.test(mText)) return 'Enter miles as a whole number.';
       const r = editor.read(); if (typeof r === 'string') return r;
-      store.put('cards', { id: c.id, name: name.value.trim(), presetId: preset.value, last4: last4.value, statementDay, dueMode: mode.value, dueValue, payOn: payOn.value, payDay: payDayValue, payFromId: payFrom.value || null, openingOwedCents, openingDate: owedDate.value, openingMiles: Number(mText), rules: r });
-      toast(existing ? 'Card updated' : 'Card added');
+      store.put('cards', { id: c.id, name: name.value.trim(), presetId: preset.value, last4: last4.value, statementDay, dueMode: mode.value, dueValue, payOn: payOn.value, payDay: payDayValue, payFromId: payFrom.value || null, openingOwedCents, openingDate: owedDate.value, openingMiles: Number(mText), rules: r }, ...(from ? ['accounts', { id: from.id, deleted: true }] : []));
+      toast(existing ? 'Card updated' : from ? `${name.value.trim()} is now a credit card` : 'Card added');
     },
     onDelete: existing && (async () => await ask(`Delete ${c.name}?`, 'Its miles, caps and statements disappear. Its expenses stay in your history and budget.', 'Delete card') && attempt(() => store.remove('cards', c.id))),
     deleteLabel: 'Delete card' });
