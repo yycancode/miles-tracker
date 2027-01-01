@@ -16,7 +16,7 @@ Keep the same web address. Saved data belongs to the address, so export a backup
 - **Mac:** in Safari, File > Add to Dock. In Chrome, use the install button in the address bar.
 
 ## Back up and use several devices
-Settings > Export backup creates a file. On another device, import it and choose:
+More > Export backup creates a file. On another device, import it and choose:
 - **Merge:** keeps entries from both devices. For each entry, the newest edit wins.
 - **Replace:** uses only the file.
 

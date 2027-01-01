@@ -58,11 +58,13 @@ function pie(parts, total) {
   const at = (f, r) => [(100 + r * Math.sin(f * 2 * Math.PI)).toFixed(2), (100 - r * Math.cos(f * 2 * Math.PI)).toFixed(2)].join(' ');
   let from = 0;
   const shapes = parts.map((p) => {
-    const size = Math.min(p.n / total, 0.99999); const to = from + size;
+    const size = p.n / total; const to = from + size;
     const big = size > 0.5 ? 1 : 0;
-    const d = `M${at(from, 96)}A96 96 0 ${big} 1 ${at(to, 96)}L${at(to, 56)}A56 56 0 ${big} 0 ${at(from, 56)}Z`;
+    // A single full ring needs two half arcs, because an arc can't end where it starts.
+    const ring = (r) => `M100 ${100 - r}A${r} ${r} 0 1 1 100 ${100 + r}A${r} ${r} 0 1 1 100 ${100 - r}Z`;
+    const d = size > 0.999 ? ring(96) + ring(56) : `M${at(from, 96)}A96 96 0 ${big} 1 ${at(to, 96)}L${at(to, 56)}A56 56 0 ${big} 0 ${at(from, 56)}Z`;
     from += p.n / total;
-    const path = s('path', { d, class: p.cls }, Object.assign(s('title'), { textContent: p.label }));
+    const path = s('path', { d, class: p.cls, 'fill-rule': 'evenodd' }, Object.assign(s('title'), { textContent: p.label }));
     if (p.id) path.addEventListener('click', () => { location.hash = `category/${encodeURIComponent(p.id)}`; });
     return path;
   });
@@ -72,7 +74,7 @@ function pie(parts, total) {
 
 /** Twelve months of totals, ending with the month on screen (or the latest month, if that's sooner). */
 function trend(m, kind, categoryId, redraw) {
-  const end = view.span === 'year' && !categoryId ? `${period.value.slice(0, 4)}-12` : period.value;
+  const end = view.span === 'year' ? `${period.value.slice(0, 4)}-12` : period.value;
   const months = Array.from({ length: 12 }, (_, i) => addMonths(end, i - 11));
   const values = months.map((x) => {
     const list = m.txns.filter((t) => monthOf(t.date) === x);
@@ -92,10 +94,12 @@ export function category(redraw, id) {
   const m = model();
   const c = m.book.get(id);
   const kind = c?.kind || 'expense';
-  const list = m.txns.filter((t) => monthOf(t.date) === period.value && (kind === 'income' ? t.type === 'income' : t.type === 'expense' || t.type === 'refund') && m.book.root(t.category || (kind === 'income' ? 'income-other' : 'other')) === id);
+  const step = view.span === 'year' ? 12 : 1;
+  const label = view.span === 'year' ? period.value.slice(0, 4) : undefined;
+  const list = m.txns.filter((t) => inSpan(t) && (kind === 'income' ? t.type === 'income' : t.type === 'expense' || t.type === 'refund') && m.book.root(t.category || (kind === 'income' ? 'income-other' : 'other')) === id);
   const subs = [...byCategory(list, kind)].sort((a, b) => b[1] - a[1]);
   const total = subs.reduce((n, [, x]) => n + x, 0);
-  return { title: m.book.name(id), back: 'stats', body: [swipe(h('div', { class: 'ledger' }, monthNav(redraw), h('p', { class: 'figure num' }, money(total)),
-    (subs.length > 1 || (subs[0] && subs[0][0] !== id)) && h('ul', { class: 'list' }, subs.map(([k, n]) => h('li', { class: 'item' }, h('span', { class: 'grow' }, k === id ? `${m.book.name(id)}, no subcategory` : m.book.name(k)), h('span', { class: 'num' }, money(n)))))), redraw),
-  trend(m, kind, id, redraw), h('div', { class: 'ledger' }, list.length ? dayGroups(list, m) : h('p', { class: 'muted' }, 'Nothing recorded this month.'))] };
+  return { title: m.book.name(id), back: 'stats', body: [swipe(h('div', { class: 'ledger' }, monthNav(redraw, step, label), h('p', { class: 'figure num' }, money(total)),
+    (subs.length > 1 || (subs[0] && subs[0][0] !== id)) && h('ul', { class: 'list' }, subs.map(([k, n]) => h('li', { class: 'item' }, h('span', { class: 'grow' }, k === id ? `${m.book.name(id)}, no subcategory` : m.book.name(k)), h('span', { class: 'num' }, money(n)))))), redraw, step),
+  trend(m, kind, id, redraw), h('div', { class: 'ledger' }, list.length ? dayGroups(list, m, { withMonth: !!label }) : h('p', { class: 'muted' }, 'Nothing recorded in this period.'))] };
 }

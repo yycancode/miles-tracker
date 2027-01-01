@@ -26,7 +26,7 @@ export function swipe(el, redraw, step = 1) {
   return el;
 }
 
-export const totals = (items) => h('dl', { class: 'totals' }, items.map(([label, cents, tone]) => h('div', {}, h('dt', {}, label), h('dd', { class: `num ${tone || ''}` }, money(cents)))));
+export const totals = (items) => h('dl', { class: 'totals' }, items.map(([label, cents, tone]) => h('div', {}, h('dt', {}, label), h('dd', { class: `num ${cents ? tone || '' : ''}` }, money(cents)))));
 export const flowTotals = (txns) => { const f = flow(txns); return totals([['Income', f.income, 'in'], ['Expenses', f.spent, 'out'], ['Total', f.net]]); };
 
 export function title(t, m) {

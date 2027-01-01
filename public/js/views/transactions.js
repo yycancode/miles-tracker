@@ -65,7 +65,7 @@ function calendar(m, shown, redraw) {
   list.length ? dayGroups(list, m) : h('p', { class: 'muted' }, `Nothing recorded on ${showDay(day)}.`), button('Add entry for this day', () => openTxn(null, { date: day }))];
 }
 
-const sums = (txns) => { const f = flow(txns); return h('span', { class: 'sums num' }, h('span', { class: 'in' }, money(f.income)), h('span', { class: 'out' }, money(f.spent)), h('small', {}, money(f.net))); };
+const sums = (txns) => { const f = flow(txns); return h('span', { class: 'sums num' }, h('span', { class: f.income ? 'in' : 'muted' }, money(f.income)), h('span', { class: f.spent ? 'out' : 'muted' }, money(f.spent)), h('small', {}, money(f.net))); };
 
 function weekly(m) {
   const weeks = weeksOf(period.value).reverse().map(([from, to]) => ({ from, to, list: m.txns.filter((t) => t.date >= from && t.date <= to) }));

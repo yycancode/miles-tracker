@@ -56,16 +56,18 @@ export async function withApp(fn) {
       return r.result.value;
     };
     const ready = () => until('the app', () => run(`return document.readyState === 'complete' && document.querySelector('main').children.length > 0 && !document.querySelector('noscript')`));
+    let wanted;
     const app = {
       errors, downloads, run, ready, sleep, until,
       go: async (view) => { await run(`location.hash = '${view}'; await tick();`); return run('return text()'); },
-      size: (width, height, mobile = true) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1.5, mobile }),
+      size: (width, height, mobile = true) => { wanted = width; return send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1.5, mobile }); },
       colours: (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] }),
       reload: async () => { await run('window.stale = true'); await send('Page.reload'); await until('reload', () => run('return !window.stale')); await ready(); },
       offline: async () => { server.kill(); await until('the server to stop', async () => { try { await fetch(`http://localhost:${port}/`); return false; } catch { return true; } }); },
       chooseFile: async (path) => { const { root } = await send('DOM.getDocument'); const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]' }); await send('DOM.setFileInputFiles', { nodeId, files: [path] }); },
       shot: async (name) => { if (!process.env.SHOTS) return; mkdirSync(process.env.SHOTS, { recursive: true }); const { data } = await send('Page.captureScreenshot'); writeFileSync(join(process.env.SHOTS, `${name}.png`), Buffer.from(data, 'base64')); },
-      overflow: () => run(`const d = document.querySelector('dialog[open]'); return Math.max(document.documentElement.scrollWidth - innerWidth, d ? d.scrollWidth - d.clientWidth : 0)`),
+      // Compared with the requested width, because phone browsers widen the page to fit what overflows.
+      overflow: () => run(`const d = document.querySelector('dialog[open]'); return Math.max(document.documentElement.scrollWidth - ${wanted}, d ? d.scrollWidth - d.clientWidth : 0)`),
     };
     for (const d of ['Page', 'Runtime', 'Log', 'DOM']) await send(`${d}.enable`);
     await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
@@ -88,10 +90,11 @@ export async function addAccountsAndCards(app) {
   for (const [id, day] of [['uob-pv', 11], ['citi-rewards', 20], ['uob-prvi', 5]]) await app.run(`btn('Add card').click(); set('Card type', '${id}'); set('Statement day', '${day}'); btn('Save').click();`);
 }
 
-export const addExpense = (app, amount, { merchant = 'Shop', daysAgo = 0, how = 'tap', payWith = 'UOB Preferred', save = true } = {}) => app.run(`
+export const addExpense = (app, amount, { merchant = 'Shop', daysAgo = 0, how = 'tap', payWith = 'UOB Preferred', category, save = true } = {}) => app.run(`
   const d = await import('/js/domain/dates.js');
   document.getElementById('add').click();
   set(top().querySelector('.amount'), '${amount}'); set('Merchant', ${JSON.stringify(merchant)}); set('Date', d.addDays(d.today(), ${-daysAgo}));
   top().querySelector('[name=method][value=${how}]').click();
+  ${category ? `pick('Category'); choose('${category}');` : ''}
   pick('Paid with'); choose('${payWith}');
   ${save ? `btn('Save').click(); if (document.querySelector('dialog[open]')) throw Error(top().querySelector('.error').textContent);` : ''}`);
