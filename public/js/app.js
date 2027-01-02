@@ -1,7 +1,7 @@
 import { h, icon, toast, setTextSize, usingKeys } from './ui.js';
 import { store, addDueEntries } from './model.js';
 import { setLook } from './theme.js';
-import { today } from './domain/dates.js';
+import { today, showDayMonth, showDayNumbers } from './domain/dates.js';
 import { transactions, leaveSearch } from './views/transactions.js';
 import { stats, category } from './views/stats.js';
 import { accounts, account } from './views/accounts.js';
@@ -21,7 +21,9 @@ const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 const top = { title: document.getElementById('title'), back: document.getElementById('back'), actions: document.getElementById('actions'), month: document.getElementById('month'), tabs: document.getElementById('tabs') };
 
-nav.append(...Object.entries(TABS).map(([id, [name]]) => h('a', { href: `#${id}`, 'data-id': id }, icon(id), h('span', {}, name))));
+nav.append(...Object.entries(TABS).map(([id, [name]]) => h('a', { href: `#${id}`, 'data-id': id }, icon(id), id === 'transactions' && h('span', { class: 'date' }), h('span', {}, name))));
+/** On a phone the first tab shows today's date, which is short enough to read at any size. */
+function dateTab() { const a = nav.firstElementChild; a.querySelector('.date').textContent = showDayNumbers(day); a.setAttribute('aria-label', `Transactions, ${showDayMonth(day)}`); }
 document.getElementById('add').append(icon('plus'), h('span', {}, 'Add Entry'));
 document.getElementById('add').addEventListener('click', () => openTxn());
 
@@ -49,7 +51,8 @@ function render() {
   // A screen you can go back from has its name on a line of its own, under the way back.
   const bar = top.back.parentElement; if (!!view.back !== (top.title.parentElement !== bar)) { if (view.back) bar.after(top.title); else top.back.after(top.title); }
   top.month.replaceChildren(...(view.month ? [view.month] : [])); top.tabs.replaceChildren(...(view.tabs ? [view.tabs] : []));
-  top.back.replaceChildren(...(view.back ? [h('button', { type: 'button', class: 'btn quiet back', 'aria-label': `Back to ${TABS[view.back]?.[0] || 'Card'}`, onclick: () => goBack(view.back) }, icon('left'), TABS[view.back]?.[0] || 'Card')] : []));
+  const backName = view.backName || TABS[view.back]?.[0] || 'Card';
+  top.back.replaceChildren(...(view.back ? [h('button', { type: 'button', class: 'btn quiet back', 'aria-label': `Back to ${backName}`, onclick: () => goBack(view.back) }, icon('left'), h('span', {}, backName))] : []));
   top.actions.replaceChildren(...(view.actions || []));
   for (const a of nav.children) { if (a.dataset.id === (view.tab || view.back || id)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   main.replaceChildren(...[view.body].flat(Infinity).filter(Boolean));
@@ -59,7 +62,9 @@ function render() {
 }
 function catchUp() { try { addDueEntries(); } catch (e) { toast(e.message); } }
 
-let day = today();
+let day = today(); dateTab();
+/** Moves the app on when the date changes, on coming back to it or if it's left open overnight. */
+function newDay() { if (document.hidden || day === today()) return; day = today(); dateTab(); catchUp(); render(); }
 // Each step in the history remembers the screen before it. Back returns there if it's the one wanted, so swiping back later can't reopen this screen.
 let tappedBack = false;
 function goBack(to) {
@@ -83,7 +88,7 @@ window.addEventListener('hashchange', () => {
   document.startViewTransition(show).finished.finally(() => { delete document.documentElement.dataset.move; });
 });
 window.addEventListener('storage', (e) => { if (store.isOurs(e.key)) store.refresh(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && day !== today()) { day = today(); catchUp(); render(); } });
+document.addEventListener('visibilitychange', newDay); setInterval(newDay, 30000);
 setTextSize(store.meta.size);
 setLook(store.meta);
 catchUp();

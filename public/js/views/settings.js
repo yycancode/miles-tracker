@@ -110,7 +110,7 @@ export function more() {
       const { size, theme, money: amounts, look } = store.meta;
       if (await ask('Erase all data?', 'This can’t be undone. Export a backup first if you might need this data.', 'Erase Everything') && attempt(() => store.erase())) { store.setMeta({ size, theme, money: amounts, look }); toast('All data erased'); }
     }, 'warn')), h('p', { class: 'hint inset' }, 'Deletes everything on this device, including the undo copy. Backup files you’ve saved aren’t affected.')),
-    h('p', { class: 'hint inset version' }, 'Miles & Money, Version 3.0'),
+    h('p', { class: 'hint inset version' }, 'Miles & Money, Version 3.1'),
   ];
 }
 export const exportDamaged = () => saveFile(store.damagedText(), 'miles-damaged-data.txt');

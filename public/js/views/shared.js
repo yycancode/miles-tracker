@@ -63,7 +63,7 @@ function detail(t, m, forId) {
   return [category !== title(t, m) && category, t.type === 'refund' && 'Refund', account];
 }
 
-/** One entry. With `forId`, the amount shows how it changed that account. Money in has a plus sign as well as its own colour. */
+/** One entry. With `forId`, the amount shows how it changed that account. Money in has a plus sign as well as its own colour. In the full list, moving your own money is neither, so it's grey. */
 export function txnRow(t, m, forId) {
   const miles = m.cards.find((c) => c.id === t.accountId)?.earned.byTxn.get(t.id)?.miles;
   const isPerson = m.people.some((p) => p.id === forId);
@@ -71,12 +71,13 @@ export function txnRow(t, m, forId) {
   const shared = friendsPart(t);
   const gain = forId ? change > 0 : t.type === 'income' || t.type === 'refund';
   const amount = forId ? change : t.amountCents - shared;
+  const neither = forId ? !change : t.type === 'transfer' || t.type === 'adjustment';
   const small = detail(t, m, forId).filter(Boolean).join(', ');
   // On an account's own page its picture would be the same on every line, so the category is shown instead.
   const picture = t.type === 'transfer' ? h('span', { class: `slot ${forId ? '' : 'thumb'}`, 'aria-hidden': 'true' }, icon('transfer')) : !forId ? face(t.accountId, m) : t.category ? tile(categoryLook(t.category, m.book)) : h('span', { class: 'slot', 'aria-hidden': 'true' }, icon(t.type === 'income' ? 'incoming' : 'adjust'));
   return h('li', {}, h('button', { type: 'button', class: 'item entry', onclick: () => openTxn(t) }, picture,
     h('span', { class: 'grow' }, h('strong', {}, title(t, m)), small && h('small', {}, small), forId && t.history && h('small', {}, 'History'), shared ? h('small', {}, forId ? 'Split' : `Your share of ${money(t.amountCents)}`) : null),
-    h('span', { class: 'right num' }, h('span', { class: gain ? 'in' : t.type === 'transfer' && !forId ? 'muted' : '' }, `${gain ? '+' : ''}${money(amount)}`), miles ? h('small', {}, `Est. ${count(wholeMiles(miles))} miles`) : null)));
+    h('span', { class: 'right num' }, h('span', { class: neither ? 'muted' : gain ? 'in' : 'out' }, `${gain ? '+' : ''}${money(amount)}`), miles ? h('small', {}, `Est. ${count(wholeMiles(miles))} miles`) : null)));
 }
 
 export const newestFirst = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt);

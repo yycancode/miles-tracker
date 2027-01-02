@@ -38,6 +38,9 @@ export const today = (now = new Date()) => {
 const fmt = (opts) => { const f = new Intl.DateTimeFormat('en-SG', { timeZone: 'UTC', ...opts }); return (d) => f.format(toUTC(d)); };
 export const showDate = fmt({ day: 'numeric', month: 'short', year: 'numeric' });
 export const showDay = fmt({ weekday: 'short', day: 'numeric', month: 'short' });
+export const showDayMonth = fmt({ day: 'numeric', month: 'long' });
+/** Day and month in numbers, such as 02/01. */
+export const showDayNumbers = (d) => `${d.slice(8)}/${d.slice(5, 7)}`;
 /** What a day is called in a list. `showDay` already has the weekday. */
 export const dayHeading = (d, now) => (d === now ? 'Today' : d === addDays(now, -1) ? 'Yesterday' : showDay(d));
 const monthShort = fmt({ month: 'short' });

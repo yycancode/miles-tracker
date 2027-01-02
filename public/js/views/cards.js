@@ -16,16 +16,17 @@ const STATUS = { open: 'In Progress', upcoming: 'Coming Up', ready: 'Ready to Pa
 export function miles() {
   const m = model();
   const find = h('div', { class: 'list' }, h('a', { class: 'item', href: '#finder' }, h('span', { class: 'grow' }, h('strong', {}, 'Miles Finder'), h('small', {}, 'Extra miles from Pelago, Kris+, HeyMax and more')), icon('right')));
-  if (!m.cards.length) return [empty('No cards yet. Add one to track its miles, caps and due dates.', button('Add Card', () => openCard(), 'primary')), find];
+  const earnMore = section('Earn More', null, find);
+  if (!m.cards.length) return [empty('No cards yet. Add one to track its miles, caps and due dates.', button('Add Card', () => openCard(), 'primary')), earnMore];
   /** One card, with the cap that's closest to being used up. */
   const row = (c) => {
     const cap = c.caps.filter((x) => x.used > 0).sort((a, b) => b.used / b.limitCents - a.used / a.limitCents)[0];
     return h('li', {}, h('a', { class: 'item card-row', href: `#card/${encodeURIComponent(c.id)}` }, cardArt(presetById(c.presetId), 'mid'),
-      h('span', { class: 'grow' }, h('strong', {}, c.name), h('small', {}, `${money(c.owed)} owed`)), h('span', { class: 'right num' }, `Est. ${count(c.miles)}`, h('small', {}, 'miles')),
+      h('span', { class: 'grow' }, h('strong', {}, c.name), h('small', {}, `${money(c.owed)} owed`)), h('span', { class: 'right num' }, count(c.miles), h('small', {}, 'est. miles')),
       cap && h('span', { class: 'cap-line' }, h('small', { class: 'between' }, h('span', {}, cap.name), h('span', { class: 'num' }, cap.left ? `${money(cap.left)} left` : 'Cap used')), bar(cap.limitCents ? cap.used / cap.limitCents : 1, `${c.name}, ${cap.name} cap used`, cap.left ? '' : 'full'))));
   };
   return [h('div', { class: 'lead' }, h('p', { class: 'muted' }, 'Estimated Miles'), h('p', { class: 'figure num' }, count(m.cards.reduce((n, c) => n + c.miles, 0)))),
-    section('Cards', null, h('ul', { class: 'list' }, m.cards.map(row))), section('Earn More', null, find),
+    section('Cards', null, h('ul', { class: 'list' }, m.cards.map(row))), earnMore,
     h('div', { class: 'toolbar' }, button('Add Card', () => openCard()))];
 }
 
@@ -59,7 +60,7 @@ export function statementsPage(redraw, id) {
   const c = model().cards.find((x) => x.id === id);
   if (!c) return gone('miles');
   const shown = c.statements.filter((s) => s.open || s.remainingCents > 0 || s.amountCents);
-  return { title: 'Statements', back: `${home === 'accounts' ? 'account' : 'card'}/${encodeURIComponent(id)}`, tab: home, body: [
+  return { title: 'Statements', back: `${home === 'accounts' ? 'account' : 'card'}/${encodeURIComponent(id)}`, backName: c.name, tab: home, body: [
     h('p', { class: 'muted' }, `${c.name}. Tap an amount to enter what the bank billed.`), h('ul', { class: 'list' }, shown.map((s) => statementRow(c, s)))] };
 }
 
