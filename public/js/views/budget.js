@@ -34,8 +34,6 @@ function everything(spent, limit, pace) {
   return h('div', { class: 'budget-row total' },
     h('div', { class: 'between' }, h('strong', {}, 'Everything'), h('span', { class: 'num' }, `${money(spent)} of ${money(limit)}`)),
     h('div', { class: 'pace' }, bar(spent / limit, 'Everything budget used', over ? 'over' : ''), pace?.share && h('span', { class: 'pace-line', 'aria-hidden': 'true', vars: { left: `${pace.share * 100}%` } })),
-    // The space either side is shared out like the bar, so the words always touch the line and never run off the edge.
-    pace?.share && h('p', { class: 'pace-label' }, h('i', { vars: { 'flex-grow': pace.share } }), h('span', { class: 'num' }, `${money(pace.averageCents)} by today`), h('i', { vars: { 'flex-grow': 1 - pace.share } })),
     h('p', { class: 'between' }, h('span', { class: `num ${over ? 'warn' : ''}` }, over ? `${money(spent - limit)} over` : `${money(limit - spent)} left`),
       pace?.share && h('span', { class: 'num' }, gap ? `${money(Math.abs(gap))} ${gap > 0 ? 'under' : 'over'} average` : 'Right on average')),
     pace && h('div', { class: 'between per-day' },

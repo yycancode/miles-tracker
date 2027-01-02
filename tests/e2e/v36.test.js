@@ -13,13 +13,13 @@ test('budgets open first, with the average by today and an amount for each day',
   assert.deepEqual(await app.run(`return [...document.querySelectorAll('#tabs button')].map((x) => [x.textContent, x.getAttribute('aria-pressed')])`), [['Budget', 'true'], ['Expenses', 'false'], ['Income', 'false']]);
   const all = await app.run(text);
   // 2,000 x 21/31 = 1,354.84. 936.80 left over 11 days = 85.16.
-  for (const part of ['Everything S$1,063.20 of S$2,000.00', 'S$1,354.84 by today', 'S$936.80 left', 'S$291.64 under average', 'From Today to 31 Jan S$85.16 a day']) assert.ok(all.includes(part), `${part}: ${all}`);
-  const at = await app.run(`const m = document.querySelector('.pace-line').getBoundingClientRect(); const b = document.querySelector('.total .meter').getBoundingClientRect(); const l = document.querySelector('.pace-label span').getBoundingClientRect(); return [(m.left + m.width / 2 - b.left) / b.width, m.left >= l.left && m.right <= l.right, document.querySelectorAll('.pace-line').length, parseFloat(getComputedStyle(document.querySelector('.total strong')).fontSize), parseFloat(getComputedStyle(document.querySelector('.budget-row:not(.total) strong')).fontSize)]`);
+  for (const part of ['Everything S$1,063.20 of S$2,000.00', 'S$936.80 left', 'S$291.64 under average', 'From Today to 31 Jan S$85.16 a day']) assert.ok(all.includes(part), `${part}: ${all}`);
+  const at = await app.run(`const m = document.querySelector('.pace-line').getBoundingClientRect(); const b = document.querySelector('.total .meter').getBoundingClientRect(); return [(m.left + m.width / 2 - b.left) / b.width, !document.querySelector('.total').innerText.includes('by today'), document.querySelectorAll('.pace-line').length, parseFloat(getComputedStyle(document.querySelector('.total strong')).fontSize), parseFloat(getComputedStyle(document.querySelector('.budget-row:not(.total) strong')).fontSize)]`);
   assert.ok(Math.abs(at[0] - 21 / 31) < 0.01, String(at)); assert.equal(at[1], true); assert.equal(at[2], 1); assert.ok(at[3] > at[4]);
-  assert.equal(await app.run(`const left = (q) => Math.round(document.querySelector(q).getBoundingClientRect().left); return left('.total > p:not(.pace-label) > span') - left('.total strong')`), 0, 'what’s left starts at the left edge');
+  assert.equal(await app.run(`const left = (q) => Math.round(document.querySelector(q).getBoundingClientRect().left); return left('.total > p > span') - left('.total strong')`), 0, 'what’s left starts at the left edge');
   // Other months: nothing to pace in a past one, and a plain daily amount in a later one.
-  await app.run(`document.querySelector('[aria-label=Earlier]').click(); await tick();`); assert.doesNotMatch(await app.run(text), /a day|by today/);
-  await app.run(`for (const n of [1, 2]) { document.querySelector('[aria-label=Later]').click(); await tick(); }`); assert.match(await app.run(text), /From 1 Feb to 28 Feb S\$71\.42 a day/); assert.doesNotMatch(await app.run(text), /by today/);
+  await app.run(`document.querySelector('[aria-label=Earlier]').click(); await tick();`); assert.equal(await app.run(`return !!document.querySelector('.pace-line')`), false); assert.doesNotMatch(await app.run(text), /a day|average/);
+  await app.run(`for (const n of [1, 2]) { document.querySelector('[aria-label=Later]').click(); await tick(); }`); assert.match(await app.run(text), /From 1 Feb to 28 Feb S\$71\.42 a day/); assert.equal(await app.run(`return !!document.querySelector('.pace-line')`), false);
   assert.deepEqual(app.errors, []);
 }));
 
