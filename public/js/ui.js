@@ -63,7 +63,7 @@ export const bar = (fraction, label, tone = '') => h('div', { class: `meter ${to
 h('div', { vars: { width: `${Math.min(100, Math.max(0, fraction * 100))}%` } }));
 
 /** Sets the size of all text on this device. */
-export const SIZES = [['s', 'Small'], ['', 'Standard'], ['l', 'Large'], ['xl', 'Extra Large']];
+export const SIZES = [['xs', 'Extra Small'], ['s', 'Small'], ['', 'Standard'], ['l', 'Large'], ['xl', 'Extra Large']];
 export const setTextSize = (size) => { if (size && SIZES.some(([k]) => k === size)) document.documentElement.dataset.size = size; else delete document.documentElement.dataset.size; };
 
 /** A category or account icon in its colour. The text beside it says what it is. */

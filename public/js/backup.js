@@ -42,12 +42,12 @@ const split = (t) => (x) => ['expense', 'refund'].includes(t.type) && shape({ mo
   && new Set(x.people.map((p) => p.id)).size === x.people.length && x.people.reduce((n, p) => n + p.cents, 0) <= t.amountCents;
 
 const SPECS = {
-  accounts: shape({ name: str, kind: oneOf('person', ...ACCOUNT_KINDS.map(([k]) => k)), openingCents: cents, chaseOn: opt(isDate), closed: opt(flag), uncounted: opt(flag),
+  accounts: shape({ name: str, kind: oneOf('person', ...ACCOUNT_KINDS.map(([k]) => k)), openingCents: cents, chaseOn: opt(isDate), closed: opt(flag), uncounted: opt(flag), order: opt(Number.isFinite),
     last4: opt((v) => /^\d{0,4}$/.test(v)), bankId: opt(id) }),
   cards: (c) => (c.payOn !== 'custom' || day(c.payDay)) && shape({ name: str, presetId: id, last4: opt((v) => /^\d{0,4}$/.test(v)), statementDay: day,
     dueMode: oneOf('days', 'fixed'), dueValue: (v) => Number.isInteger(v) && v >= 1 && v <= 60,
     payOn: opt(oneOf('statement', 'due', 'custom')), payDay: (v) => opt(day)(v), payFromId: opt(id),
-    openingOwedCents: cents, openingDate: isDate, openingMiles: (v) => Number.isSafeInteger(v), rules, uncounted: opt(flag),
+    openingOwedCents: cents, openingDate: isDate, openingMiles: (v) => Number.isSafeInteger(v), rules, uncounted: opt(flag), order: opt(Number.isFinite),
     picks: opt(arr(shape({ from: isDate, groups: arr(oneOf(...Object.keys(GROUPS))) }))) })(c),
   txns: (v) => shape({
     type: oneOf('expense', 'refund', 'income', 'transfer', 'adjustment'),

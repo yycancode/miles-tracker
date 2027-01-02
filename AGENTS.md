@@ -38,6 +38,7 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 - Imported entries have `history: true`. They count in spending, budgets and stats, but never in balances, bills, caps, miles or what friends owe. Use `effect` for balances and `moved` only to show what an entry did. Favourites, repeats and copies must not carry the flag.
 - An account with `closed: true` only names old entries. `model().accounts` leaves it out, and `model().closed` has it.
 - An account, card or friend with `uncounted: true` stays out of Assets, Liabilities, Total and its group's sum (`worth` in `ledger.js`). Nothing else changes: its entries still count in spending, budgets, bills and miles.
+- Accounts, cards and friends can carry an `order`. A group has none of its own: it sits where its first account does, so every move numbers everything again (`domain/order.js`). Without one, things keep the usual order, at the end. Drop it when an account changes group.
 - Import ids come from a row's contents, so importing twice adds nothing. Changing how they're made would break that.
 - A category's `icon` and `tone` are optional. Without them it uses its main category's, then its type's. Unknown names fall back too.
 - CSV export makes text that looks like a formula safe. Keep that for any new text column.
@@ -62,7 +63,7 @@ Banks change terms often. Before editing a preset, check a current source, add i
 - Never focus a dropdown from code unless `usingKeys()` is true. iPhones open it again.
 - Each history step remembers the screen before it (`app.js`). Slides play only for taps, because iPhones animate their own back swipe.
 - Amounts show S$ everywhere except calendar squares, Stats and budgets.
-- Text follows the Font Size setting, so use `rem`. Check Small to Extra Large at 320px wide.
+- Text follows the Font Size setting, so use `rem`. Check Extra Small to Extra Large at 320px wide.
 - Capitalise titles, buttons, tabs and labels. Write hints, messages and empty screens as sentences.
 - Design for iPhone first, then iPad and Mac, in light and dark.
 - Touch targets are at least 44px. Form text is at least 16px, so iPhones don't zoom in.

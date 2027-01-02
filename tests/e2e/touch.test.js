@@ -40,7 +40,7 @@ test('swiping back never animates a second time, and Back leaves no extra step b
 
 test('five equal tabs, with + floating above them and never over the last row', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app); for (let i = 0; i < 9; i++) await addExpense(app, String(1000 + i), { daysAgo: i % 3 });
-  for (const size of ['s', '', 'l', 'xl']) for (const width of [320, 390, 430]) {
+  for (const size of ['xs', 's', '', 'l', 'xl']) for (const width of [320, 390, 430]) {
     await app.size(width, 700); await app.go('transactions');
     const r = await app.run(`document.documentElement.dataset.size = '${size}'; await tick(); window.scrollTo(0, 99999); await tick();
       const links = [...document.querySelectorAll('nav a')]; const w = links.map((x) => x.getBoundingClientRect().width); const add = document.getElementById('add').getBoundingClientRect(); const nav = document.getElementById('nav').getBoundingClientRect();

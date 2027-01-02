@@ -211,7 +211,7 @@ test('the entry page keeps its parts apart at every font size, and + is on every
   await addAccountsAndCards(app);
   for (const category of ['Entertainment', 'Department Stores & Clothing', 'Subscriptions', 'Groceries']) await addExpense(app, '5', { category });
   for (const view of ['transactions', 'stats', 'accounts', 'miles', 'more']) { await app.go(view); assert.ok(await app.run(`return document.getElementById('add').checkVisibility()`), view); }
-  for (const size of ['s', '', 'l', 'xl']) for (const width of [320, 390, 820]) {
+  for (const size of ['xs', 's', '', 'l', 'xl']) for (const width of [320, 390, 820]) {
     await app.size(width, 844); await app.run(`document.documentElement.dataset.size = '${size}'; document.getElementById('add').click(); await tick();`);
     const where = `${size || 'standard'} at ${width}`;
     assert.ok(await app.overflow() <= 0, where);

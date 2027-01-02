@@ -1,19 +1,30 @@
-import { h, icon, sheet, field, input, moneyInput, select, button, empty, ask, attempt, toast, section } from '../ui.js';
+import { h, icon, sheet, field, input, moneyInput, select, button, iconButton, empty, ask, attempt, toast, section } from '../ui.js';
 import { model, store, newId } from '../model.js';
 import { ACCOUNT_KINDS } from '../presets.js';
 import { money, parseCents, centsInput } from '../domain/money.js';
 import { monthOf } from '../domain/dates.js';
 import { effect, moved, worth } from '../domain/ledger.js';
+import { groupOf, groups, moveGroup, moveItem } from '../domain/order.js';
 import { openTxn } from './txn-form.js';
 import { openCard, cardPage } from './cards.js';
 import { personPage, personRow, openPerson } from './people.js';
 import { day, unpaid } from './bills.js';
 import { period, monthNav, swipe, totals, dayGroups, face, countSwitch, leftOut, leftOutNote } from './shared.js';
 
-/** Kinds of account that are listed together. */
-const GROUPS = [['Bank and Cash', ['bank', 'savings', 'cash', 'ewallet', 'other']], ['Investments and CPF', ['investment', 'cpf']], ['Loans', ['loan']]];
+let ordering = false; // arrows show only while putting accounts in order
+window.addEventListener('hashchange', () => { ordering = false; });
 
-export function accounts() {
+/** Saves new places, touching only the accounts and cards that moved. */
+const place = (order) => attempt(() => store.put(...['accounts', 'cards'].flatMap((k) => store.state[k]
+  .filter((r) => order.has(r.id) && r.order !== order.get(r.id)).flatMap((r) => [k, { ...r, order: order.get(r.id) }]))));
+const arrows = (id, name, i, count, move) => h('span', { class: 'movers' }, [['up', -1, i === 0], ['down', 1, i === count - 1]].map(([way, by, disabled]) => iconButton(
+  way,
+  `Move ${name} ${way}`,
+  () => place(move(by)),
+  { disabled, 'data-key': `${way}-${id}` }
+)));
+
+export function accounts(redraw) {
   const m = model();
   if (!m.accounts.length && !m.cards.length && !m.debits.length && !m.closed.length) return empty(
     'No accounts yet. Add your bank, cash and e-wallet balances.',
@@ -39,21 +50,37 @@ export function accounts() {
   };
   /** A group's sum, from the accounts that count. */
   const sum = (list) => { const counted = list.filter((a) => !a.uncounted); return counted.length ? money(counted.reduce((n, a) => n + a.balance, 0)) : null; };
-  const kinds = GROUPS.map(([name, list]) => [name, list.flatMap((k) => m.accounts.filter((a) => a.kind === k))]).filter(([, list]) => list.length);
-  return { title: 'Accounts', actions: m.accounts.length > 0 ? [button([icon('transfer'), 'Transfer'], () => openTxn(null, { type: 'transfer' }), 'quiet')] : [], body: h(
+  const list = groups(m);
+  /** Each group's side text, and how one of its rows looks. */
+  const look = {
+    cards: [() => 'Owed', (c) => link(c, 'mid', due(c), c.owed)],
+    debits: [() => null, (d) => link(d, '', h('small', { class: d.bankId ? '' : 'warn' }, d.bankId ? `From ${m.name(d.bankId)}` : 'Link a bank account to use it'))],
+    people: [() => null, personRow]
+  };
+  const shown = list.map(({ key, name, items }) => { const [side, row] = look[key] || [sum, (a) => link(a, '', null, a.balance)]; return group(name, side(items), items.map(row)); });
+  const moving = () => list.map(({ key, name, items }, g) => section(
+    name,
+    list.length > 1 && arrows(key, name, g, list.length, (by) => moveGroup(list, g, by)),
+    h('ul', { class: 'list' }, items.map((x, i) => h(
+      'li',
+      { class: 'item' },
+      face(x.id, m, key === 'cards' ? 'mid' : ''),
+      h('span', { class: 'grow' }, h('strong', {}, x.name)),
+      items.length > 1 && arrows(x.id, x.name, i, items.length, (by) => moveItem(list, g, i, by))
+    )))
+  ));
+  const reorder = button(ordering ? 'Done' : 'Reorder', () => { ordering = !ordering; redraw(); }, 'quiet');
+  const actions = ordering ? [reorder] : [
+    m.accounts.length > 0 && button([icon('transfer'), 'Transfer'], () => openTxn(null, { type: 'transfer' }), 'quiet'),
+    list.flatMap((g) => g.items).length > 1 && reorder
+  ].filter(Boolean);
+  return { title: 'Accounts', actions, body: h(
     'div',
     { class: 'ledger beside' },
     h('div', { class: 'summary' }, totals([['Assets', assets, assets < 0 ? 'warn' : 'in'], ['Liabilities', debts, 'out'], ['Total', assets - debts, assets < debts ? 'warn' : '']], 'sum-up')),
-    m.cards.length > 0 && group('Credit Cards', 'Owed', m.cards.map((c) => link(c, 'mid', due(c), c.owed))),
-    kinds.map(([name, list]) => group(name, sum(list), list.map((a) => link(a, '', null, a.balance)))),
-    m.debits.length > 0 && group(
-      'Debit Cards',
-      null,
-      m.debits.map((d) => link(d, '', h('small', { class: d.bankId ? '' : 'warn' }, d.bankId ? `From ${m.name(d.bankId)}` : 'Link a bank account to use it')))
-    ),
-    m.people.length > 0 && group('Friends', null, m.people.map(personRow)),
-    m.closed.length > 0 && h('details', { class: 'band section' }, h('summary', {}, `Closed Accounts (${m.closed.length})`), h('ul', { class: 'list' }, m.closed.map((a) => link(a, '')))),
-    h('div', { class: 'toolbar' }, button('Add Account', () => openAccount()), button('Add Card', () => openCard()), button('Add Friend', () => openPerson()))) };
+    ordering ? moving() : shown,
+    !ordering && m.closed.length > 0 && h('details', { class: 'band section' }, h('summary', {}, `Closed Accounts (${m.closed.length})`), h('ul', { class: 'list' }, m.closed.map((a) => link(a, '')))),
+    !ordering && h('div', { class: 'toolbar' }, button('Add Account', () => openAccount()), button('Add Card', () => openCard()), button('Add Friend', () => openPerson()))) };
 }
 
 /** One account: its balance, and how each entry this month changed it. */
@@ -130,7 +157,9 @@ export function openAccount(a) {
       )],
     onSave() {
       if (!name.value.trim()) return 'Enter a name.';
-      const rec = { id: a?.id || newId(), name: name.value.trim(), kind: kind.value, openingCents: a?.openingCents || 0, ...(closed.checked && { closed: true }), ...(kind.value !== 'debit' && counts.off() && { uncounted: true }) };
+      const rec = { id: a?.id || newId(), name: name.value.trim(), kind: kind.value, openingCents: a?.openingCents || 0, ...(closed.checked && { closed: true }), ...(kind.value !== 'debit' && counts.off() && { uncounted: true }),
+        // Its place goes with its group, so a new kind starts at the end of its new one.
+        ...(a?.order != null && groupOf(a.kind) === groupOf(kind.value) && { order: a.order }) };
       const done = () => toast(a ? 'Account updated' : 'Account added');
       if (closed.checked) { store.put('accounts', { ...rec, ...(a.bankId && { bankId: a.bankId }) }); done(); return; }
       if (kind.value === 'debit') {

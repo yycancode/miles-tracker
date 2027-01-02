@@ -4,6 +4,7 @@ import { computeMiles, capStatus, sumMiles } from './domain/miles.js';
 import { categoryBook } from './domain/categories.js';
 import { dueEntries } from './domain/repeats.js';
 import { personEffect } from './domain/split.js';
+import { byOrder } from './domain/order.js';
 import { today } from './domain/dates.js';
 
 export const store = createStore(window.localStorage);
@@ -17,15 +18,15 @@ export function model() {
   const s = store.state;
   const book = categoryBook(s.categories);
   const txns = alive(s.txns).map((t) => (t.category ? { ...t, milesType: book.get(t.category) ? book.milesType(t.category) : t.milesType || 'other' } : t));
-  const people = alive(s.accounts).filter((a) => a.kind === 'person').map((p) => ({ ...p, balance: txns.reduce((n, t) => n + personEffect(p.id, t), p.openingCents) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const people = byOrder(alive(s.accounts).filter((a) => a.kind === 'person').map((p) => ({ ...p, balance: txns.reduce((n, t) => n + personEffect(p.id, t), p.openingCents) }))
+    .sort((a, b) => a.name.localeCompare(b.name)));
   // Closed accounts only give old entries a name, so they stay out of totals and lists.
   const closed = alive(s.accounts).filter((a) => a.closed).map((a) => ({ ...a, balance: accountBalance(a, txns) }));
-  const open = alive(s.accounts).filter((a) => a.kind !== 'person' && !a.closed).map((a) => ({ ...a, balance: accountBalance(a, txns) }));
+  const open = byOrder(alive(s.accounts)).filter((a) => a.kind !== 'person' && !a.closed).map((a) => ({ ...a, balance: accountBalance(a, txns) }));
   const accounts = open.filter((a) => a.kind !== 'debit');
   // A debit card spends from its bank account, so it isn't money of its own. Without a live bank account it can't be used yet.
   const debits = open.filter((a) => a.kind === 'debit').map((a) => ({ ...a, bankId: accounts.some((b) => b.id === a.bankId) ? a.bankId : null }));
-  const cards = alive(s.cards).map((c) => {
+  const cards = byOrder(alive(s.cards)).map((c) => {
     const statements = cardStatements(c, txns, alive(s.statements), day);
     const earned = computeMiles(c, txns);
     return { ...c, statements, earned, owed: cardOwed(c, txns, statements), caps: capStatus(c, earned, day), miles: c.openingMiles + sumMiles(earned) };

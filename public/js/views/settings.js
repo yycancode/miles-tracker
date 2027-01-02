@@ -74,7 +74,7 @@ const act = (sign, text, onclick, cls = '', value) => h(
     value && [h('span', { class: 'muted' }, value), icon('right')]
   )
 );
-const sizeName = () => (SIZES.find(([k]) => k === (store.meta.size || '')) || SIZES[1])[1];
+const sizeName = () => (SIZES.find(([k]) => k === (store.meta.size || '')) || SIZES.find(([k]) => !k))[1];
 
 /** Changes straight away, so the sheet and the page behind it are the preview. */
 function openTextSize() {
@@ -88,7 +88,7 @@ function openTextSize() {
   const before = store.meta.size || ''; let kept = false;
   const pick = (size) => { store.setMeta({ size }); setTextSize(size); };
   const ref = sheet({ title: 'Font Size', saveLabel: 'Done', onSave: () => { kept = true; store.refresh(); },
-    body: [radios('size', SIZES, store.meta.size || '', pick, 'segmented two', 'Font Size'),
+    body: [radios('size', SIZES, store.meta.size || '', pick, 'segmented one', 'Font Size'),
       h('p', { class: 'label muted' }, 'Example'), h(
         'div',
         { class: 'list', 'aria-hidden': 'true' },
@@ -222,7 +222,7 @@ export function more() {
         'Erase Everything'
       ) && attempt(() => store.erase())) { store.setMeta({ size, theme, money: amounts, look }); toast('All data erased'); }
     }, 'warn')), h('p', { class: 'hint inset' }, 'Deletes everything on this device, including the undo copy. Backup files you’ve saved aren’t affected.')),
-    h('p', { class: 'hint inset version' }, 'Miles & Money, Version 3.2'),
+    h('p', { class: 'hint inset version' }, 'Miles & Money, Version 3.3'),
   ];
 }
 export const exportDamaged = () => saveFile(store.damagedText(), 'miles-damaged-data.txt');

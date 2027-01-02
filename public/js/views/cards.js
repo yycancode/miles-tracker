@@ -317,7 +317,8 @@ export function openCard(existing, from) {
           openingMiles: Number(mText),
           rules: r,
           ...(chosen && { picks: chosen }),
-          ...(counts.off() && { uncounted: true })
+          ...(counts.off() && { uncounted: true }),
+          ...(existing?.order != null && { order: existing.order })
         },
         ...(from ? ['accounts', { id: from.id, deleted: true }] : [])
       );

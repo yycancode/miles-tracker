@@ -35,7 +35,7 @@ test('the first tab shows today’s date on a phone, and every label fits at eve
   assert.equal(await first(), date);
   assert.match(await app.run(`return document.querySelector('nav a').getAttribute('aria-label')`), /^Transactions, \d+ [A-Z][a-z]+$/);
   const sizes = {};
-  for (const w of [320, 360, 375, 390, 430]) for (const size of ['s', '', 'l', 'xl']) {
+  for (const w of [320, 360, 375, 390, 430]) for (const size of ['xs', 's', '', 'l', 'xl']) {
     await app.size(w, 800);
     const [room, font] = await app.run(`document.documentElement.dataset.size = '${size}'; await tick(); const links = [...document.querySelectorAll('nav a')];
       links.forEach((a) => a.setAttribute('aria-current', 'page'));
