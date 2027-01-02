@@ -60,8 +60,8 @@ Banks change terms often. Before editing a preset, check a current source, add i
 - A tab's name or month sits in the bar with its actions. A screen you can go back from has a labelled way back there, and its title underneath. `headed: true` means the screen shows its own name, as card pages do.
 - Add Entry is one page. Cards are ordered by what they'd earn, from the cards' real rules, and that order never changes while typing. The way of paying has its own button, because it can change the miles tenfold. Its choices and the full list of categories open over the keypad, so the cards stay in view and nothing moves. The date button opens the rest of the details.
 - A suggested merchant fills in only what the person hasn't chosen (`chose` in `txn-form.js`).
-- A half-typed entry is kept on the device (`store.draft`) for a day, in case the phone closes the app. Saving or cancelling forgets it, and it's never in a backup.
-- What's wrong with an amount is said beside it, never in a way that moves the page. Messages go inside the top dialog (`place` in `ui.js`), because nothing outside an open dialog can be tapped.
+- A half-typed entry is kept on the device (`store.draft`) for a day, in case the phone closes the app. Saving or cancelling forgets it, and it's never in a backup. Cancelling closes at once and offers Undo (`undone` in `openTxn`).
+- What's wrong with an amount is said beside it, never in a way that moves the page. What's wrong with a detail is said under its own box. Report a failure with `warn`, which stays until dismissed or replaced; `toast` is for confirmations. Messages go inside the top dialog (`place` in `ui.js`), because nothing outside an open dialog can be tapped.
 - Buttons and choices have a soft fill and no outline. The focus ring shows only while a keyboard is used (`[data-keys]`).
 - Never focus a dropdown from code unless `usingKeys()` is true. iPhones open it again.
 - Each history step is numbered and remembers the screen before it (`app.js`). Going back with a form open closes the form and stays on the screen. Slides play only for taps, because iPhones animate their own back swipe.

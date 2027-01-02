@@ -1,4 +1,4 @@
-import { h, icon, sheet, field, input, button, section, ask, attempt, toast } from '../ui.js';
+import { h, icon, sheet, field, input, button, section, ask, attempt, toast, warn } from '../ui.js';
 import { model, store, newId } from '../model.js';
 import { money } from '../domain/money.js';
 import { addDays, isDate, showDate, showDay } from '../domain/dates.js';
@@ -35,7 +35,7 @@ async function remind(p) {
   const text = `Hi ${p.name}, a quick reminder about ${money(p.balance)}${what}. Thanks!`;
   try {
     if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Message copied. Paste it into a chat.'); }
-  } catch (e) { if (e.name !== 'AbortError') toast('The message couldn’t be shared. Try again.'); return; }
+  } catch (e) { if (e.name !== 'AbortError') warn('The message couldn’t be shared. Try again.'); return; }
   if (p.chaseOn && p.chaseOn <= m.today && attempt(() => save(p, { chaseOn: addDays(m.today, 7) })) && navigator.share) toast('You’ll be reminded again in a week.');
 }
 
@@ -86,9 +86,9 @@ export function openPerson(p) {
     },
     onDelete: p && (async () => {
       const m = model();
-      if (p.balance) { toast('Settle or write off the balance first.'); return false; }
+      if (p.balance) { warn('Settle or write off the balance first.'); return false; }
       const uses = (t) => t.accountId === p.id || t.toId === p.id || t.split?.people.some((x) => x.id === p.id);
-      if (m.repeats.some((r) => uses(r.template))) { toast('A repeating entry uses this friend. Stop it first.'); return false; }
+      if (m.repeats.some((r) => uses(r.template))) { warn('A repeating entry uses this friend. Stop it first.'); return false; }
       const ok = await ask(`Delete ${p.name}?`, 'Past entries stay in your history.', 'Delete Friend') && attempt(() => store.remove('accounts', p.id));
       if (ok) location.hash = 'accounts'; return ok;
     }), deleteLabel: 'Delete Friend' });

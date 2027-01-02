@@ -588,6 +588,7 @@ a.btn { display: inline-grid; place-items: center; text-decoration: none; }
   color: var(--on-accent) !important;
   font-weight: 650 !important;
 }
+.segmented label:active :not(:checked) + span { background: var(--press); }
 [data-keys] :is(.segmented, .swatches, .themes) :focus-visible + :is(span, i) {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -672,6 +673,10 @@ ul.notes { list-style: disc; }
 .add-row > :first-child { flex: 1; min-width: 0; }
 .place { align-content: start; }
 .place > .btn { justify-self: start; }
+/* Tall enough to tap, without spreading out the words around them. */
+.place p a { display: inline-block; padding-block: 14px; margin-block: -14px; }
+.sources { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: -12px; }
+.sources a { display: grid; align-content: center; min-height: 44px; }
 .rates > div { display: flex; justify-content: space-between; gap: 16px; padding-block: 5px; }
 .rates dd { flex: none; font-weight: 600; }
 .calc .totals { margin-top: 0; }
@@ -919,6 +924,9 @@ dialog::backdrop { background: var(--scrim); }
 .earns { min-height: 1.25em; font-variant-numeric: tabular-nums; }
 .pay[aria-pressed=true] .who { border-color: var(--button-line); background: var(--button); color: var(--on-accent); font-weight: 600; }
 .pay[aria-pressed=true] .earns { font-weight: 600; }
+.pay:active .pic { filter: brightness(.82); }
+.pay:active:not([aria-pressed=true]) .who { background: var(--tint); }
+.tip:active { opacity: .6; }
 .quick { display: flex; gap: 6px; padding-top: 8px; }
 .quick > input:not([type=checkbox]) { flex: 1 1 5rem; width: auto; min-width: 4.5rem; padding-inline: 10px; }
 .quick .chip { flex: none; min-width: 44px; padding-inline: 11px; white-space: nowrap; }

@@ -36,7 +36,7 @@ test('every card keeps its name, and one that has used its bonus says so', { tim
   await open(app); const before = await app.run(`return top().querySelector('.quick').getBoundingClientRect().top`);
   await press(app, '50'); await app.run(`choose('Dining'); choose('Citi'); await tick();`);
   const shown = await app.run(`return [...top().querySelectorAll('.pay')].slice(0, 3).map((x) => x.innerText.replace(/\\s+/g, ' ').trim())`);
-  for (const name of ['UOB Preferred Visa', 'UOB PRVI Miles', 'Citi Rewards Mastercard']) assert.ok(shown.some((x) => x.includes(name) && /Est\. [\d,]+ miles/.test(x)), shown.join(' | '));
+  for (const name of ['UOB Preferred', 'UOB PRVI Miles', 'Citi Rewards']) assert.ok(shown.some((x) => x.includes(name) && /Est\. [\d,]+ miles/.test(x)), shown.join(' | '));
   assert.equal(await app.run(`return top().querySelector('.quick').getBoundingClientRect().top`), before, 'typing moves nothing');
   const uob = `[...top().querySelectorAll('.pay')].find((x) => x.getAttribute('aria-label').startsWith('UOB Preferred'))`;
   assert.match(await app.run(`return ${uob}.getAttribute('aria-label')`), /Part Bonus/);
@@ -155,4 +155,60 @@ for (const sizes of [[[320, 568], [375, 667], [390, 664], [390, 844]], [[844, 39
   }
   assert.deepEqual(wrong, []);
   assert.deepEqual(app.errors, []);
+}));
+
+test('cancelling says so, and can be undone', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app); const form = `return [top().querySelector('h2')?.textContent, top().querySelector('.amount')?.value, top().querySelector('.quick input')?.value, top().querySelector('.pay[aria-pressed=true]')?.dataset.name]`;
+  const undo = () => app.run(`btn('Undo').click(); await tick(); await tick();`);
+  await open(app); await press(app, '8'); await app.run(`set('Merchant', 'Kopi'); choose('Citi'); btn('Cancel').click(); await tick();`);
+  assert.equal(await app.run(`return document.querySelector('.toast span').textContent`), 'Entry discarded');
+  await undo(); assert.deepEqual(await app.run(form), ['Add Entry', '8', 'Kopi', 'Citi Rewards Mastercard']);
+  // Still kept if the phone closes the app now, and it can be cancelled and undone again.
+  await app.run(`btn('Cancel').click(); await tick();`); await undo(); await app.reload(); await open(app); assert.equal((await app.run(form))[1], '8');
+  await app.run(`btn('Cancel').click(); await tick(); document.querySelectorAll('.toast').forEach((x) => x.remove());`);
+  // Nothing typed, nothing said.
+  await open(app); await app.run(`btn('Cancel').click(); await tick();`); assert.equal(await app.run(`return document.querySelectorAll('.toast').length`), 0);
+  // Changes to a saved entry come back too, and saving still updates the same one.
+  await addExpense(app, '20', { merchant: 'Shop' }); await app.go('transactions');
+  await app.run(`[...document.querySelectorAll('button.item')].find((x) => x.textContent.includes('Shop')).click(); await tick(); set(top().querySelector('.amount'), '25'); btn('Cancel').click(); await tick();`);
+  assert.equal(await app.run(`return document.querySelector('.toast span').textContent`), 'Changes discarded');
+  await undo(); assert.deepEqual((await app.run(form)).slice(0, 2), ['Edit Entry', '25']); await app.run(`btn('Save').click(); await tick();`);
+  const all = await app.run(`return JSON.parse(localStorage['mmt.data']).txns.filter((x) => !x.deleted).map((x) => x.amountCents)`); assert.deepEqual(all, [2500]);
+  assert.deepEqual(app.errors, []);
+}));
+
+test('a wrong detail is explained under its own box, which comes into view', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app); await open(app); await press(app, '5');
+  await app.run(`set('Posting Date', '2020-01-01'); btn('Save').click(); await tick();`); await app.shot('v35-posting-date');
+  const at = (l) => app.run(`${SEEN} const box = ctl('${l}'); const e = [...top().querySelectorAll('.error')].find((x) => x.textContent); return [e?.closest('.field')?.contains(box) ?? null, seen(box), !!e && seen(e), box.getAttribute('aria-invalid'), !!e && box.getAttribute('aria-describedby').split(' ').includes(e.id)]`);
+  assert.deepEqual(await at('Posting Date'), [true, true, true, 'true', true]);
+  await app.run(`set('Posting Date', ''); await tick();`); assert.deepEqual((await at('Posting Date')).slice(2, 4), [false, null], 'it goes once fixed');
+  await app.run(`set('Miles', 'exact'); set('Miles Earned', 'lots'); btn('Save').click(); await tick();`); assert.deepEqual(await at('Miles Earned'), [true, true, true, 'true', true]);
+  await app.run(`set('Miles', 'auto'); set('Date', ''); btn('Save').click(); await tick();`); assert.deepEqual(await at('Date'), [true, true, true, 'true', true]);
+  assert.deepEqual(app.errors, []);
+}));
+
+test('a problem stays until it’s dismissed, and a confirmation goes by itself', { timeout: 60000 }, () => withApp(async (app) => {
+  const words = () => app.run(`return [...document.querySelectorAll('.toast span')].map((x) => x.textContent)`);
+  await app.run(`const u = await import('/js/ui.js'); u.toast('All good'); await tick();`); await app.sleep(4300); assert.deepEqual(await words(), []);
+  await app.run(`const u = await import('/js/ui.js'); u.attempt(() => { throw Error('Couldn’t save.'); });`); await app.sleep(4300); assert.deepEqual(await words(), ['Couldn’t save.']);
+  await app.run(`btn('Dismiss').click();`); assert.deepEqual(await words(), []); assert.deepEqual(app.errors, []);
+}));
+
+test('card names fit their tile, unless two would look the same', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app); const names = `return [...top().querySelectorAll('.pay')].slice(0, 3).map((x) => x.querySelector('.who').textContent).sort()`;
+  await open(app); assert.deepEqual(await app.run(names), ['Citi Rewards', 'UOB PRVI Miles', 'UOB Preferred']);
+  for (const size of ['xs', '', 'xl']) assert.deepEqual(await app.run(`document.documentElement.dataset.size = '${size}'; return [...top().querySelectorAll('.pay')].slice(0, 3).map((x) => x.querySelector('.who')).filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent)`), [], size);
+  await cancel(app); await app.run(`const { store } = await import('/js/model.js'); const c = store.state.cards.find((x) => x.name.startsWith('Citi')); store.put('cards', { ...c, id: 'two', name: 'Citi Rewards Visa' }); await tick();`);
+  await open(app); assert.ok((await app.run(`return [...top().querySelectorAll('.who')].map((x) => x.textContent)`)).includes('Citi Rewards Mastercard')); assert.deepEqual(app.errors, []);
+}));
+
+test('cards react while pressed, and source links are big enough to tap', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app); await open(app);
+  const look = (q) => app.run(`const e = top().querySelector('${q}'); const s = getComputedStyle(e.querySelector('.pic, span') || e); return [s.filter, s.backgroundColor, s.opacity].join()`);
+  for (const q of ['.pay:nth-child(2)', '.words label:nth-child(2)']) { const r = await app.run(`const b = top().querySelector('${q}').getBoundingClientRect(); return [b.left + b.width / 2, b.top + 20]`); const before = await look(q); await app.mouse('mousePressed', ...r); await app.sleep(200); assert.notEqual(await look(q), before, q); await app.mouse('mouseReleased', ...r); }
+  await app.run(`document.querySelectorAll('dialog').forEach((x) => x.close())`); await app.go('finder');
+  for (const [w, size] of [[320, 'xl'], [390, '']]) { await app.size(w, 844); await app.run(`document.documentElement.dataset.size = '${size}'`);
+    assert.deepEqual(await app.run(`return [...document.querySelectorAll('.place a')].filter((x) => x.getBoundingClientRect().height < 43.5).map((x) => x.textContent)`), []); assert.ok(await app.overflow() <= 0); }
+  await app.shot('v35-finder'); assert.deepEqual(app.errors, []);
 }));

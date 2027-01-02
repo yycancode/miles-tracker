@@ -98,11 +98,13 @@ export function toast(text, action) {
   box.append(el);
   // Popovers sit above open dialogs, so messages stay visible over a form.
   if (box.showPopover) { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }
-  if (!action?.sticky) setTimeout(() => { el.remove(); if (!box.children.length) box.hidePopover?.(); }, action ? 8000 : 4000);
+  if (!action?.sticky && !action?.stays) setTimeout(() => { el.remove(); if (!box.children.length) box.hidePopover?.(); }, action ? 8000 : 4000);
 }
+/** Something went wrong. It stays until it's dismissed or the next message, so it can't be missed. */
+export const warn = (text) => toast(text, { label: 'Dismiss', stays: true, run: () => {} });
 /** Runs a save and reports failure instead of losing it silently. Returns true on success. */
 export function attempt(fn) {
-  try { fn(); return true; } catch (e) { toast(e.message); return false; }
+  try { fn(); return true; } catch (e) { warn(e.message); return false; }
 }
 
 /**
@@ -162,7 +164,7 @@ export function oneStop(row) {
 }
 
 /** Opens a form sheet. onSave returns an error message to keep it open, or nothing to close. */
-export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, deleteLabel = 'Delete', end, footer, cls = '', onClose, onFail }) {
+export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, deleteLabel = 'Delete', end, footer, cls = '', onClose, onFail, onCancel }) {
   const error = h('p', { class: 'error', role: 'alert' });
   const dlg = h('dialog', { 'aria-label': title, class: `sheet ${cls}` });
   const close = () => { onClose?.(); dlg.close(); };
@@ -174,7 +176,7 @@ export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, delet
   let typed = false;
   /** For gestures that are easy to make by accident. Cancel itself is a clear choice, so it doesn't ask. */
   const leave = async () => { if (!typed || !onSave || await ask('Discard your changes?', 'What you’ve entered here hasn’t been saved.', 'Discard')) close(); };
-  const head = h('header', {}, button('Cancel', close, 'quiet'), h('h2', {}, title), end || (onSave ? h('button', { type: 'submit', class: 'btn save' }, saveLabel) : h('span')));
+  const head = h('header', {}, button('Cancel', () => { close(); if (typed) onCancel?.(); }, 'quiet'), h('h2', {}, title), end || (onSave ? h('button', { type: 'submit', class: 'btn save' }, saveLabel) : h('span')));
   const form = h('form', { novalidate: true, oninput: () => { typed = true; }, onsubmit: (e) => {
     e.preventDefault();
     error.textContent = '';

@@ -1,4 +1,4 @@
-import { h, button, select, input, moneyInput, radios, section, sheet, field, attempt, toast, empty, usingKeys } from '../ui.js';
+import { h, button, select, input, moneyInput, radios, section, sheet, field, attempt, toast, warn, empty, usingKeys } from '../ui.js';
 import { model, store } from '../model.js';
 import { ACCOUNT_KINDS, GROUPS, METHODS, PRESETS, presetRules } from '../presets.js';
 import { FIELDS, parseTable, findColumns, withColumn, dateOrder, readEntries, toCsv, entryRows } from '../domain/csv.js';
@@ -38,7 +38,7 @@ async function readFile(file) {
 const picker = (text, redraw, cls) => {
   const file = h('input', { type: 'file', accept: '.csv,.tsv,.txt,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', hidden: true, onchange: async () => {
     const f = file.files[0]; file.value = ''; if (!f) return;
-    try { job = await readFile(f); redraw(); window.scrollTo(0, 0); } catch (e) { toast(e.message); }
+    try { job = await readFile(f); redraw(); window.scrollTo(0, 0); } catch (e) { warn(e.message); }
   } });
   return [button(text, () => file.click(), cls), file];
 };
@@ -159,7 +159,7 @@ export function importPage(redraw) {
     const now = match(); const whole = (v, max) => /^\d+$/.test(v) && +v >= 1 && +v <= max;
     /** Says what's missing and goes to the box that needs it. */
     const fix = (problem, key) => {
-      toast(problem);
+      warn(problem);
       const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
       el?.setAttribute('aria-invalid', 'true');
       el?.scrollIntoView({ block: 'center' });

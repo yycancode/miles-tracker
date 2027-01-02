@@ -22,18 +22,20 @@ const TEMPLATE_KEYS = ['type', 'amountCents', 'accountId', 'toId', 'merchant', '
 const templateOf = (rec) => Object.fromEntries(TEMPLATE_KEYS.filter((k) => rec[k] != null).map((k) => [k, rec[k]]));
 
 const NO_AMOUNT = 'Enter an amount, such as 12.50.'; const ODD_AMOUNT = 'Check the amount. Try 12.50 or 10+2.50.';
+const NO_DATE = 'Choose a date.'; const EARLY_POST = 'The posting date can’t be before the purchase date.'; const ODD_MILES = 'Enter the miles as a whole number.';
 /** A long name that lists two things goes by the first on a tile. Screen readers hear it in full. */
 const tileName = (name) => (name.length > 20 && name.includes(' & ') ? name.split(' & ')[0] : name);
+/** A card's name without the network, which its picture shows, as long as that still tells it from the others. */
+const cardName = (name, all) => { const cut = (x) => x.replace(/ (Visa|Mastercard|Amex|American Express)$/i, ''); return all.filter((x) => cut(x) === cut(name)).length > 1 ? name : cut(name); };
 const SHORT = { tap: 'Tap', online: 'Online', card: 'Card', inapp: 'In-App' };
 
-/** Add or edit an entry, all on one page. `preset` pre-fills a new one, such as a favourite or statement payment. */
-export function openTxn(existing, preset = {}) {
+/** Add or edit an entry, all on one page. `preset` pre-fills a new one, such as a favourite or statement payment. `undone` is what a cancelled form held. */
+export function openTxn(existing, preset = {}, undone = null) {
   let m = model();
   if (!existing && !m.accounts.length && !m.cards.length) { toast('Add a card or an account first.', { label: 'Add Account', run: () => openAccount() }); return; }
   const last = store.meta;
   // An entry the phone closed halfway comes back the next time you add one.
-  const draft0 = !existing && !Object.keys(preset).length ? store.draft : null;
-  if (draft0) preset = draft0.entry;
+  const draft0 = undone || (!existing && !Object.keys(preset).length ? store.draft : null);
   const isAccount = (id) => m.accounts.some((a) => a.id === id);
   const person = (id) => model().people.find((p) => p.id === id);
   const debit = (id) => m.debits.find((d) => d.id === id);
@@ -42,7 +44,7 @@ export function openTxn(existing, preset = {}) {
     id: newId(), type: 'expense', amountCents: null, date: m.today, postDate: null, merchant: '', note: '',
     method: last.method || 'tap', foreign: false, milesMode: 'auto', milesExact: null,
     accountId: known(last.accountId) ? last.accountId : (m.cards[0] || m.accounts[0])?.id,
-    toId: null, statementId: null, createdAt: Date.now(), ...preset, ...existing,
+    toId: null, statementId: null, createdAt: Date.now(), ...preset, ...existing, ...draft0?.entry,
   };
   if (t.type === 'adjustment') return openAdjustment(t);
   // An old entry may use an account that's been deleted. It stays as it was unless you change it.
@@ -60,7 +62,7 @@ export function openTxn(existing, preset = {}) {
   let chaseDays = draft0?.chaseDays ?? null;
   let details = false;
   // What you chose yourself, which a suggested merchant leaves alone. A favourite's choices count too.
-  const chose = { category: !!preset.category, payer: !!preset.accountId, method: !!preset.method, ...draft0?.chose };
+  const given = { ...preset, ...draft0?.entry }; const chose = { category: !!given.category, payer: !!given.accountId, method: !!given.method, ...draft0?.chose };
   if (draft0) { Object.assign(cat, { expense: m.book.get(draft0.cat.expense) ? draft0.cat.expense : null, income: m.book.get(draft0.cat.income) ? draft0.cat.income : null }); if (known(draft0.payer.spend)) payer.spend = draft0.payer.spend; if (known(draft0.payer.own)) payer.own = draft0.payer.own; }
 
   const amount = input({ class: 'amount', inputmode: 'none', placeholder: '0.00', value: draft0?.amount ?? centsInput(t.amountCents), 'aria-label': 'Amount in Singapore dollars', oninput: () => refresh(),
@@ -80,7 +82,14 @@ export function openTxn(existing, preset = {}) {
   const post = input({ type: 'date', value: t.postDate || '', onchange: () => refresh() });
   const note = input({ value: t.note || '', maxlength: 300 });
   const exact = input({ inputmode: 'numeric', value: t.milesExact ?? '' });
-  const exactField = field('Miles Earned', exact);
+  // What's wrong with a box is said under it.
+  const notes = new Map();
+  const checked = (label, control, hint) => {
+    const el = field(label, control, hint); if (!notes.has(control)) notes.set(control, h('p', { class: 'error', role: 'alert', id: nextId() }));
+    control.setAttribute('aria-describedby', `${hint ? `${control.id}-h ` : ''}${notes.get(control).id}`); el.append(notes.get(control)); return el;
+  };
+  const exactField = checked('Miles Earned', exact);
+  const BOXES = { [NO_DATE]: date, [EARLY_POST]: post, [ODD_MILES]: exact };
   const repeat = select([['', 'Doesn’t Repeat'], ...EVERY], '');
   const top = h('div', {}); const quick = h('div', { class: 'quick' }); const more = h('div', { class: 'details stack', hidden: true });
   const splitButton = h('button', { type: 'button', class: 'chip split-button', onclick: () => editSplit() });
@@ -125,13 +134,14 @@ export function openTxn(existing, preset = {}) {
   /** Notes that something was entered, and keeps it in case the phone closes the app. */
   const touched = () => {
     ref?.touched(); ref?.calm(); problem.textContent = ''; amount.removeAttribute('aria-invalid');
-    if (!existing && !t.statementId) {
-      store.keepDraft({
-        id: t.id, entry: { ...t, category: cat[kind()], accountId: spend() ? payer.spend : payer.own, date: date.value || t.date, postDate: post.value || null, merchant: merchant.value, note: note.value, milesExact: exact.value || null },
-        amount: amount.value, repeat: repeat.value, cat, payer, chose, chaseDays
-      });
-    }
+    for (const [el, p] of notes) { p.textContent = ''; el.removeAttribute('aria-invalid'); }
+    held = {
+      id: t.id, entry: { ...t, category: cat[kind()], accountId: spend() ? payer.spend : payer.own, date: date.value || t.date, postDate: post.value || null, merchant: merchant.value, note: note.value, milesExact: exact.value || null },
+      amount: amount.value, repeat: repeat.value, cat, payer, chose, chaseDays
+    };
+    if (!existing && !t.statementId) store.keepDraft(held);
   };
+  let held = null;
   /** The draft goes once its form closes, whether it was saved or not. */
   const forget = () => { if (store.draft?.id === t.id) store.keepDraft(null); };
   // How often each category is used, so the usual ones come first. Counted once, so nothing moves while you're choosing.
@@ -163,7 +173,7 @@ export function openTxn(existing, preset = {}) {
     'button',
     { type: 'button', class: 'pay', 'data-id': id, 'aria-pressed': String(chosen), 'aria-label': name, 'data-name': name, onclick: () => { pick(id); draw(); touched(); } },
     h('span', { class: 'pic' }, face(id, m, 'strip'), h('span', { class: 'flag', hidden: true })),
-    h('span', { class: 'who' }, name),
+    h('span', { class: 'who' }, cardName(name, m.cards.map((c) => c.name))),
     spend() && m.cards.some((c) => c.id === id) && h('span', { class: 'earns' })
   );
   /** A row of them. An account that's been deleted still shows on the entry that used it. */
@@ -242,7 +252,7 @@ export function openTxn(existing, preset = {}) {
       'segmented two',
       'How You Paid'
     )] : []));
-    more.replaceChildren(...[h('div', { class: 'between' }, h('h3', {}, 'Details'), button('Done', () => showDetails(false), 'small')), h('div', { class: 'stack' }, field('Date', date), days),
+    more.replaceChildren(...[h('div', { class: 'between' }, h('h3', {}, 'Details'), button('Done', () => showDetails(false), 'small')), h('div', { class: 'stack' }, checked('Date', date), days),
       field('Note', note),
       !existing && !t.statementId && t.type !== 'refund' && field('Repeat', repeat, 'Later entries are added for you when you open the app.'),
       card && [h(
@@ -251,7 +261,7 @@ export function openTxn(existing, preset = {}) {
         h('span', {}, 'Foreign Currency', h('small', {}, 'Enter the amount billed in Singapore dollars')),
         h('input', { type: 'checkbox', checked: t.foreign, onchange: (e) => { t.foreign = e.target.checked; reorder(); draw(false); } })
       ),
-        field('Posting Date', post, 'The one on your bank statement, if it’s different.'),
+        checked('Posting Date', post, 'The one on your bank statement, if it’s different.'),
         field('Miles', select([['auto', 'Work It Out'], ['bonus', 'Always Bonus Rate'], ['base', 'Base Rate Only'], ['none', 'Earns Nothing'], ['exact', 'Enter Exact Miles']], t.milesMode,
           { onchange: (e) => { t.milesMode = e.target.value; reorder(); draw(false); } })), exactField],
       h('div', { class: 'row' }, button('Save as Favourite', saveFavourite), existing && button('Copy', copy))].flat().filter(Boolean));
@@ -306,6 +316,12 @@ export function openTxn(existing, preset = {}) {
   }
 
   const wrongAmount = (text) => { problem.textContent = text; amount.setAttribute('aria-invalid', 'true'); if (details) showDetails(false); amount.focus(); return true; };
+  const wrongBox = (text) => {
+    const el = BOXES[text]; if (!el) return false;
+    notes.get(el).textContent = text; el.setAttribute('aria-invalid', 'true'); if (!details) showDetails(true);
+    el.closest('.field').scrollIntoView({ block: 'center' }); if (usingKeys()) el.focus({ preventScroll: true });
+    return true;
+  };
   function editSplit() {
     if (!(cents() > 0)) { wrongAmount('Enter the amount first.'); return; }
     settle();
@@ -327,7 +343,7 @@ export function openTxn(existing, preset = {}) {
   function collect({ amountOptional = false } = {}) {
     const amountCents = cents();
     if (!(amountCents > 0) && !(amountOptional && !amount.value.trim())) return amount.value.trim() && (amountCents == null || amountCents < 0) ? ODD_AMOUNT : NO_AMOUNT;
-    if (!isDate(date.value)) return 'Choose a date.';
+    if (!isDate(date.value)) return NO_DATE;
     if (!spend() && !m.accounts.length) return 'Add a bank, cash or e-wallet account first.';
     const accountId = spend() ? payer.spend : payer.own;
     if (!usable('accountId', accountId)) return 'Choose how this was paid.';
@@ -336,10 +352,10 @@ export function openTxn(existing, preset = {}) {
     if (spend() && debit(accountId) && !bankId && !t.history && existing?.accountId !== accountId) return `Link ${debit(accountId).name} to a bank account first, under Accounts.`;
     const rec = { id: t.id, type: t.type, amountCents, date: date.value, accountId, note: note.value.trim(), createdAt: t.createdAt };
     if (spend()) {
-      if (post.value && (!isDate(post.value) || post.value < date.value)) return 'The posting date can’t be before the purchase date.';
+      if (post.value && (!isDate(post.value) || post.value < date.value)) return EARLY_POST;
       let milesExact = null;
       if (t.milesMode === 'exact') {
-        if (!/^\d{1,6}$/.test(exact.value.trim())) return 'Enter the miles as a whole number.';
+        if (!/^\d{1,6}$/.test(exact.value.trim())) return ODD_MILES;
         milesExact = Number(exact.value);
       }
       Object.assign(
@@ -372,13 +388,13 @@ export function openTxn(existing, preset = {}) {
   }
   function saveFavourite() {
     const rec = collect({ amountOptional: true });
-    if (typeof rec === 'string') { toast(rec); return; }
+    if (typeof rec === 'string') { ref.fail(rec); return; }
     const name = rec.merchant || (rec.type === 'transfer' ? `To ${m.name(rec.toId)}` : m.book.name(rec.category));
     if (attempt(() => store.put('favourites', { id: newId(), name, template: templateOf(rec) }))) toast(`${name} saved as a favourite`);
   }
   function copy() {
     const rec = collect();
-    if (typeof rec === 'string') { toast(rec); return; }
+    if (typeof rec === 'string') { ref.fail(rec); return; }
     ref.close(); openTxn(null, templateOf(rec));
   }
 
@@ -443,13 +459,16 @@ export function openTxn(existing, preset = {}) {
     ],
     onSave: () => { const wrong = save(); if (!wrong) toast(...told); return wrong; },
     onClose: forget,
-    onFail: (text) => { return (text === NO_AMOUNT || text === ODD_AMOUNT) && wrongAmount(text); },
+    onCancel: () => { if (held) toast(existing ? 'Changes discarded' : 'Entry discarded', { label: 'Undo', run: () => openTxn(existing, preset, held) }); },
+    onFail: (text) => { return wrongBox(text) || ((text === NO_AMOUNT || text === ODD_AMOUNT) && wrongAmount(text)); },
   });
   for (const kind of ['input', 'change']) ref.form.addEventListener(kind, touched);
   if (draft0) repeat.value = draft0.repeat || '';
   draw();
   if (!existing && !t.amountCents) amount.focus();
-  if (draft0) toast('Your unfinished entry', { label: 'Start Again', run: () => { ref.close(); openTxn(); } });
+  // Brought back, so it's kept again straight away.
+  if (draft0) touched();
+  if (draft0 && !undone) toast('Your unfinished entry', { label: 'Start Again', run: () => { ref.close(); openTxn(); } });
 }
 
 async function remove(t) {

@@ -1,4 +1,4 @@
-import { h, icon, toast, setTextSize, usingKeys, openDialog, dismiss } from './ui.js';
+import { h, icon, toast, warn, setTextSize, usingKeys, openDialog, dismiss } from './ui.js';
 import { store, addDueEntries } from './model.js';
 import { setLook } from './theme.js';
 import { today, showDayMonth, showDayNumbers } from './domain/dates.js';
@@ -60,7 +60,7 @@ function render() {
   // Only for keyboards: an iPhone opens a dropdown again when it's given focus.
   if (key && usingKeys()) document.querySelector(`.page [data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
-function catchUp() { try { addDueEntries(); } catch (e) { toast(e.message); } }
+function catchUp() { try { addDueEntries(); } catch (e) { warn(e.message); } }
 
 let day = today(); dateTab();
 /** Moves the app on when the date changes, on coming back to it or if it's left open overnight. */
@@ -94,6 +94,8 @@ window.addEventListener('hashchange', () => {
   document.startViewTransition(show).finished.finally(() => { delete document.documentElement.dataset.move; });
 });
 window.addEventListener('storage', (e) => { if (store.isOurs(e.key)) store.refresh(); });
+// iPhones only show a button being pressed if the page listens for touches.
+document.addEventListener('touchstart', () => {}, { passive: true });
 document.addEventListener('visibilitychange', newDay); setInterval(newDay, 30000);
 setTextSize(store.meta.size);
 setLook(store.meta);

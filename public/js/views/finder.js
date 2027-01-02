@@ -97,6 +97,7 @@ function placePanel(p, today) {
     ),
     promos.map((x) => h('p', {}, h('strong', {}, x.text), ` Until ${showDate(x.until)}. `, ext(x.url, 'Details'))),
     h('ul', { class: 'notes' }, p.know.map((k) => h('li', {}, k))),
-    h('p', { class: old ? 'warn' : 'muted' }, `${old ? 'May be out of date. ' : ''}Checked ${showDate(p.checked)}. Sources: `, p.sources.flatMap(([name, url], i) => [i ? ', ' : '', ext(url, name)])),
+    h('p', { class: old ? 'warn' : 'muted' }, `${old ? 'May be out of date. ' : ''}Checked ${showDate(p.checked)}. Sources:`),
+    h('div', { class: 'sources' }, p.sources.map(([name, url]) => ext(url, name))),
     h('a', { class: 'btn', href: p.url, target: '_blank', rel: 'noopener noreferrer' }, `Open ${p.name}`));
 }

@@ -1,6 +1,6 @@
 import { THEMES, MONEY, LOOKS, themeId, themeName, setLook } from '../theme.js';
 import { isHex } from '../domain/colour.js';
-import { h, icon, input, line, tile, cardArt, section, button, sheet, radios, SIZES, setTextSize, ask, toast, attempt } from '../ui.js';
+import { h, icon, input, line, tile, cardArt, section, button, sheet, radios, SIZES, setTextSize, ask, toast, warn, attempt } from '../ui.js';
 import { model, store, addDueEntries } from '../model.js';
 import { serialize, parseBackup, mergeStates } from '../backup.js';
 import { showDate, today } from '../domain/dates.js';
@@ -36,7 +36,7 @@ const describe = ([c, a, t]) => `${c} ${c === 1 ? 'card' : 'cards'}, ${a} ${a ==
 
 async function importFile(file) {
   let backup;
-  try { backup = parseBackup(await file.text()); } catch (e) { toast(e.message); return; }
+  try { backup = parseBackup(await file.text()); } catch (e) { warn(e.message); return; }
   const { summary } = mergeStates(store.state, backup.state);
   // Merge with what's saved at that moment, as another tab may have added entries.
   const merged = () => { store.refresh(); return mergeStates(store.state, backup.state).state; };
