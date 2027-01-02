@@ -6,8 +6,8 @@ import { previewMiles, wholeMiles } from '../domain/miles.js';
 import { centsInput, count, money } from '../domain/money.js';
 import { calcCents, isSum, pressKey, tidySum } from '../domain/calc.js';
 import { suggestMerchants } from '../domain/ledger.js';
-import { EVERY, repeatTxnId } from '../domain/repeats.js';
-import { isDate, addDays } from '../domain/dates.js';
+import { EVERY, nextRepeat, repeatOf, repeatTxnId } from '../domain/repeats.js';
+import { isDate, addDays, showDate } from '../domain/dates.js';
 import { friendsPart, shareOut } from '../domain/split.js';
 import { openSplit } from './split.js';
 import { openAccount } from './accounts.js';
@@ -22,7 +22,7 @@ const TEMPLATE_KEYS = ['type', 'amountCents', 'accountId', 'toId', 'merchant', '
 const templateOf = (rec) => Object.fromEntries(TEMPLATE_KEYS.filter((k) => rec[k] != null).map((k) => [k, rec[k]]));
 
 const NO_AMOUNT = 'Enter an amount, such as 12.50.'; const ODD_AMOUNT = 'Check the amount. Try 12.50 or 10+2.50.';
-const NO_DATE = 'Choose a date.'; const EARLY_POST = 'The posting date can’t be before the purchase date.'; const ODD_MILES = 'Enter the miles as a whole number.';
+const NO_REPEAT = 'This can’t repeat, because an account or friend in it can’t be used any more.'; const NO_DATE = 'Choose a date.'; const EARLY_POST = 'The posting date can’t be before the purchase date.'; const ODD_MILES = 'Enter the miles as a whole number.';
 /** A long name that lists two things goes by the first on a tile. Screen readers hear it in full. */
 const tileName = (name) => (name.length > 20 && name.includes(' & ') ? name.split(' & ')[0] : name);
 /** A card's name without the network, which its picture shows, as long as that still tells it from the others. */
@@ -89,8 +89,21 @@ export function openTxn(existing, preset = {}, undone = null) {
     control.setAttribute('aria-describedby', `${hint ? `${control.id}-h ` : ''}${notes.get(control).id}`); el.append(notes.get(control)); return el;
   };
   const exactField = checked('Miles Earned', exact);
-  const BOXES = { [NO_DATE]: date, [EARLY_POST]: post, [ODD_MILES]: exact };
-  const repeat = select([['', 'Doesn’t Repeat'], ...EVERY], '');
+  // A saved entry may already belong to a repeat.
+  const linked = existing && repeatOf(m.repeats, existing.id);
+  const repeat = select([['', 'Doesn’t Repeat'], ...EVERY], linked?.every || '');
+  const repeatField = checked('Repeat', repeat, ' ');
+  const BOXES = { [NO_DATE]: date, [EARLY_POST]: post, [ODD_MILES]: exact, [NO_REPEAT]: repeat };
+  /** A repeat for a saved entry. It starts after today, so nothing you've already entered is added again. */
+  const schedule = () => ({ every: repeat.value, start: date.value, after: date.value > m.today ? date.value : m.today });
+  const nextOn = (rep) => showDate(nextRepeat(rep, m.today));
+  function explainRepeat() {
+    const every = repeat.value; const fixed = t.statementId && every ? ' Later payments use this same amount, whatever the bill is.' : '';
+    repeatField.querySelector('.hint').textContent = (!existing ? 'Later entries are added for you when you open the app.'
+      : linked && !every ? 'Later entries stop. The ones already added stay.'
+        : linked?.every === every ? `Next on ${nextOn(linked)}. To change the amount of later ones, go to More, then Repeating Entries.`
+          : every && isDate(date.value) ? `The next one is added on ${nextOn(schedule())}.` : 'Choose how often to add this again.') + fixed;
+  }
   const top = h('div', {}); const quick = h('div', { class: 'quick' }); const more = h('div', { class: 'details stack', hidden: true });
   const splitButton = h('button', { type: 'button', class: 'chip split-button', onclick: () => editSplit() });
   const detailsButton = h('button', { type: 'button', class: 'chip details-button', 'aria-expanded': 'false', onclick: () => showDetails(!details) });
@@ -135,6 +148,7 @@ export function openTxn(existing, preset = {}, undone = null) {
   const touched = () => {
     ref?.touched(); ref?.calm(); problem.textContent = ''; amount.removeAttribute('aria-invalid');
     for (const [el, p] of notes) { p.textContent = ''; el.removeAttribute('aria-invalid'); }
+    explainRepeat();
     held = {
       id: t.id, entry: { ...t, category: cat[kind()], accountId: spend() ? payer.spend : payer.own, date: date.value || t.date, postDate: post.value || null, merchant: merchant.value, note: note.value, milesExact: exact.value || null },
       amount: amount.value, repeat: repeat.value, cat, payer, chose, chaseDays
@@ -243,7 +257,7 @@ export function openTxn(existing, preset = {}, undone = null) {
 
   const onCard = () => spend() && !t.history && m.cards.some((c) => c.id === payer.spend);
   function drawDetails() {
-    const card = onCard();
+    const card = onCard(); explainRepeat();
     pads.method.replaceChildren(...(card ? [padHead('How You Paid'), radios(
       'method',
       METHODS.map((x) => [x.id, x.name]),
@@ -253,7 +267,7 @@ export function openTxn(existing, preset = {}, undone = null) {
       'How You Paid'
     )] : []));
     more.replaceChildren(...[h('div', { class: 'between' }, h('h3', {}, 'Details'), button('Done', () => showDetails(false), 'small')), h('div', { class: 'stack' }, checked('Date', date), days),
-      !existing && !t.statementId && field('Repeat', repeat, 'Later entries are added for you when you open the app.'),
+      repeatField,
       field('Note', note),
       card && [h(
         'label',
@@ -405,11 +419,25 @@ export function openTxn(existing, preset = {}, undone = null) {
       .flatMap(({ balance, ...p }) => ['accounts', { ...p, chaseOn: addDays(m.today, chaseDays) }]);
   }
 
+  /** What later entries copy from a saved one, or null if something it uses is gone. */
+  function laterOf(rec) {
+    const card = debit(rec.accountId); const people = rec.split?.people || [];
+    if (!known(rec.accountId) || (rec.toId && !known(rec.toId)) || (card && !card.bankId) || !people.every((p) => person(p.id))) return null;
+    // Imported entries don't say how you paid, and later ones are ordinary entries.
+    return templateOf({ ...(rec.history && spend() && { method: t.method, foreign: false, milesMode: 'auto' }), ...rec, ...(card && { bankId: card.bankId }) });
+  }
   /** Saves the form. Returns a message if something needs fixing. */
   function save() {
     const rec = collect();
     if (typeof rec === 'string') return rec;
-    if (!existing && repeat.value) {
+    const changed = existing && repeat.value !== (linked?.every || '');
+    if (changed && !linked) {
+      const template = laterOf(rec); if (!template) return NO_REPEAT;
+      store.put('txns', rec, 'repeats', { id: newId(), ...schedule(), from: rec.id, template }, ...chase(rec));
+    } else if (changed) {
+      store.put('txns', rec, ...(repeat.value ? ['repeats', { ...linked, ...schedule() }] : []), ...chase(rec));
+      if (!repeat.value) store.remove('repeats', linked.id);
+    } else if (!existing && repeat.value) {
       const rep = { id: newId(), every: repeat.value, start: rec.date, template: templateOf(rec) };
       store.put('repeats', rep, 'txns', { ...rec, id: repeatTxnId(rep, rec.date) }, ...chase(rec));
       addDueEntries();
@@ -419,7 +447,7 @@ export function openTxn(existing, preset = {}, undone = null) {
     const m = model(); const name = m.name(rec.toId || rec.accountId); const sum = money(rec.amountCents); const extra = repeat.value || (chaseDays && rec.split);
     // A repeat or a reminder saves more than the entry, so there's no single step to undo.
     const undo = !extra && { label: 'Undo', run: () => attempt(() => { store.remove('txns', rec.id); toast('Entry removed'); }) };
-    told = existing ? ['Entry updated'] : spend() && !t.history && !cat.expense ? [`${sum} saved with no category`, { label: 'Choose', run: () => { const saved = store.state.txns.find((x) => x.id === rec.id && !x.deleted); if (saved) openTxn(saved); } }]
+    told = changed ? [repeat.value ? `Repeats ${EVERY.find(([k]) => k === repeat.value)[1].toLowerCase()}, next on ${nextOn(schedule())}` : 'Repeat stopped'] : existing ? ['Entry updated'] : spend() && !t.history && !cat.expense ? [`${sum} saved with no category`, { label: 'Choose', run: () => { const saved = store.state.txns.find((x) => x.id === rec.id && !x.deleted); if (saved) openTxn(saved); } }]
       : [{ transfer: `${sum} sent to ${name}`, income: `${sum} paid into ${name}`, refund: `${sum} refunded to ${name}` }[rec.type] || `${sum} saved, ${person(rec.accountId) ? 'paid by ' : ''}${name}`, undo];
   }
   let told = null;

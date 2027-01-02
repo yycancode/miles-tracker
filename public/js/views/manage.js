@@ -194,7 +194,7 @@ export function repeats() {
       button('Edit', () => editRepeat(r), 'small')
     ))
   )
-    : empty('Nothing repeats yet. While adding an entry, tap the button with the date, then choose how often it repeats.') };
+    : empty('Nothing repeats yet. While adding or editing an entry, tap the button with the date, then choose how often it repeats.') };
 }
 function editRepeat(r) {
   const m = model();
@@ -208,8 +208,8 @@ function editRepeat(r) {
       const split = r.template.split && shareOut(amountCents, r.template.split);
       if (split && friendsPart({ split }) > amountCents) return 'Friends’ shares add up to more than this. Stop this repeat and add a new one with the split you want.';
       // Keep the original start unless the schedule changed, so the 31st stays the 31st.
-      const start = date.value === next && every.value === r.every ? r.start : date.value;
-      store.put('repeats', { ...r, every: every.value, start, template: { ...r.template, amountCents, ...(split && { split }) } });
+      const same = date.value === next && every.value === r.every;
+      store.put('repeats', { ...r, every: every.value, ...(!same && { start: date.value, after: null }), template: { ...r.template, amountCents, ...(split && { split }) } });
     },
     onDelete: async () => await ask('Stop repeating?', 'Entries already added stay.', 'Stop Repeating') && attempt(() => store.remove('repeats', r.id)), deleteLabel: 'Stop Repeating' });
 }

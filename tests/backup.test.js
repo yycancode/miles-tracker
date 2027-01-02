@@ -128,6 +128,8 @@ test('favourites and repeats are checked', () => {
   const t = { type: 'expense', amountCents: 500, accountId: 'c1', category: 'dining', method: 'tap' };
   const ok = (extra) => validateState({ ...emptyState(), ...extra });
   ok({ favourites: [{ id: 'f', name: 'Kopi', template: { ...t, amountCents: null }, updatedAt: 5 }], repeats: [{ id: 'r', every: 'month', start: '2027-01-31', template: t, updatedAt: 5 }] });
+  ok({ repeats: [{ id: 'r', every: 'month', start: '2027-01-31', after: '2027-02-01', from: 't1', template: t, updatedAt: 5 }] });
+  assert.throws(() => ok({ repeats: [{ id: 'r', every: 'month', start: '2027-01-31', after: 'soon', template: t, updatedAt: 5 }] }), /repeating entry 1/);
   assert.throws(() => ok({ repeats: [{ id: 'r', every: 'hour', start: '2027-01-31', template: t, updatedAt: 5 }] }), /repeating entry 1/);
   assert.throws(() => ok({ favourites: [{ id: 'f', name: 'x', template: null, updatedAt: 5 }] }), /favourite 1/);
 });

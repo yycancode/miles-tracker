@@ -68,7 +68,7 @@ Object.assign(SPECS, {
   // A favourite may leave the amount out, to be typed each time.
   favourites: shape({ name: (v) => str(v, 100) && v.length > 0, template: (v) => v && typeof v === 'object' && template({ ...v, amountCents: v.amountCents ?? 1 }) }),
   // Its entries' ids add a prefix and date to this one.
-  repeats: shape({ id: (v) => str(v, 100), every: oneOf(...EVERY.map(([k]) => k)), start: isDate, template: (v) => v && typeof v === 'object' && template(v) }),
+  repeats: shape({ id: (v) => str(v, 100), every: oneOf(...EVERY.map(([k]) => k)), start: isDate, after: opt(isDate), from: opt(id), template: (v) => v && typeof v === 'object' && template(v) }),
 });
 const LABEL = { categories: 'category', favourites: 'favourite', repeats: 'repeating entry', accounts: 'account', cards: 'card', txns: 'transaction', statements: 'statement', budgets: 'budget' };
 

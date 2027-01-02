@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calcCents, isSum, pressKey, tidySum } from '../public/js/domain/calc.js';
 import { categoryBook, seedCategories } from '../public/js/domain/categories.js';
-import { dueEntries, nextRepeat, repeatDate } from '../public/js/domain/repeats.js';
+import { dueEntries, nextRepeat, repeatDate, repeatOf } from '../public/js/domain/repeats.js';
 import { byCategory, flow, suggestMerchants } from '../public/js/domain/ledger.js';
 import { weeksOf } from '../public/js/domain/dates.js';
 import { computeMiles } from '../public/js/domain/miles.js';
@@ -58,4 +58,11 @@ test('merchant suggestions use the latest entry and put the best match first', (
 test('a daily repeat carries on for many years', () => {
   const rep = { id: 'd', every: 'day', start: '2021-01-01', template: { type: 'expense', amountCents: 500, accountId: 'c1' } };
   assert.equal(dueEntries([rep], new Set(), () => true, '2027-01-01').at(-1).date, '2027-01-01');
+});
+test('a repeat added to a saved entry leaves the past alone, and keeps its day of the month', () => {
+  const rep = { id: 'r', every: 'month', start: '2026-08-31', after: '2027-01-02', from: 'salary', template: { type: 'income', amountCents: 500, accountId: 'a' } };
+  assert.equal(nextRepeat(rep, '2027-01-02'), '2027-01-31');
+  assert.deepEqual(dueEntries([rep], new Set(), () => true, '2027-02-28').map((t) => t.date), ['2027-01-31', '2027-02-28']);
+  assert.equal(nextRepeat({ ...rep, start: '2027-03-10', after: '2027-03-10' }, '2027-01-02'), '2027-04-10', 'an entry dated ahead is not added twice');
+  assert.equal(repeatOf([rep], 'salary'), rep); assert.equal(repeatOf([rep], 'rep:r:2027-01-31'), rep); assert.equal(repeatOf([rep], 'rep:rr:2027-01-31'), undefined);
 });
