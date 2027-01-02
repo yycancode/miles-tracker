@@ -26,8 +26,7 @@ export function miles() {
       cap && h('span', { class: 'cap-line' }, h('small', { class: 'between' }, h('span', {}, cap.name), h('span', { class: 'num' }, cap.left ? `${money(cap.left)} left` : 'Cap used')), bar(cap.limitCents ? cap.used / cap.limitCents : 1, `${c.name}, ${cap.name} cap used`, cap.left ? '' : 'full'))));
   };
   return [h('div', { class: 'lead' }, h('p', { class: 'muted' }, 'Estimated Miles'), h('p', { class: 'figure num' }, count(m.cards.reduce((n, c) => n + c.miles, 0)))),
-    section('Cards', null, h('ul', { class: 'list' }, m.cards.map(row))), earnMore,
-    h('div', { class: 'toolbar' }, button('Add Card', () => openCard()))];
+    section('Cards', null, h('ul', { class: 'list' }, m.cards.map(row)), h('div', { class: 'toolbar' }, button('Add Card', () => openCard()))), earnMore];
 }
 
 const gone = (back) => ({ title: 'Card', back, body: empty('This card was deleted.') });
@@ -61,7 +60,7 @@ export function statementsPage(redraw, id) {
   if (!c) return gone('miles');
   const shown = c.statements.filter((s) => s.open || s.remainingCents > 0 || s.amountCents);
   return { title: 'Statements', back: `${home === 'accounts' ? 'account' : 'card'}/${encodeURIComponent(id)}`, backName: c.name, tab: home, body: [
-    h('p', { class: 'muted' }, `${c.name}. Tap an amount to enter what the bank billed.`), h('ul', { class: 'list' }, shown.map((s) => statementRow(c, s)))] };
+    h('p', { class: 'muted' }, 'Tap an amount to enter what the bank billed.'), h('ul', { class: 'list' }, shown.map((s) => statementRow(c, s)))] };
 }
 
 const groupNames = (ids) => ids.map((g) => GROUPS[g]?.[0]).filter(Boolean).join(' and ');
