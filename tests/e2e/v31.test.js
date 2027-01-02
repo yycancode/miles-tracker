@@ -71,3 +71,17 @@ test('miles and statements read clearly', { timeout: 60000 }, () => withApp(asyn
   await app.size(320, 568); await app.run(`document.documentElement.dataset.size = 'xl'`); assert.ok(await app.overflow() <= 0);
   await app.size(390, 844); await app.run(`document.querySelector('.back').click(); await tick();`); assert.match(await app.run('return location.hash'), /^#card\//);
 }));
+
+test('the words in the bottom bar are evenly spaced, and stay put when you change tab', { timeout: 60000 }, () => withApp(async (app) => {
+  const words = () => app.run(`await tick(); return [...document.querySelectorAll('nav a')].map((a) => { const r = document.createRange(); r.selectNodeContents([...a.querySelectorAll('span')].find((x) => x.checkVisibility())); const t = r.getBoundingClientRect(), i = a.querySelector('svg').getBoundingClientRect(); return { left: t.left, right: t.right, mid: (t.left + t.right) / 2, icon: (i.left + i.right) / 2, tap: a.getBoundingClientRect().width }; })`);
+  for (const w of [320, 375, 393, 430]) for (const size of ['xs', '', 'xl']) {
+    await app.size(w, 800); await app.run(`document.documentElement.dataset.size = '${size}'`); let first;
+    for (const tab of ['transactions', 'accounts', 'more']) {
+      await app.go(tab); const all = await words(); const gaps = all.slice(1).map((x, i) => x.left - all[i].right); const at = `${w} ${size} ${tab} ${gaps}`;
+      assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 3, at); assert.ok(Math.abs(all[0].left - (w - all[4].right)) <= 2, at);
+      assert.ok(all.every((x) => Math.abs(x.icon - x.mid) < 1 && x.tap >= 44), at);
+      first ||= all; assert.ok(all.every((x, i) => Math.abs(x.icon - first[i].icon) < 0.5), at);
+    }
+  }
+  assert.deepEqual(app.errors, []);
+}));

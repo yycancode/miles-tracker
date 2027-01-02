@@ -38,16 +38,16 @@ test('swiping back never animates a second time, and Back leaves no extra step b
   assert.deepEqual(app.errors, []);
 }));
 
-test('five equal tabs, with + floating above them and never over the last row', { timeout: 60000 }, () => withApp(async (app) => {
+test('five tabs across the bar, with + floating above them and never over the last row', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app); for (let i = 0; i < 9; i++) await addExpense(app, String(1000 + i), { daysAgo: i % 3 });
   for (const size of ['xs', 's', '', 'l', 'xl']) for (const width of [320, 390, 430]) {
     await app.size(width, 700); await app.go('transactions');
     const r = await app.run(`document.documentElement.dataset.size = '${size}'; await tick(); window.scrollTo(0, 99999); await tick();
       const links = [...document.querySelectorAll('nav a')]; const w = links.map((x) => x.getBoundingClientRect().width); const add = document.getElementById('add').getBoundingClientRect(); const nav = document.getElementById('nav').getBoundingClientRect();
-      return { spread: Math.max(...w) - Math.min(...w), all: nav.width, cut: links.filter((a) => a.querySelector('span').getBoundingClientRect().width > a.getBoundingClientRect().width - 2).map((a) => a.textContent),
+      return { least: Math.min(...w), all: nav.width, cut: links.filter((a) => a.querySelector('span').getBoundingClientRect().width > a.getBoundingClientRect().width - 2).map((a) => a.textContent),
         above: add.bottom <= nav.top, right: innerWidth - add.right, last: document.querySelector('main').getBoundingClientRect().bottom <= add.top, big: add.width }`);
     const where = `${size || 'm'} at ${width}`;
-    assert.ok(r.spread < 1 && r.all === width && r.above && r.right >= 8 && r.right <= 24 && r.last && r.big >= 48, `${where} ${JSON.stringify(r)}`); assert.deepEqual(r.cut, [], where);
+    assert.ok(r.least >= 44 && r.all === width && r.above && r.right >= 8 && r.right <= 24 && r.last && r.big >= 48, `${where} ${JSON.stringify(r)}`); assert.deepEqual(r.cut, [], where);
   }
   await app.size(1280, 800, false); assert.ok(await app.run(`const a = document.getElementById('add').getBoundingClientRect(); return a.top < 60 && a.right < 260 && document.getElementById('add').innerText.includes('Add Entry')`));
   assert.deepEqual(app.errors, []);

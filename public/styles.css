@@ -277,13 +277,14 @@ main .month-nav h2 { font-size: var(--t-head); letter-spacing: -.01em; }
   border-top: 1px solid var(--line);
   view-transition-name: tabbar;
 }
-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* Each tab is as wide as its word plus an equal share of what's left, so the gaps between words match. */
+nav { display: flex; }
 nav a {
   display: grid;
+  flex: 1 1 auto;
   justify-items: center;
   align-content: center;
   gap: 2px;
-  min-width: 44px;
   min-height: 52px;
   border-radius: var(--r);
   color: var(--muted);
@@ -292,6 +293,8 @@ nav a {
   text-decoration: none;
   white-space: nowrap;
 }
+/* Keeps room for the bold word, so nothing moves when you change tab. */
+nav a::after { content: attr(data-word); height: 0; margin-top: -2px; overflow: hidden; font-weight: 650; font-variant-numeric: tabular-nums; visibility: hidden; }
 nav .date { font-variant-numeric: tabular-nums; }
 nav .date + span { display: none; }
 nav a[aria-current] { color: var(--ink); font-weight: 650; }
@@ -1072,6 +1075,7 @@ section > .segmented { margin-top: 10px; }
   }
   nav a:active, nav a:hover { background: var(--press); }
   nav a[aria-current] { background: var(--bg); }
+  nav a::after { content: none; }
   nav .date { display: none; }
   nav .date + span { display: inline; }
   #add {

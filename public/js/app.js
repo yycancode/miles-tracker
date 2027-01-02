@@ -21,9 +21,9 @@ const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 const top = { title: document.getElementById('title'), back: document.getElementById('back'), actions: document.getElementById('actions'), month: document.getElementById('month'), tabs: document.getElementById('tabs') };
 
-nav.append(...Object.entries(TABS).map(([id, [name]]) => h('a', { href: `#${id}`, 'data-id': id }, icon(id), id === 'transactions' && h('span', { class: 'date' }), h('span', {}, name))));
+nav.append(...Object.entries(TABS).map(([id, [name]]) => h('a', { href: `#${id}`, 'data-id': id, 'data-word': name }, icon(id), id === 'transactions' && h('span', { class: 'date' }), h('span', {}, name))));
 /** On a phone the first tab shows today's date, which is short enough to read at any size. */
-function dateTab() { const a = nav.firstElementChild; a.querySelector('.date').textContent = showDayNumbers(day); a.setAttribute('aria-label', `Transactions, ${showDayMonth(day)}`); }
+function dateTab() { const a = nav.firstElementChild; a.querySelector('.date').textContent = a.dataset.word = showDayNumbers(day); a.setAttribute('aria-label', `Transactions, ${showDayMonth(day)}`); }
 document.getElementById('add').append(icon('plus'), h('span', {}, 'Add Entry'));
 document.getElementById('add').addEventListener('click', () => openTxn());
 
