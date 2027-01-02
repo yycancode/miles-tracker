@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { closeFor, cycleStart, dueDate, payDate } from '../public/js/domain/cycles.js';
-import { accountBalance, billsToPay, cardStatements, cardOwed, monthSpend, statementId } from '../public/js/domain/ledger.js';
+import { accountBalance, billsToPay, byAccount, cardStatements, cardOwed, monthSpend, statementId } from '../public/js/domain/ledger.js';
 import { today, isDate, addMonths } from '../public/js/domain/dates.js';
 import { parseCents, money } from '../public/js/domain/money.js';
 import { card, txn } from './helpers.js';
@@ -108,4 +108,10 @@ test('a billed amount remembers its statement day, so month ends stay exact', ()
   const list = [txn(10000, { date: '2027-01-30' }), txn(20000, { date: '2027-02-10' })];
   const rec = { id: statementId('c1', '2027-02-28'), cardId: 'c1', closeDate: '2027-02-28', billedCents: 21000, statementDay: 31 };
   for (const day of [31, 28, 15]) { const c = card('uob-pv', { statementDay: day }); assert.equal(cardOwed(c, list, cardStatements(c, list, [rec], '2027-03-20')), 31000, `day ${day}`); }
+});
+
+test('spending adds up by the card or account used, as your own share', () => {
+  const t = (accountId, type, amountCents, more) => ({ accountId, type, amountCents, ...more });
+  const list = [t('a', 'expense', 1000), t('a', 'refund', 300), t('b', 'expense', 900, { split: { people: [{ id: 'x', cents: 400 }] } }), t('b', 'income', 5000), t('b', 'transfer', 700, { toId: 'a' })];
+  assert.deepEqual([...byAccount(list, 'expense')], [['a', 700], ['b', 500]]); assert.deepEqual([...byAccount(list, 'income')], [['b', 5000]]);
 });

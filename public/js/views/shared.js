@@ -1,8 +1,10 @@
-import { h, iconButton } from '../ui.js';
+import { h, icon, iconButton, tile, cardArt } from '../ui.js';
+import { kindLook, categoryLook } from '../icons.js';
+import { presetById } from '../presets.js';
 import { model } from '../model.js';
 import { money, count } from '../domain/money.js';
 import { flow, moved } from '../domain/ledger.js';
-import { monthOf, addMonths, showMonthShort, showDay, dayHeading } from '../domain/dates.js';
+import { monthOf, addMonths, showMonth, showMonthShort, showDay, dayHeading } from '../domain/dates.js';
 import { friendsPart, personEffect } from '../domain/split.js';
 import { wholeMiles, sumMiles } from '../domain/miles.js';
 import { openTxn } from './txn-form.js';
@@ -10,10 +12,11 @@ import { openTxn } from './txn-form.js';
 /** The month being looked at, kept when moving between screens. */
 export const period = { month: null, get value() { return (this.month ??= monthOf(model().today)); } };
 
-const shortMonth = (ym) => `${showMonthShort(ym)} ${ym.slice(0, 4)}`;
-export function monthNav(redraw, step = 1, text = shortMonth(period.value)) {
+/** The month in full, or its first letters where there's no room. */
+const monthText = (ym) => { const [name, year] = showMonth(ym).split(' '); const short = showMonthShort(ym); return name.startsWith(short) ? [short, h('span', { class: 'long-month' }, name.slice(short.length)), ` ${year}`] : `${name} ${year}`; };
+export function monthNav(redraw, step = 1, text = monthText(period.value)) {
   const go = (n) => () => { period.month = addMonths(period.value, n * step); redraw(); };
-  return h('div', { class: 'month-nav' }, iconButton('left', 'Earlier', go(-1), { 'data-key': 'earlier' }), h('h2', {}, text), iconButton('right', 'Later', go(1), { 'data-key': 'later' }));
+  return h('div', { class: 'month-nav' }, h('h2', {}, text), h('div', { class: 'arrows' }, iconButton('left', 'Earlier', go(-1), { 'data-key': 'earlier' }), iconButton('right', 'Later', go(1), { 'data-key': 'later' })));
 }
 /** Lets a sideways swipe move to the next or previous month. */
 export function swipe(el, redraw, step = 1) {
@@ -28,8 +31,15 @@ export function swipe(el, redraw, step = 1) {
   return el;
 }
 
-/** Figures side by side under the header. */
-export const totals = (items) => h('dl', { class: 'totals' }, items.map(([label, cents, tone, text]) => h('div', {}, h('dt', {}, label), h('dd', { class: `num ${cents ? tone || '' : ''}` }, text ?? money(cents)))));
+/** What stands for an account in a list: the card's picture, or an icon. */
+export function face(id, m, cls = 'thumb') {
+  const c = m.cards.find((x) => x.id === id); if (c) return cardArt(presetById(c.presetId), cls);
+  const kind = m.people.some((x) => x.id === id) ? 'person' : [...m.accounts, ...m.debits, ...m.closed].find((x) => x.id === id)?.kind;
+  return h('span', { class: `slot ${cls}`, 'aria-hidden': 'true' }, icon(kindLook(kind)[0]));
+}
+
+/** Figures in pairs. As a `tall` list each has its own line, and as a `sum-up` the last one is the answer. */
+export const totals = (items, as = '') => h('dl', { class: `totals ${as}` }, items.map(([label, cents, tone, text]) => h('div', {}, h('dt', {}, label), h('dd', { class: `num ${cents ? tone || '' : ''}` }, text ?? money(cents)))));
 /** Income, expenses and what's left, with the miles earned by the same entries if you have cards. */
 export const flowTotals = (txns, m) => {
   const f = flow(txns); const ids = new Set(txns.map((t) => t.id));
@@ -44,13 +54,13 @@ export function title(t, m) {
   if (t.type === 'adjustment') return 'Balance Adjustment';
   return t.merchant || (t.type === 'income' && !t.category ? 'Income' : m.book.name(t.category));
 }
-const KIND = { transfer: 'Transfer', adjustment: 'Adjusted', refund: 'Refund' };
-/** The left column: the main category, then the subcategory. */
-function kindOf(t, m) {
-  if (t.type === 'transfer' || t.type === 'adjustment') return [KIND[t.type]];
-  if (!t.category) return ['Income'];
-  const c = m.book.get(t.category);
-  return [...(c?.parentId ? [m.book.name(c.parentId)] : []), m.book.name(t.category), ...(t.type === 'refund' ? [KIND.refund] : [])];
+/** The small line under an entry's name: its category, then the card or account, leaving out what's already said. */
+function detail(t, m, forId) {
+  const account = t.accountId !== forId && m.name(t.accountId);
+  if (t.type === 'transfer') return [account && `From ${account}`];
+  if (t.type === 'adjustment') return [account];
+  const category = t.category && m.book.name(t.category);
+  return [category !== title(t, m) && category, t.type === 'refund' && 'Refund', account];
 }
 
 /** One entry. With `forId`, the amount shows how it changed that account. Money in has a plus sign as well as its own colour. */
@@ -61,13 +71,12 @@ export function txnRow(t, m, forId) {
   const shared = friendsPart(t);
   const gain = forId ? change > 0 : t.type === 'income' || t.type === 'refund';
   const amount = forId ? change : t.amountCents - shared;
-  const kind = kindOf(t, m); const account = t.accountId !== forId && m.name(t.accountId);
-  // Without a shop name, the account or note moves up so the category isn't said twice.
-  const nameless = !t.merchant && !['transfer', 'adjustment'].includes(t.type); const plainName = nameless && (account || t.note || ' ');
-  return h('li', {}, h('button', { type: 'button', class: 'item entry', onclick: () => openTxn(t) },
-    h('span', { class: 'kind' }, kind.map((x) => h('span', {}, x))),
-    h('span', { class: 'grow' }, h('strong', {}, plainName || title(t, m)), !plainName && account && h('small', {}, account), forId && t.history && h('small', {}, 'History'), shared ? h('small', {}, forId ? 'Split' : `Your share of ${money(t.amountCents)}`) : null),
-    h('span', { class: 'right num' }, h('span', { class: gain ? 'in' : t.type === 'transfer' && !forId ? 'muted' : 'out' }, `${gain ? '+' : ''}${money(amount)}`), miles ? h('small', {}, `Est. ${count(wholeMiles(miles))} miles`) : null)));
+  const small = detail(t, m, forId).filter(Boolean).join(', ');
+  // On an account's own page its picture would be the same on every line, so the category is shown instead.
+  const picture = t.type === 'transfer' ? h('span', { class: `slot ${forId ? '' : 'thumb'}`, 'aria-hidden': 'true' }, icon('transfer')) : !forId ? face(t.accountId, m) : t.category ? tile(categoryLook(t.category, m.book)) : h('span', { class: 'slot', 'aria-hidden': 'true' }, icon(t.type === 'income' ? 'incoming' : 'adjust'));
+  return h('li', {}, h('button', { type: 'button', class: 'item entry', onclick: () => openTxn(t) }, picture,
+    h('span', { class: 'grow' }, h('strong', {}, title(t, m)), small && h('small', {}, small), forId && t.history && h('small', {}, 'History'), shared ? h('small', {}, forId ? 'Split' : `Your share of ${money(t.amountCents)}`) : null),
+    h('span', { class: 'right num' }, h('span', { class: gain ? 'in' : t.type === 'transfer' && !forId ? 'muted' : '' }, `${gain ? '+' : ''}${money(amount)}`), miles ? h('small', {}, `Est. ${count(wholeMiles(miles))} miles`) : null)));
 }
 
 export const newestFirst = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt);
@@ -77,11 +86,9 @@ export function dayGroups(txns, m, { withMonth = false, forId } = {}) {
   const days = new Map();
   for (const t of [...txns].sort(newestFirst)) { if (!days.has(t.date)) days.set(t.date, []); days.get(t.date).push(t); }
   return [...days].map(([d, list]) => {
-    const f = flow(list);
-    const near = dayHeading(d, m.today); const [weekday] = showDay(d).split(/[ ,]/);
-    return h('section', { class: 'day' }, h('header', {}, h('h3', {}, h('span', { class: 'date num' }, String(Number(d.slice(8)))), ' ', h('span', { class: 'tag' }, weekday), ' ',
-      h('small', {}, withMonth ? shortMonth(monthOf(d)) : near === showDay(d) ? '' : near)),
-    !forId && h('span', { class: 'num in' }, f.income ? `+${money(f.income)}` : ''), !forId && h('span', { class: 'num out' }, f.spent ? money(f.spent) : '')),
+    const { spent } = flow(list); const near = dayHeading(d, m.today); const day = showDay(d).replace(',', '');
+    return h('section', { class: 'day' }, h('header', {}, h('h3', {}, near === showDay(d) ? day : [near, ' ', h('small', {}, day)], withMonth && d.slice(0, 4) !== m.today.slice(0, 4) && [' ', h('small', {}, d.slice(0, 4))]),
+      !forId && spent > 0 && h('span', { class: 'num' }, money(spent))),
     h('ul', { class: 'list' }, list.map((t) => txnRow(t, m, forId))));
   });
 }

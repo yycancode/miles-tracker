@@ -129,6 +129,9 @@ export function byCategory(txns, kind = 'expense', key = (id) => id) {
   return out;
 }
 
+/** The same by the card or account used. */
+export const byAccount = (txns, kind) => byCategory(txns.map((t) => ({ ...t, category: t.accountId })), kind);
+
 /** Each merchant's latest entry, best match first, for suggestions while typing. */
 export function suggestMerchants(txns, text, type, limit = 4) {
   const q = text.trim().toLowerCase();

@@ -15,7 +15,7 @@ const openSheets = (app) => app.run(`return [...document.querySelectorAll('dialo
 
 test('a usual expense takes the amount and three taps, and another can follow', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app);
-  await app.run(`document.getElementById('add').click(); await tick(); for (const k of ['1', '2']) btn(k).click(); [...top().querySelectorAll('.often .cat-key')][1].click(); await tick(); [...top().querySelectorAll('.choice')][0].querySelector('input').click(); btn('Save').click(); await tick();`);
+  await app.run(`document.getElementById('add').click(); await tick(); for (const k of ['1', '2']) btn(k).click(); top().querySelectorAll('.cat-key')[1].click(); top().querySelectorAll('.pay')[0].click(); btn('Save').click(); await tick();`);
   assert.deepEqual(await openSheets(app), []);
   assert.match(await app.go('transactions'), /12\.00/);
   // Save and Add Another keeps the day.
@@ -75,7 +75,7 @@ test('the bar never covers the end of a screen, and everything is big enough to 
   for (const width of [320, 390]) {
     await app.size(width, 700);
     // The whole keypad fits, down to the smallest iPhone, without scrolling.
-    for (const height of [568, 844]) { await app.size(width, height); assert.ok(await app.run(`document.getElementById('add').click(); await tick(); const b = top().querySelector('.dock-body'); const fits = b.scrollHeight <= b.clientHeight && top().querySelector('.amount').getBoundingClientRect().bottom <= top().querySelector('.dock').getBoundingClientRect().top; btn('Cancel').click(); await tick(); return fits`), `keypad at ${width} by ${height}`); }
+    for (const height of [568, 844]) { await app.size(width, height); assert.ok(await app.run(`document.getElementById('add').click(); await tick(); const at = (q) => top().querySelector(q).getBoundingClientRect(); const dock = at('.dock'); const fits = at('.key:last-child').bottom <= at('.save-bar').top + 1 && at('.save-bar').bottom <= innerHeight + 1 && at('.amount').bottom <= dock.top && at('.pay').bottom <= dock.top + 1 && (innerHeight < 600 || at('.details-button').bottom <= dock.top); btn('Cancel').click(); await tick(); return fits`), `keypad at ${width} by ${height}`); }
     await app.size(width, 700);
     for (const view of ['transactions', 'stats', 'accounts', 'miles', 'more']) {
       await app.go(view); await app.run(`window.scrollTo(0, 99999); await tick();`);
@@ -110,26 +110,25 @@ test('text has enough contrast in light and dark', { timeout: 60000 }, () => wit
     await app.colours(mode.split(' ')[0]); await app.run(`const { setLook } = await import('/js/theme.js'); setLook({ theme: '${mode.split(' ')[1] || ''}' });`);
     for (const view of ['transactions', 'stats', 'accounts', 'miles', 'more', 'finder', `card/${card}`, 'category/groceries']) { await app.go(view); assert.deepEqual(await app.run(weak), [], `${view} in ${mode}`); }
     await app.run(`document.getElementById('add').click(); await tick(); set(top().querySelector('.amount'), '5');`); assert.deepEqual(await app.run(weak), [], `keypad in ${mode}`);
-    await app.run(`btn('Next').click(); await tick();`); assert.deepEqual(await app.run(weak), [], `categories in ${mode}`);
-    await app.run(`pick('Account'); await tick();`); assert.deepEqual(await app.run(weak), [], `cards in ${mode}`);
+    await app.run(`choose('Dining'); top().querySelector('.details-button').click(); await tick();`); assert.deepEqual(await app.run(weak), [], `details in ${mode}`);
     await app.run(`btn('Cancel').click(); await tick();`);
   }
 }));
 
 test('a category can be added while adding an entry, without losing it', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app);
-  await app.run(`document.getElementById('add').click(); await tick(); for (const k of ['9', '.', '5']) btn(k).click(); btn('Next').click(); await tick(); btn('New Category').click(); await tick();
+  await app.run(`document.getElementById('add').click(); await tick(); for (const k of ['9', '.', '5']) btn(k).click(); btn('New Category').click(); await tick();
     const box = top().querySelector('[name=icon]').closest('[role=radiogroup]').getBoundingClientRect(); const spots = [...top().querySelectorAll('[name=icon]')].map((x) => x.getBoundingClientRect());
     if (box.width < 300 || spots.some((r) => r.width < 44 || r.height < 44 || r.bottom > box.bottom + 1) || new Set(spots.map((r) => Math.round(r.left) + ',' + Math.round(r.top))).size !== spots.length) throw Error('icon choices overlap');
     set('Name', 'Pet food'); if (ctl('Counts for Miles').value !== 'dining') throw Error('guess: ' + ctl('Counts for Miles').value);
     set('Counts for Miles', 'shopping'); top().querySelector('[name=icon][value=pet]').click(); top().querySelector('[name=tone][value=teal]').click(); btn('Save').click(); await tick();`);
-  assert.deepEqual(await app.run(`return [top().querySelector('.amount').value, top().querySelector('[data-panel=category] .name').textContent, top().querySelector('[data-panel=category] .tile').classList.contains('tone-teal'), top().querySelector('[data-panel=account]').getAttribute('aria-expanded')]`), ['9.5', 'Pet food', true, 'true']);
+  assert.deepEqual(await app.run(`return [top().querySelector('.amount').value, top().querySelector('.cat-key[aria-pressed=true]').textContent, !!top().querySelector('.cat-key[aria-pressed=true] .tone-teal')]`), ['9.5', 'Pet food', true]);
   await app.run(`btn('Save').click(); await tick();`);
   assert.match(await app.go('transactions'), /Pet food\s+UOB Preferred Visa\s+S\$9\.50/);
   await app.reload();
   assert.deepEqual(await app.run(`const c = JSON.parse(localStorage['mmt.data']).categories.find((x) => x.name === 'Pet food'); return [c.icon, c.tone, c.milesType]`), ['pet', 'teal', 'shopping']);
   // It shows in Stats with the same colour.
-  await app.go('stats'); assert.ok(await app.run(`return !!document.querySelector('.pie .tone-teal') && !!document.querySelector('.breakdown .badge.tone-teal')`));
+  await app.go('stats'); assert.ok(await app.run(`return !!document.querySelector('.pie .tone-teal') && !!document.querySelector('.breakdown .tile.tone-teal')`));
   assert.deepEqual(app.errors, []);
 }));
 
@@ -142,7 +141,7 @@ test('a card shows only what’s late as overdue, and the budget row opens budge
     return money(model().cards.find((c) => c.id === citi).statements.filter((s) => s.status === 'overdue').reduce((n, s) => n + s.remainingCents, 0));`);
   const page = await app.go('accounts');
   assert.ok(page.includes(`${late} overdue`), `${late}: ${page}`);
-  await app.go('transactions'); await app.run(`[...document.querySelectorAll('.status a')].find((x) => x.textContent.startsWith('Budget')).click(); await tick();`);
+  await app.go('transactions'); await app.run(`document.querySelector('.budget-left').click(); await tick();`);
   assert.equal(await app.run(`return btn('Budget').getAttribute('aria-pressed')`), 'true');
   assert.deepEqual(app.errors, []);
 }));

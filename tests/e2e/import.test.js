@@ -48,7 +48,7 @@ test('a Money Manager Excel file imports as history, can be undone, and leaves b
   await app.size(390, 844);
   await app.run(`btn('Import 4 Entries').click(); await tick(); await tick();`);
   assert.equal(await totals(app), before);
-  assert.match(await app.run('return text()'), /Hawker & kopi\s+Chicken <rice>\s+UOB Preferred Visa\s+S\$6\.40/);
+  assert.match(await app.run('return text()'), /Chicken <rice>\s+Hawker & kopi, UOB Preferred Visa\s+S\$6\.40/);
   // Opening one says what it is, and saving keeps it that way.
   await app.run(`[...document.querySelectorAll('.entry')].find((x) => x.textContent.includes('Chicken')).click(); await tick(); if (!top().textContent.includes('Imported history')) throw Error('no note'); set('Merchant', 'Chicken'); btn('Save').click(); await tick();`);
   assert.equal(await app.run(`return JSON.parse(localStorage['mmt.data']).txns.find((t) => t.merchant === 'Chicken').history`), true);
@@ -69,7 +69,7 @@ test('CSV: asks about dates and columns, skips what’s already here, and export
   await app.run(`set('Date', '0'); await tick();`);
   assert.match(await app.run('return text()'), /03\/02\/2026, could be read two ways/);
   await app.run(`document.querySelector('[name=order][value=dmy]').click(); await tick(); btn('Import 2 Entries').click(); await tick(); await tick();`);
-  assert.match(await app.run('return text()'), /Feb 2026[\s\S]*Cake[\s\S]*Tea/);
+  assert.match(await app.run('return text()'), /February 2026[\s\S]*Cake[\s\S]*Tea/);
   await app.go('import');
   await choose(app, 'a.csv', 'Date,Account,Category,Amount,Income/Expense,Note\n2026-02-03,Cash,Dining,5,Exp.,Tea\n2026-02-04,Cash,Dining,7,Exp.,Renamed cake');
   const page = await app.run('return text()');
@@ -106,12 +106,12 @@ test('accounts in a file are added as new, with credit and debit cards set up on
   assert.match(await app.go('accounts'), /Total\s+S\$988\.00[^]*DBS Multiplier\s+S\$988\.00/);
   const open = (name) => app.run(`location.hash = 'accounts'; await tick(); [...document.querySelectorAll('a.item')].find((x) => x.textContent.startsWith('${name}')).click(); await tick(); return text()`);
   await app.run(`const { period } = await import('/js/views/shared.js'); period.month = null;`);
-  assert.match(await open('DBS Multiplier'), /No Category\s+Roti\s+DBS Debit Card\s+−S\$12\.00/); assert.match(await open('DBS Debit Card'), /Spends from DBS Multiplier/);
+  assert.match(await open('DBS Multiplier'), /Roti\s+No Category, DBS Debit Card\s+−S\$12\.00/); assert.match(await open('DBS Debit Card'), /Spends from DBS Multiplier/);
   // An account added as the wrong type becomes a card, and its entries come with it.
   await open('UOB Visa Signature');
   await app.run(`btn('Edit').click(); await tick(); btn('Change to Credit Card').click(); await tick(); set('Statement Day', '5'); btn('Save').click(); await tick(); await tick();`);
   await app.run(`const { period } = await import('/js/views/shared.js'); period.month = '2026-12';`); await app.go('accounts');
-  assert.match(await open('UOB Visa Signature'), /To Pay[^]*Satay/);
+  assert.match(await open('UOB Visa Signature'), /Total Owed[^]*Satay/);
   assert.equal(await app.run(`return JSON.parse(localStorage['mmt.data']).txns.length`), 5);
   assert.deepEqual(app.errors, []);
 }));

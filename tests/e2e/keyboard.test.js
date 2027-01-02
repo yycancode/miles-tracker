@@ -12,24 +12,23 @@ test('messages are visible, and everything works with a keyboard', { timeout: 60
   const seen = await app.run(`btn('Add Card').click(); const d = top(); d.scrollTop = 9999; await tick(); btn('Save').click(); await tick(); await new Promise((r) => requestAnimationFrame(r)); const e = d.querySelector('.error').getBoundingClientRect(); const head = d.querySelector('header').getBoundingClientRect(); btn('Cancel').click(); return [e.height > 0, e.top >= head.bottom - 1, e.bottom <= innerHeight];`);
   assert.deepEqual(seen, [true, true, true]);
 
-  // Enter in the amount moves to the next step instead of saving.
-  await app.run(`document.getElementById('add').click(); await tick(); set(top().querySelector('.amount'), '9'); top().querySelector('.amount').focus();`);
+  // Enter in the amount works out a sum and moves to the categories, instead of saving.
+  await app.run(`document.getElementById('add').click(); await tick(); set(top().querySelector('.amount'), '9+1'); top().querySelector('.amount').focus();`);
   await app.key('Enter');
-  assert.deepEqual(await app.run(`return [!!document.querySelector('dialog[open]'), top().querySelector('[data-panel=category]').getAttribute('aria-expanded')]`), [true, 'true']);
+  assert.deepEqual(await app.run(`return [!!document.querySelector('dialog[open]'), top().querySelector('.amount').value, document.activeElement.className]`), [true, '10.00', 'cat-key']);
   await app.run(`btn('Cancel').click(); await tick();`);
 
-  // Opening a row moves focus to its choices. Arrows browse, and Enter chooses without saving the entry.
+  // Enter on a card or category chooses it without saving the entry, and focus stays on it.
   await addExpense(app, '20', { merchant: 'Keyboard shop' });
   await app.go('transactions');
-  await app.run(`[...document.querySelectorAll('button.item')].find((x) => x.textContent.includes('Keyboard shop')).click(); await tick(); top().querySelector('[data-panel=account]').focus();`);
+  await app.run(`[...document.querySelectorAll('button.item')].find((x) => x.textContent.includes('Keyboard shop')).click(); await tick(); [...top().querySelectorAll('.pay')].find((x) => x.getAttribute('aria-label').startsWith('Citi')).focus();`);
   await app.key('Enter');
-  assert.match(await focused(app), /UOB Preferred/);
-  const first = await focused(app); await app.key('ArrowDown'); const second = await focused(app); await app.key('ArrowDown'); const third = await focused(app);
-  assert.equal(new Set([first, second, third]).size, 3);
-  await app.key('Enter');
-  assert.deepEqual(await app.run(`const row = top().querySelector('[data-panel=account]'); return [document.activeElement === row, row.getAttribute('aria-expanded'), ${JSON.stringify(third)}.includes(row.querySelector('.name').textContent)]`), [true, 'false', true]);
-  await app.run(`top().querySelector('[data-panel=category]').focus()`); await app.key('Enter');
-  assert.equal(await app.run(`return document.activeElement.getAttribute('aria-pressed')`), 'true');
+  assert.match(await focused(app), /^Citi Rewards Mastercard, Est\./);
+  await app.run(`top().querySelectorAll('.cat-key')[2].focus()`); await app.key('Enter');
+  assert.deepEqual(await app.run(`const a = document.activeElement; return [a === top().querySelectorAll('.cat-key')[2], a.getAttribute('aria-pressed'), top().querySelector('.pay[aria-pressed=true]').getAttribute('aria-label').startsWith('Citi')]`), [true, 'true', true]);
+  // Choosing how you paid keeps focus there too.
+  await app.run(`top().querySelector('.details-button').click(); top().querySelector('[name=method]:checked').focus();`); await app.key('ArrowDown');
+  assert.equal(await app.run(`return document.activeElement === top().querySelector('[name=method]:checked')`), true);
   await app.run(`btn('Cancel').click(); await tick();`);
 
   // Focus returns to the button that opened a form, or the page title if that button is gone.

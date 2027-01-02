@@ -25,7 +25,7 @@ test('editing around deleted accounts, repeats, loans and other tabs keeps amoun
   assert.match((await split({ amount: '10', split: `{ mode: 'exact', people: [{ id: 'ben', cents: 1500 }] }` }))[1], /Friends’ shares/);
 
   assert.equal(await it(`store.remove('accounts', 'ben'); openTxn(null, { type: 'expense', amountCents: 10000, accountId: 'bank', category: 'dining', split: { mode: 'equal', mine: 1, people: [{ id: 'ben', cents: 5000, weight: 1 }] } }); await save(); return last().split ?? null;`), null);
-  assert.equal(await it(`store.put('txns', entry({ split: { mode: 'equal', mine: 1, people: [{ id: 'ben', cents: 500, weight: 1 }] } })); store.remove('accounts', 'ben'); openTxn(last()); pick('Split With'); await tick(); btn('Done').click(); await tick(); await save(); return last().split.people[0].cents;`), 500);
+  assert.equal(await it(`store.put('txns', entry({ split: { mode: 'equal', mine: 1, people: [{ id: 'ben', cents: 500, weight: 1 }] } })); store.remove('accounts', 'ben'); openTxn(last()); top().querySelector('.split-button').click(); await tick(); btn('Done').click(); await tick(); await save(); return last().split.people[0].cents;`), 500);
 
   const account = `const { openAccount } = await import('/js/views/accounts.js');`;
   assert.deepEqual(await it(`${account} store.put('txns', entry({ amountCents: 50000 })); openAccount(model().accounts.find((a) => a.id === 'bank')); set('Type', 'loan'); await save(); return [balance('bank'), store.state.txns.length];`), [-50000, 1]);

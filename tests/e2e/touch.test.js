@@ -70,12 +70,13 @@ test('Assets, Liabilities and Total, in red below zero whatever colours are chos
   await addAccountsAndCards(app); await addExpense(app, '88');
   const top3 = () => app.run(`return [...document.querySelectorAll('.totals > div')].map((x) => [x.children[0].textContent, x.children[1].textContent, x.children[1].classList.contains('warn')])`);
   await app.go('accounts'); assert.deepEqual(await top3(), [['Assets', 'S$5,100.50', false], ['Liabilities', 'S$88.00', false], ['Total', 'S$5,012.50', false]]);
+  assert.deepEqual(await app.run(`return [...document.querySelectorAll('.totals dd')].slice(0, 2).map((x) => getComputedStyle(x).color)`), ['rgb(10, 98, 185)', 'rgb(185, 28, 28)'], 'assets in blue, liabilities in red');
   await addExpense(app, '6000', { payWith: 'Cash' }); await app.go('accounts');
   assert.deepEqual(await top3(), [['Assets', '−S$899.50', true], ['Liabilities', 'S$88.00', false], ['Total', '−S$987.50', true]]);
   for (const money of ['', 'green-red', 'red-blue', 'green-plain']) assert.equal(await app.run(`const { setLook } = await import('/js/theme.js'); setLook({ money: '${money}' }); return getComputedStyle(document.querySelector('.totals dd')).color`), 'rgb(185, 28, 28)', money);
   await app.go('transactions');
   for (const tab of ['Daily', 'Weekly', 'Monthly']) assert.deepEqual(await app.run(`btn('${tab}').click(); await tick(); document.querySelectorAll('details').forEach((d) => { d.open = true; });
     return [...document.querySelectorAll('main .num:not(.date)')].flatMap((x) => x.children.length ? [...x.children] : [x]).map((x) => x.textContent).filter((x) => /\\d\\.\\d\\d$/.test(x) && !x.includes('S$'))`), [], tab);
-  assert.match(await app.run(`btn('Daily').click(); await tick(); return text()`), /Shop\s+Cash\s+S\$6,000\.00/);
+  assert.match(await app.run(`btn('Daily').click(); await tick(); return text()`), /Shop\s+Other, Cash\s+S\$6,000\.00/);
   assert.deepEqual(app.errors, []);
 }));

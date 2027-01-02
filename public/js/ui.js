@@ -68,8 +68,8 @@ export const setTextSize = (size) => { if (size && SIZES.some(([k]) => k === siz
 
 /** A category or account icon in its colour. The text beside it says what it is. */
 export const tile = ([name, tone], cls = '') => h('span', { class: `tile tone-${tone} ${cls}`, 'aria-hidden': 'true' }, icon(name));
-/** A card drawn in its own colour, for cards without a picture. The large one carries the card's name. */
-const drawnCard = (preset, cls) => h('span', { class: `art drawn ${cls}`, vars: { '--card': preset.color }, 'aria-hidden': 'true' }, cls === 'big' && h('span', {}, preset.name));
+/** A card drawn in its own colour, for cards without a picture. Where there's room it carries the card's name. */
+const drawnCard = (preset, cls) => h('span', { class: `art drawn ${cls}`, vars: { '--card': preset.color }, 'aria-hidden': 'true' }, ['big', 'strip'].includes(cls) && h('span', {}, preset.name));
 /** The bank's picture of a card, from public/cards/. Deleting a picture there is safe, as the drawn one takes its place. */
 export const cardArt = (preset, cls = 'thumb') => (preset.picture
   ? h('img', { class: `art ${cls}`, src: `/cards/${preset.picture}`, alt: '', width: 344, height: 217, onerror: (e) => e.target.replaceWith(drawnCard(preset, cls)) }) : drawnCard(preset, cls));
@@ -77,7 +77,7 @@ export const cardArt = (preset, cls = 'thumb') => (preset.picture
 export const button = (text, onclick, cls = '') => h('button', { type: 'button', class: `btn ${cls}`, onclick }, text);
 export const iconButton = (name, label, onclick, props = {}) => h('button', { type: 'button', class: 'icon-btn', 'aria-label': label, onclick, ...props }, icon(name));
 /** A row of tabs. Keys let the page put keyboard focus back after it redraws. */
-export const tabs = (label, options, value, onpick) => h('div', { class: 'tabs', role: 'group', 'aria-label': label }, options.map(([v, text, figure]) => h('button', { type: 'button', 'aria-pressed': String(v === value), 'data-key': `${label}-${v}`, onclick: () => onpick(v) }, figure == null ? text : [h('span', {}, text), h('small', { class: 'num' }, figure)])));
+export const tabs = (label, options, value, onpick) => h('div', { class: 'tabs', role: 'group', 'aria-label': label }, options.map(([v, text]) => h('button', { type: 'button', 'aria-pressed': String(v === value), 'data-key': `${label}-${v}`, onclick: () => onpick(v) }, text)));
 export const section = (title, action, ...kids) => h('section', {}, h('div', { class: 'section-head' }, h('h2', {}, title), action), ...kids);
 export const empty = (text, action) => h('div', { class: 'empty' }, h('p', {}, text), action);
 

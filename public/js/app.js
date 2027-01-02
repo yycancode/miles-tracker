@@ -1,4 +1,4 @@
-import { h, icon, iconButton, toast, setTextSize, usingKeys } from './ui.js';
+import { h, icon, toast, setTextSize, usingKeys } from './ui.js';
 import { store, addDueEntries } from './model.js';
 import { setLook } from './theme.js';
 import { today } from './domain/dates.js';
@@ -44,9 +44,12 @@ function render() {
   const key = document.activeElement?.dataset?.key;
   document.title = `${name} · Miles & Money`;
   top.title.textContent = name;
-  // Where the month is the heading, the screen's own name is still there for screen readers.
-  top.title.classList.toggle('sr', !!view.month); top.month.replaceChildren(...(view.month ? [view.month] : [])); top.tabs.replaceChildren(...(view.tabs ? [view.tabs] : []));
-  top.back.replaceChildren(...(view.back ? [iconButton('left', `Back to ${TABS[view.back]?.[0] || 'card'}`, () => goBack(view.back))] : view.left || []));
+  // Where the month or the page itself is the heading, the screen's own name is still there for screen readers.
+  top.title.classList.toggle('sr', !!view.month || !!view.headed);
+  // A screen you can go back from has its name on a line of its own, under the way back.
+  const bar = top.back.parentElement; if (!!view.back !== (top.title.parentElement !== bar)) { if (view.back) bar.after(top.title); else top.back.after(top.title); }
+  top.month.replaceChildren(...(view.month ? [view.month] : [])); top.tabs.replaceChildren(...(view.tabs ? [view.tabs] : []));
+  top.back.replaceChildren(...(view.back ? [h('button', { type: 'button', class: 'btn quiet back', 'aria-label': `Back to ${TABS[view.back]?.[0] || 'Card'}`, onclick: () => goBack(view.back) }, icon('left'), TABS[view.back]?.[0] || 'Card')] : []));
   top.actions.replaceChildren(...(view.actions || []));
   for (const a of nav.children) { if (a.dataset.id === (view.tab || view.back || id)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   main.replaceChildren(...[view.body].flat(Infinity).filter(Boolean));

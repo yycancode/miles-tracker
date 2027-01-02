@@ -17,10 +17,10 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 - `public/js/places.js`: miles finder content, with sources and end dates for promotions.
 - `public/js/domain/csv.js`, `domain/import.js`, `xlsx.js`: reading Money Manager, CSV and Excel files, matching names, and writing CSV. Excel files use the browser's own unzip and XML reader.
 - `public/js/icons.js`: icons and category colours. Many shapes come from Lucide, so keep its licence notice.
-- `public/js/theme.js`, `domain/colour.js`, `early.js`: the Colours setting. `colour.js` works out a full set from one colour and keeps text readable; a person's own colour is used exactly, and the text on it turns white or black. `early.js` runs before the page is drawn, so it stays a plain script in the head.
+- `public/js/theme.js`, `domain/colour.js`, `early.js`: the Colours setting. `colour.js` makes a ready-made colour lighter for dark pages; a person's own colour is used exactly, and the text on it turns white or black. `early.js` runs before the page is drawn, so it stays a plain script in the head.
 - `public/js/store.js`, `backup.js`: saving, validation, export and merge.
 - `public/js/model.js`: works out everything the screens show.
-- `public/js/ui.js`, `views/`: shared controls and one file per screen. A screen returns its content, or `{ title, back, left, month, tabs, actions, body }` to fill the header too. `app.js` puts them in place.
+- `public/js/ui.js`, `views/`: shared controls and one file per screen. A screen returns its content, or `{ title, back, month, tabs, actions, headed, body }` to fill the header too. `app.js` puts them in place.
 - `public/cards/`: bank card pictures, named in each preset's `picture`. They're the banks' artwork, with sample names and numbers covered. Without one, or if it fails to load, `cardArt` draws the card, so any picture can be removed.
 
 ## Data rules
@@ -46,10 +46,14 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 Banks change terms often. Before editing a preset, check a current source, add its link, update `LAST_CHECKED`, and add a worked example to `tests/miles.test.js`. Say when a source doesn't state something; don't guess. The same goes for `places.js`: update each place's `checked` date, and use no referral links. Presets are copied into a card when it's added, so edits don't reach existing cards.
 
 ## Interface
-- The layout follows Money Manager: navy header, flat full-width rows, thin lines and grey bands. Corners are 0 for lists, 3 to 4px for tags, 6px for buttons and fields, and 12px for sheets.
+- Version 3 has its own look: a plain page, with no coloured header, boxes, row lines or grey bands. Three rules run it. Anything with a fill can be tapped. The main colour is only ever a fill, for what's chosen and the main action, and never for text. Space separates things, and amounts share one right edge.
+- The usual colour is graphite, with income and assets in blue, and expenses and liabilities in red. Single expenses in a list stay in plain ink.
+- Corners are 10px for controls, 16px for sheets and the +. Text is 34px for a lead figure, 24px for titles, 18px for headings, 16px for text and 14px for details, all in `rem`.
 - People can choose the colours, and light or dark. Every colour is a variable set in the first part of `styles.css`, with the same list in `domain/colour.js`. Don't write colours anywhere else or use `prefers-color-scheme` in the styles; use `[data-mode=dark]`. `--in` and `--out` are only for money in and out.
 - A new colour that carries text needs a line in `tests/colour.test.js`, which checks contrast for every theme and 216 picked colours.
-- Text on the header uses `--head-ink` and text on buttons uses `--on-accent`, never plain white, because people can pick pale colours.
+- Text on a button or a chosen item uses `--on-accent`, never plain white, because people can pick pale colours.
+- A tab's name or month sits in the bar with its actions. A screen you can go back from has a labelled way back there, and its title underneath. `headed: true` means the screen shows its own name, as card pages do.
+- Add Entry is one page. Cards are ordered by what they'd earn, from the cards' real rules, and that order never changes while typing. The date button opens the details in place of the keypad.
 - Buttons and choices have a soft fill and no outline. The focus ring shows only while a keyboard is used (`[data-keys]`).
 - Never focus a dropdown from code unless `usingKeys()` is true. iPhones open it again.
 - Each history step remembers the screen before it (`app.js`). Slides play only for taps, because iPhones animate their own back swipe.

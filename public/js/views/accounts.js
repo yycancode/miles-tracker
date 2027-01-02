@@ -1,14 +1,17 @@
-import { h, icon, cardArt, sheet, field, input, moneyInput, select, button, empty, ask, attempt, toast, section } from '../ui.js';
+import { h, icon, sheet, field, input, moneyInput, select, button, empty, ask, attempt, toast, section } from '../ui.js';
 import { model, store, newId } from '../model.js';
-import { ACCOUNT_KINDS, presetById } from '../presets.js';
+import { ACCOUNT_KINDS } from '../presets.js';
 import { money, parseCents, centsInput } from '../domain/money.js';
 import { monthOf } from '../domain/dates.js';
-import { billsToPay, effect, moved } from '../domain/ledger.js';
+import { effect, moved } from '../domain/ledger.js';
 import { openTxn } from './txn-form.js';
 import { openCard, cardPage } from './cards.js';
 import { personPage, personRow, openPerson } from './people.js';
-import { billRow } from './bills.js';
-import { period, monthNav, swipe, totals, dayGroups } from './shared.js';
+import { day, unpaid } from './bills.js';
+import { period, monthNav, swipe, totals, dayGroups, face } from './shared.js';
+
+/** Kinds of account that are listed together. */
+const GROUPS = [['Bank and Cash', ['bank', 'savings', 'cash', 'ewallet', 'other']], ['Investments and CPF', ['investment', 'cpf']], ['Loans', ['loan']]];
 
 export function accounts() {
   const m = model();
@@ -16,25 +19,22 @@ export function accounts() {
   const owedToMe = m.people.reduce((n, p) => n + Math.max(0, p.balance), 0); const iOwe = m.people.reduce((n, p) => n + Math.max(0, -p.balance), 0);
   const assets = m.accounts.filter((a) => a.kind !== 'loan').reduce((n, a) => n + a.balance, owedToMe);
   const debts = m.accounts.filter((a) => a.kind === 'loan').reduce((n, a) => n - a.balance, 0) + m.cards.reduce((n, c) => n + c.owed, iOwe);
-  const bills = billsToPay(m.cards);
-  const link = (x, picture, detail, cents, tone = '') => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(x.id)}` }, picture, h('span', { class: 'grow' }, x.name, detail), cents != null && h('span', { class: `num ${tone}` }, money(cents)), icon('right')));
-  const groups = ACCOUNT_KINDS.map(([kind, name]) => ({ kind, name, list: m.accounts.filter((a) => a.kind === kind) })).filter((g) => g.list.length);
-  const group = (name, cents, rows) => section(name, h('span', { class: 'num' }, money(cents)), h('ul', { class: 'list' }, rows));
-  /** What's late on a card, in red, or else what its closed statements still need. */
+  const link = (x, size, detail, cents) => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(x.id)}` }, face(x.id, m, size), h('span', { class: 'grow' }, h('strong', {}, x.name), detail), cents != null && h('span', { class: `num ${cents < 0 ? 'warn' : ''}` }, money(cents))));
+  const group = (name, side, rows) => section(name, side != null && h('span', { class: 'num' }, side), h('ul', { class: 'list' }, rows));
+  /** What's late on a card, in red, or else its next bill. */
   const due = (c) => {
-    const left = (ok) => c.statements.filter((s) => !s.open && ok(s)).reduce((n, s) => n + s.remainingCents, 0);
-    const late = left((s) => s.status === 'overdue'); const n = late || left(() => true);
-    return n > 0 && h('small', { class: late ? 'warn' : '' }, `${money(n)} ${late ? 'overdue' : 'to pay'}`);
+    const bills = unpaid(c); const late = bills.filter((s) => s.status === 'overdue').reduce((n, s) => n + s.remainingCents, 0);
+    return late ? h('small', { class: 'warn' }, `${money(late)} overdue`) : bills.length > 0 && h('small', {}, `${money(bills[0].remainingCents)} due ${day(bills[0].dueDate)}`);
   };
-  return [totals([['Assets', assets, assets < 0 ? 'warn' : 'in'], ['Liabilities', debts, 'out'], ['Total', assets - debts, assets < debts ? 'warn' : '']]),
-    bills.ready.length > 0 && section('Ready to Pay', null, h('ul', { class: 'list' }, bills.ready.map((b) => billRow(b, m.today)))),
-    groups.map((g) => group(g.name, g.list.reduce((n, a) => n + a.balance, 0), g.list.map((a) => link(a, null, null, a.balance, a.balance < 0 ? 'out' : '')))),
-    m.cards.length > 0 && group('Credit Cards, Total Owed', m.cards.reduce((n, c) => n + c.owed, 0), m.cards.map((c) => link(c, cardArt(presetById(c.presetId)), due(c), c.owed, c.owed > 0 ? 'out' : ''))),
-    m.debits.length > 0 && section('Debit Cards', null, h('ul', { class: 'list' }, m.debits.map((d) => link(d, null, h('small', { class: d.bankId ? '' : 'warn' }, d.bankId ? `From ${m.name(d.bankId)}` : 'Link a bank account to use it'))))),
-    m.people.length > 0 && group('Owed to Me', owedToMe, m.people.map(personRow)),
-    bills.upcoming.length > 0 && section('Coming Up', null, h('ul', { class: 'list' }, bills.upcoming.map((b) => billRow(b, m.today)))),
-    m.closed.length > 0 && h('details', { class: 'band' }, h('summary', {}, `Closed Accounts (${m.closed.length})`), h('ul', { class: 'list' }, m.closed.map((a) => link(a)))),
-    h('div', { class: 'toolbar' }, m.accounts.length > 0 && button('Transfer', () => openTxn(null, { type: 'transfer' })), button('Add Account', () => openAccount()), button('Add Card', () => openCard()), button('Add Friend', () => openPerson()))];
+  const kinds = GROUPS.map(([name, list]) => [name, list.flatMap((k) => m.accounts.filter((a) => a.kind === k))]).filter(([, list]) => list.length);
+  return { title: 'Accounts', actions: m.accounts.length > 0 ? [button([icon('transfer'), 'Transfer'], () => openTxn(null, { type: 'transfer' }), 'quiet')] : [], body: h('div', { class: 'ledger beside' },
+    h('div', { class: 'summary' }, totals([['Assets', assets, assets < 0 ? 'warn' : 'in'], ['Liabilities', debts, 'out'], ['Total', assets - debts, assets < debts ? 'warn' : '']], 'sum-up')),
+    m.cards.length > 0 && group('Credit Cards', 'Owed', m.cards.map((c) => link(c, 'mid', due(c), c.owed))),
+    kinds.map(([name, list]) => group(name, money(list.reduce((n, a) => n + a.balance, 0)), list.map((a) => link(a, '', null, a.balance)))),
+    m.debits.length > 0 && group('Debit Cards', null, m.debits.map((d) => link(d, '', h('small', { class: d.bankId ? '' : 'warn' }, d.bankId ? `From ${m.name(d.bankId)}` : 'Link a bank account to use it')))),
+    m.people.length > 0 && group('Friends', null, m.people.map(personRow)),
+    m.closed.length > 0 && h('details', { class: 'band section' }, h('summary', {}, `Closed Accounts (${m.closed.length})`), h('ul', { class: 'list' }, m.closed.map((a) => link(a, '')))),
+    h('div', { class: 'toolbar' }, button('Add Account', () => openAccount()), button('Add Card', () => openCard()), button('Add Friend', () => openPerson()))) };
 }
 
 /** One account: its balance, and how each entry this month changed it. */
@@ -50,9 +50,9 @@ export function account(redraw, id) {
   const up = changes.filter((n) => n > 0).reduce((a, b) => a + b, 0); const down = -changes.filter((n) => n < 0).reduce((a, b) => a + b, 0);
   return { title: acc.name, back: 'accounts', actions: [button('Edit', () => openAccount(acc), 'quiet')], body: [
     isDebit ? h('p', { class: acc.bankId ? 'muted' : 'warn' }, acc.bankId ? ['Spends from ', h('a', { href: `#account/${encodeURIComponent(acc.bankId)}` }, m.name(acc.bankId)), '.'] : 'Tap Edit to link a bank account before spending with this card.')
-      : acc.closed ? h('p', { class: 'muted' }, 'Closed. It isn’t counted in your totals.') : h('div', { class: 'net' }, h('p', { class: 'muted' }, acc.kind === 'loan' ? 'Owed' : 'Balance'), h('p', { class: 'figure num' }, money(acc.kind === 'loan' ? -acc.balance : acc.balance))),
-    swipe(h('div', { class: 'ledger' }, monthNav(redraw), totals(isDebit ? [['Refunds', up, 'in'], ['Purchases', down, 'out']] : [['Money In', up, 'in'], ['Money Out', down, 'out'], ['Change', up - down]]),
-      list.length ? dayGroups(list, m, { forId: id }) : h('p', { class: 'muted' }, 'Nothing recorded this month.')), redraw)] };
+      : acc.closed ? h('p', { class: 'muted' }, 'Closed. It isn’t counted in your totals.') : h('div', { class: 'lead' }, h('p', { class: 'muted' }, acc.kind === 'loan' ? 'Owed' : 'Balance'), h('p', { class: 'figure num' }, money(acc.kind === 'loan' ? -acc.balance : acc.balance))),
+    swipe(h('div', { class: 'ledger section' }, monthNav(redraw), totals(isDebit ? [['Refunds', up, 'in'], ['Purchases', down, 'out']] : [['Money In', up, 'in'], ['Money Out', down, 'out'], ['Change', up - down]]),
+      list.length ? dayGroups(list, m, { forId: id }) : h('p', { class: 'muted section' }, 'Nothing recorded this month.')), redraw)] };
 }
 
 /** Adds or edits an account. A debit card has a bank account in place of a balance. */
