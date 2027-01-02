@@ -1,4 +1,4 @@
-import { h, icon, toast, setTextSize, usingKeys } from './ui.js';
+import { h, icon, toast, setTextSize, usingKeys, openDialog, dismiss } from './ui.js';
 import { store, addDueEntries } from './model.js';
 import { setLook } from './theme.js';
 import { today, showDayMonth, showDayNumbers } from './domain/dates.js';
@@ -74,14 +74,20 @@ function goBack(to) {
 // Opening a screen slides it in, going back slides it out, and changing tab is instant. Going back returns to where you were.
 const places = new Map(); let here = location.hash; const depth = () => { const { id } = route(); return id === 'statements' ? 2 : Object.hasOwn(PAGES, id) ? 1 : 0; }; let level = depth();
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-if (!history.state?.seen) history.replaceState({ seen: true }, '');
+// Steps are numbered, to tell how far back or forward someone went.
+let step = history.state?.step ?? 0; let returning = false;
+if (history.state?.step == null) history.replaceState({ ...history.state, seen: true, step }, '');
 let lastY = 0;
 window.addEventListener('scroll', () => { lastY = window.scrollY; }, { passive: true });
 window.addEventListener('hashchange', () => {
+  if (returning) { returning = false; return; }
+  // Going back with a form open closes the form, and stays on the screen it was opened from.
+  const went = (history.state?.step ?? step) - step; const form = went && !tappedBack && openDialog();
+  if (form) { returning = true; history.go(-went); dismiss(form); return; }
   // A step without a note is new. Otherwise the phone or browser went back or forward, and an iPhone has already slid the page itself.
   const swiped = !!history.state?.seen && !tappedBack; tappedBack = false;
-  if (!history.state?.seen) history.replaceState({ seen: true, from: here }, '');
-  places.set(here, lastY); const was = level; level = depth(); here = location.hash;
+  if (!history.state?.seen) history.replaceState({ seen: true, from: here, step: step + 1 }, '');
+  step = history.state.step ?? step; places.set(here, lastY); const was = level; level = depth(); here = location.hash;
   const show = () => { render(); window.scrollTo(0, swiped || level < was ? places.get(here) || 0 : 0); };
   if (swiped || level === was || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { show(); return; }
   document.documentElement.dataset.move = level > was ? 'in' : 'out';

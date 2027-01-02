@@ -81,8 +81,18 @@ export const tabs = (label, options, value, onpick) => h('div', { class: 'tabs',
 export const section = (title, action, ...kids) => h('section', {}, h('div', { class: 'section-head' }, h('h2', {}, title), action), ...kids);
 export const empty = (text, action) => h('div', { class: 'empty' }, h('p', {}, text), action);
 
+/** Messages go inside whatever is on top, because nothing outside an open dialog can be tapped. */
+function place() {
+  const box = document.getElementById('toasts'); const host = openDialog() || document.body;
+  if (box.parentElement !== host) { host.append(box); if (box.children.length) box.showPopover?.(); }
+  return box;
+}
+export const openDialog = () => [...document.querySelectorAll('dialog[open]')].at(-1);
+/** Closes a dialog the way Escape does, so a form can ask first. */
+export function dismiss(dlg) { if (dlg.dispatchEvent(new Event('cancel', { cancelable: true }))) dlg.close(); }
+
 export function toast(text, action) {
-  const box = document.getElementById('toasts');
+  const box = place();
   box.querySelectorAll('.toast:not(.sticky)').forEach((x) => x.remove());
   const el = h('div', { class: action?.sticky ? 'toast sticky' : 'toast' }, h('span', {}, text), action && button(action.label, () => { el.remove(); action.run(); }));
   box.append(el);
@@ -119,7 +129,7 @@ document.addEventListener('pointerdown', () => { delete root.dataset.keys; }, tr
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Takes a closed dialog away once it has slid out. It can't be used meanwhile. */
-const clear = (dlg) => { dlg.inert = true; if (calm()) dlg.remove(); else setTimeout(() => dlg.remove(), 400); };
+const clear = (dlg) => { place(); dlg.inert = true; if (calm()) dlg.remove(); else setTimeout(() => dlg.remove(), 400); };
 
 /** Lets a sheet be pulled down by its header. Calls `leave` when it's let go far enough, or flicked. */
 function pullDown(dlg, handle, leave) {
@@ -137,16 +147,30 @@ function pullDown(dlg, handle, leave) {
   handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', () => { moved = 0; end(); });
 }
 
+/** Makes a row or grid of buttons one stop for the Tab key. Arrow keys move inside it. */
+export function oneStop(row) {
+  const all = [...row.children]; const first = all.find((x) => x.getAttribute('aria-pressed') === 'true') || all[0];
+  for (const x of all) x.tabIndex = x === first ? 0 : -1;
+  row.addEventListener('keydown', (e) => {
+    const across = all.filter((x) => x.offsetTop === all[0].offsetTop).length; const at = all.indexOf(document.activeElement);
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, ArrowDown: at + across, ArrowUp: at - across, Home: 0, End: all.length - 1 }[e.key];
+    if (at < 0 || to == null) return;
+    e.preventDefault(); if (!all[to]) return;
+    all[at].tabIndex = -1; all[to].tabIndex = 0; all[to].focus();
+  });
+  return row;
+}
+
 /** Opens a form sheet. onSave returns an error message to keep it open, or nothing to close. */
-export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, deleteLabel = 'Delete', end, footer, cls = '' }) {
+export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, deleteLabel = 'Delete', end, footer, cls = '', onClose, onFail }) {
   const error = h('p', { class: 'error', role: 'alert' });
   const dlg = h('dialog', { 'aria-label': title, class: `sheet ${cls}` });
-  const close = () => dlg.close();
+  const close = () => { onClose?.(); dlg.close(); };
   const refocus = returnFocus();
   const content = h('div', { class: 'sheet-body' }, error, body,
     onDelete && button(deleteLabel, async () => { if (await onDelete()) close(); }, 'danger wide'));
   // The error sits at the top of the form, so go there.
-  const fail = (text) => { error.textContent = text; dlg.scrollTop = 0; content.scrollTop = 0; };
+  const fail = (text) => { if (onFail?.(text)) return; error.textContent = text; dlg.scrollTop = 0; content.scrollTop = 0; };
   let typed = false;
   /** For gestures that are easy to make by accident. Cancel itself is a clear choice, so it doesn't ask. */
   const leave = async () => { if (!typed || !onSave || await ask('Discard your changes?', 'What you’ve entered here hasn’t been saved.', 'Discard')) close(); };
@@ -162,10 +186,12 @@ export function sheet({ title, body, saveLabel = 'Save', onSave, onDelete, delet
   dlg.append(form);
   pullDown(dlg, head, leave);
   dlg.addEventListener('cancel', (e) => { if (e.target === dlg && typed && onSave) { e.preventDefault(); leave(); } });
-  dlg.addEventListener('close', () => { clear(dlg); refocus(); });
+  dlg.addEventListener('close', () => { onClose?.(); clear(dlg); refocus(); });
+  // A message about the last thing you did would be in the way here.
+  document.querySelectorAll('.toast:not(.sticky)').forEach((x) => x.remove());
   document.body.append(dlg);
   dlg.showModal();
-  return { close, form, fail, touched: () => { typed = true; } };
+  return { close, form, fail, calm: () => { error.textContent = ''; }, touched: () => { typed = true; } };
 }
 
 export function ask(title, text, action, danger = true) {
