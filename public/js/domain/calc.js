@@ -2,6 +2,16 @@
 const norm = (s) => String(s).replace(/[\s,]/g, '').replace(/^S?\$/i, '').replace(/[×x]/gi, '*').replace(/÷/g, '/').replace(/−/g, '-');
 export const isSum = (text) => /[+*/]|.-/.test(norm(text));
 
+const OPS = '÷×−+';
+/** Adds one key to what's typed. A second decimal point is ignored, and a new + − × ÷ takes the last one's place. */
+export function pressKey(text, key) {
+  if (key === '.') return /\.\d*$/.test(text) ? text : text + key;
+  if (!OPS.includes(key)) return text + key;
+  return text && (OPS.includes(text.at(-1)) ? text.slice(0, -1) : text) + key;
+}
+/** Leaves off a + − × ÷ that nothing follows yet, so a sum counts for what's typed so far. */
+export const tidySum = (text) => text.trim().replace(/[÷×−+*/x-]$/i, '');
+
 export function calcCents(text) {
   const tokens = norm(text).match(/\d+\.?\d*|\.\d+|[+\-*/]|./g) || [];
   if (!tokens.length || tokens.length > 60) return null;

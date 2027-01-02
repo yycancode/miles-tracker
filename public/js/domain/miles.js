@@ -79,7 +79,7 @@ export function computeMiles(card, txns) {
     const basePts = round(to / 100 * baseRate) - round(from / 100 * baseRate);
 
     let bonusPts = 0;
-    let label = 'Base Rate';
+    let label = 'Base Rate'; let bonusLeft = 'all';
     const bonus = findBonus(rules, t, card.picks);
     if (bonus) {
       const [start, end] = counted(t, cents, `bonus-${bonus.capId || bonus.id}`, rules.bonusMonthly);
@@ -94,11 +94,12 @@ export function computeMiles(card, txns) {
         part = Math.min(before + eligible, cap.limitCents) - Math.min(before, cap.limitCents);
       }
       bonusPts = round(part / 100 * Math.max(0, bonus.rate - baseRate));
+      if (eligible && part !== eligible) bonusLeft = part ? 'some' : 'none';
       if (eligible && !part) label = 'Cap Used, Base Rate';
       else { const name = (bonus.slot != null && GROUPS[picksAt(card.picks, postDate(t))[bonus.slot]]?.[0]) || bonus.name; label = part === eligible ? name : `${name}, part over cap`; }
     }
     const points = basePts + bonusPts;
-    byTxn.set(t.id, { points, miles: toMiles(points, rules), label });
+    byTxn.set(t.id, { points, miles: toMiles(points, rules), label, ...(bonusLeft !== 'all' && { bonusLeft }) });
   }
 
   const usage = new Map();

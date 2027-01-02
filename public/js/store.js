@@ -5,6 +5,7 @@ const UNDO = 'mmt.undo';
 const META = 'mmt.meta';
 const DAMAGED = 'mmt.damaged';
 const OLD = 'mmt.before-upgrade';
+const DRAFT = 'mmt.draft';
 
 export function createStore(storage) {
   const listeners = new Set();
@@ -93,7 +94,7 @@ export function createStore(storage) {
       storage.removeItem(UNDO);
     },
     erase() {
-      for (const k of [UNDO, META, DAMAGED, OLD]) storage.removeItem(k);
+      for (const k of [UNDO, META, DAMAGED, OLD, DRAFT]) storage.removeItem(k);
       damaged = false; stuck = false;
       write(emptyState());
     },
@@ -101,6 +102,11 @@ export function createStore(storage) {
     setMeta(patch) {
       try { storage.setItem(META, JSON.stringify({ ...readMeta(), ...patch })); } catch { /* preferences only */ }
     },
+    /** An entry still being typed, so it isn't lost if the phone closes the app. It's never in a backup, and is forgotten after a day. */
+    get draft() {
+      try { const d = JSON.parse(storage.getItem(DRAFT)); return d && Date.now() - d.at < DAY ? d : null; } catch { return null; }
+    },
+    keepDraft(d) { try { if (d) storage.setItem(DRAFT, JSON.stringify({ ...d, at: Date.now() })); else storage.removeItem(DRAFT); } catch { /* nothing to do */ } },
     isOurs: (key) => key === null || key === KEY,
   };
 }

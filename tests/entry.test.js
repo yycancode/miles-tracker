@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcCents, isSum } from '../public/js/domain/calc.js';
+import { calcCents, isSum, pressKey, tidySum } from '../public/js/domain/calc.js';
 import { categoryBook, seedCategories } from '../public/js/domain/categories.js';
 import { dueEntries, nextRepeat, repeatDate } from '../public/js/domain/repeats.js';
 import { byCategory, flow, suggestMerchants } from '../public/js/domain/ledger.js';
@@ -12,6 +12,11 @@ test('calculator: order of operations, exact cents, rounding and bad input', () 
   for (const [text, want] of [['12.50', 1250], ['S$1,234.5', 123450], ['12.5+3×2', 1850], ['10÷3', 333], ['20÷3', 667], ['0.1+0.2', 30], ['100−30−20', 5000], ['.5', 50], ['5.', 500], ['1.005×1', 101], ['5-8', -300]]) assert.equal(calcCents(text), want, text);
   for (const bad of ['', '+', '5+', '5++3', '1÷0', 'abc', '1.2.3', '(1)', '1e5', '-5']) assert.equal(calcCents(bad), null, bad);
   assert.equal(isSum('12.50'), false); assert.equal(isSum('12-3'), true);
+});
+test('keypad: a second decimal point is ignored, and a sum still being typed counts so far', () => {
+  const type = (keys) => [...keys].reduce(pressKey, '');
+  for (const [keys, want] of [['5..5', '5.5'], ['1.2.3', '1.23'], ['1.5+2.5', '1.5+2.5'], ['+5', '5'], ['12+×3', '12×3'], ['3−−1', '3−1'], ['5.+2', '5.+2']]) assert.equal(type(keys), want, keys);
+  for (const [text, want] of [['12.5+', '12.5'], ['12.5+ ', '12.5'], ['9−', '9'], ['9-', '9'], ['9*', '9'], ['4+5', '4+5'], ['', '']]) assert.equal(tidySum(text), want, text);
 });
 test('categories: names, parents, miles type, hidden and unknown ids', () => {
   const b = categoryBook([...seedCategories(), { id: 'kopi', name: 'Kopi', kind: 'expense', parentId: 'dining', order: 1 }, { id: 'gym', name: 'Gym', kind: 'expense', milesType: 'health', order: 99, hidden: true }]);
