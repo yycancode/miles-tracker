@@ -96,7 +96,7 @@ test('fast entry: keypad sums, own categories, suggestions, favourites and repea
   await app.reload(); assert.equal(await made(), 3);
   assert.match(await app.go('repeats'), /Ya Kun[^]*Every Month, next on/);
   await app.go('transactions');
-  await app.run(`document.getElementById('add').click(); await tick(); top().querySelector('[aria-label=Favourites]').click(); await tick(); top().querySelector('button.item').click(); await tick(); if (top().querySelector('.amount').value !== '20.00') throw Error('Favourite amount'); btn('Cancel').click();`);
+  await app.run(`document.getElementById('add').click(); await tick(); btn('Favourites').click(); await tick(); top().querySelector('button.item').click(); await tick(); if (top().querySelector('.amount').value !== '20.00') throw Error('Favourite amount'); btn('Cancel').click();`);
   assert.deepEqual(app.errors, []);
 }));
 
@@ -197,7 +197,7 @@ test('the entry page points out a better card, and a missing card picture is dra
   assert.deepEqual(await app.run(`return [...top().querySelectorAll('.pay')].slice(0, 3).map((x) => x.getAttribute('aria-label'))`), ['UOB Preferred Visa, Est. 400 miles', 'UOB PRVI Miles, Est. 140 miles', 'Citi Rewards Mastercard, Est. 40 miles']);
   assert.equal(await app.run(`return top().querySelector('.tip').textContent`), 'Most miles: UOB Preferred Visa');
   await app.run(`top().querySelector('.tip').click(); await tick();`);
-  assert.deepEqual(await app.run(`return [top().querySelector('.pay[aria-pressed=true]').textContent, top().querySelector('.side').textContent, !!top().querySelector('.tip')]`), ['Est. 400 miles', 'UOB Preferred Visa', false]);
+  assert.deepEqual(await app.run(`return [top().querySelector('.pay[aria-pressed=true] .earns').textContent, top().querySelector('.side').textContent, !!top().querySelector('.tip')]`), ['Est. 400 miles', 'UOB Preferred Visa', false]);
   // Another way of paying puts another card first.
   assert.match(await app.run(`top().querySelector('[name=method][value=card]').click(); await tick(); return top().querySelector('.pay').getAttribute('aria-label')`), /^UOB PRVI Miles/);
   await app.run(`btn('Cancel').click(); await tick();`);
@@ -226,7 +226,7 @@ test('the entry page keeps its parts apart at every font size, and + is on every
 test('refunds never suggest another card, cash has no card payment type, and a deleted entry can be undone', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app);
   await addExpense(app, '100', { payWith: 'UOB PRVI', save: false });
-  assert.deepEqual(await app.run(`const at = () => [!!top().querySelector('.tip'), !!top().querySelector('.how')]; const a = at();
+  assert.deepEqual(await app.run(`const at = () => [!!top().querySelector('.tip'), !!top().querySelector('.method-button')]; const a = at();
     top().querySelector('[name=type][value=refund]').click(); const b = at(); top().querySelector('[name=type][value=expense]').click(); choose('Cash'); return [a, b, at()]`), [[true, true], [false, true], [false, false]]);
   await app.run(`btn('Cancel').click(); await tick();`);
   await addExpense(app, '1234567.89', { merchant: 'Big one' }); await app.run('await tick()');

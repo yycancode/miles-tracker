@@ -58,10 +58,13 @@ Banks change terms often. Before editing a preset, check a current source, add i
 - A new colour that carries text needs a line in `tests/colour.test.js`, which checks contrast for every theme and 216 picked colours.
 - Text on a button or a chosen item uses `--on-accent`, never plain white, because people can pick pale colours.
 - A tab's name or month sits in the bar with its actions. A screen you can go back from has a labelled way back there, and its title underneath. `headed: true` means the screen shows its own name, as card pages do.
-- Add Entry is one page. Cards are ordered by what they'd earn, from the cards' real rules, and that order never changes while typing. The date button opens the details in place of the keypad.
+- Add Entry is one page. Cards are ordered by what they'd earn, from the cards' real rules, and that order never changes while typing. The way of paying has its own button, because it can change the miles tenfold. Its choices and the full list of categories open over the keypad, so the cards stay in view and nothing moves. The date button opens the rest of the details.
+- A suggested merchant fills in only what the person hasn't chosen (`chose` in `txn-form.js`).
+- A half-typed entry is kept on the device (`store.draft`) for a day, in case the phone closes the app. Saving or cancelling forgets it, and it's never in a backup.
+- What's wrong with an amount is said beside it, never in a way that moves the page. Messages go inside the top dialog (`place` in `ui.js`), because nothing outside an open dialog can be tapped.
 - Buttons and choices have a soft fill and no outline. The focus ring shows only while a keyboard is used (`[data-keys]`).
 - Never focus a dropdown from code unless `usingKeys()` is true. iPhones open it again.
-- Each history step remembers the screen before it (`app.js`). Slides play only for taps, because iPhones animate their own back swipe.
+- Each history step is numbered and remembers the screen before it (`app.js`). Going back with a form open closes the form and stays on the screen. Slides play only for taps, because iPhones animate their own back swipe.
 - Amounts show S$ everywhere except calendar squares, Stats and budgets.
 - Text follows the Font Size setting, so use `rem`. Check Extra Small to Extra Large at 320px wide.
 - Capitalise titles, buttons, tabs and labels. Write hints, messages and empty screens as sentences.

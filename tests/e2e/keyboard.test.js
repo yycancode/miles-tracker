@@ -27,7 +27,7 @@ test('messages are visible, and everything works with a keyboard', { timeout: 60
   await app.run(`top().querySelectorAll('.cat-key')[2].focus()`); await app.key('Enter');
   assert.deepEqual(await app.run(`const a = document.activeElement; return [a === top().querySelectorAll('.cat-key')[2], a.getAttribute('aria-pressed'), top().querySelector('.pay[aria-pressed=true]').getAttribute('aria-label').startsWith('Citi')]`), [true, 'true', true]);
   // Choosing how you paid keeps focus there too.
-  await app.run(`top().querySelector('.details-button').click(); top().querySelector('[name=method]:checked').focus();`); await app.key('ArrowDown');
+  await app.run(`top().querySelector('.method-button').click(); top().querySelector('[name=method]:checked').focus();`); await app.key('ArrowDown');
   assert.equal(await app.run(`return document.activeElement === top().querySelector('[name=method]:checked')`), true);
   await app.run(`btn('Cancel').click(); await tick();`);
 
@@ -35,7 +35,7 @@ test('messages are visible, and everything works with a keyboard', { timeout: 60
   await app.go('more');
   const row = `[...document.querySelectorAll('main button')].filter((x) => x.textContent === 'Citi Rewards Mastercard')[0]`;
   await app.run(`const b = ${row}; b.focus(); b.click(); await tick(); btn('Save').click(); await tick();`);
-  assert.ok(await app.run(`return ${row} === document.activeElement`));
+  await app.until('focus to return', () => app.run(`return ${row} === document.activeElement`));
   await app.go('categories');
   await app.run(`btn('New Category').focus(); btn('New Category').click(); await tick();`);
   await app.run(`set('Name', 'Snacks'); btn('Save').click(); await tick();`);
