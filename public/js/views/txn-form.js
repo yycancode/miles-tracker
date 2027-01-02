@@ -137,7 +137,7 @@ export function openTxn(existing, preset = {}) {
     return [h('div', { class: 'strip-row', role: 'group', 'aria-label': 'Category', 'data-strip': 'category' }, [...shown].sort((a, b) => (used.get(b.id) || 0) - (used.get(a.id) || 0)).map((c) =>
       // Tapping the chosen one again takes it off.
       h('button', { type: 'button', class: 'cat-key', 'aria-pressed': String(root === c.id), onclick: set(chosen === c.id ? null : c.id) }, tile(categoryLook(c.id, m.book)), h('span', {}, c.name))),
-    h('button', { type: 'button', class: 'cat-key', onclick: addCategory }, h('span', { class: 'tile' }, icon('plus')), h('span', {}, 'New Category'))),
+    h('button', { type: 'button', class: 'cat-key', 'aria-label': 'New Category', onclick: addCategory }, h('span', { class: 'tile' }, icon('plus')), h('span', {}, 'New'))),
     subs.length > 0 && h(
       'div',
       { class: 'strip-row subs', role: 'group', 'aria-label': 'Subcategory', 'data-strip': 'subs' },

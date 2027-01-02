@@ -45,7 +45,7 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 - Insert text with `h()`, never `innerHTML`. Keep the security policy in `_headers` strict.
 
 ## Card rules
-Banks change terms often. Before editing a preset, check a current source, add its link, update `LAST_CHECKED`, and add a worked example to `tests/miles.test.js`. Say when a source doesn't state something; don't guess. The same goes for `places.js`: update each place's `checked` date, and use no referral links. Presets are copied into a card when it's added, so edits don't reach existing cards.
+Banks change terms often. Before editing a preset, check a current source, add its link, update `LAST_CHECKED`, and add a worked example to `tests/miles.test.js`. Say when a source doesn't state something; don't guess. The same goes for `places.js`: update each place's `checked` date, and use no referral links. Presets are copied into a card when it's added, so edits don't reach existing cards. If a rule was wrong, rather than changed by the bank, also add a one-time correction (`CORRECTIONS` in `presets.js`) with a higher `SCHEMA`. It must leave anything the person changed alone.
 
 ## Interface
 - Version 3 has its own look: a plain page, with no coloured header, boxes, row lines or grey bands. Three rules run it. Anything with a fill can be tapped. The main colour is only ever a fill, for what's chosen and the main action, and never for text. Space separates things, and amounts share one right edge.

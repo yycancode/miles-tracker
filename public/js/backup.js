@@ -1,9 +1,9 @@
 import { isDate } from './domain/dates.js';
-import { ACCOUNT_KINDS, CATEGORIES, GROUPS, METHODS, RENAMED } from './presets.js';
+import { ACCOUNT_KINDS, CATEGORIES, CORRECTIONS, GROUPS, METHODS, RENAMED } from './presets.js';
 import { seedCategories, tidySeeds } from './domain/categories.js';
 import { EVERY } from './domain/repeats.js';
 
-export const SCHEMA = 4;
+export const SCHEMA = 5;
 const COLLECTIONS = ['accounts', 'cards', 'txns', 'statements', 'budgets', 'categories', 'favourites', 'repeats'];
 const blank = () => ({ version: SCHEMA, ...Object.fromEntries(COLLECTIONS.map((c) => [c, []])) });
 export const emptyState = blank;
@@ -80,16 +80,23 @@ const rename = (card) => {
   return { ...card, rules: { ...r, caps: r.caps.map(fix), bonuses: r.bonuses.map(fix).map(beauty) } };
 };
 
+const correct = (card) => {
+  const fix = Object.hasOwn(CORRECTIONS, card?.presetId || '') && CORRECTIONS[card.presetId];
+  return fix && Array.isArray(card.rules?.bonuses) ? { ...card, rules: fix(card.rules) } : card;
+};
+
 /**
  * Brings older data up to the current version. Version 1 had fixed categories, and no favourites or repeats.
  * Version 2 had no friends or split bills, so nothing needs changing.
  * Version 3 started with a set of categories, had no debit cards, and named caps differently.
+ * Version 4 had some card rules wrong: bus and MRT fares, and food delivery with HSBC Revolution.
  */
 export function upgrade(data) {
   let d = data;
   if (d?.version === 1) d = { ...d, version: 2, categories: seedCategories(), favourites: [], repeats: [] };
   if (d?.version === 2) d = { ...d, version: 3 };
   if (d?.version === 3) d = { ...d, version: 4, ...(Array.isArray(d.categories) && { categories: tidySeeds(d) }), ...(Array.isArray(d.cards) && { cards: d.cards.map(rename) }) };
+  if (d?.version === 4) d = { ...d, version: 5, ...(Array.isArray(d.cards) && { cards: d.cards.map(correct) }) };
   return d;
 }
 

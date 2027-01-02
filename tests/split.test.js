@@ -51,5 +51,5 @@ test('splits are checked, and version 2 backups still open', () => {
   bad({ mode: 'exact', people: [{ id: 'a', cents: 1001 }] }); bad({ mode: 'exact', people: [{ id: 'a', cents: -1 }] });
   bad({ mode: 'exact', people: [{ id: 'a', cents: 1 }, { id: 'a', cents: 1 }] }); bad({ mode: 'exact', people: [] }, { type: 'income' });
   const v2 = { ...emptyState(), version: 2, txns: [txn(500)] };
-  assert.equal(validateState(v2).version, 4); assert.deepEqual(validateState(v2).txns, v2.txns);
+  assert.equal(validateState(v2).version, 5); assert.deepEqual(validateState(v2).txns, v2.txns);
 });

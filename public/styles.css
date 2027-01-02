@@ -145,6 +145,8 @@ h1:focus { outline: none !important; }
 /* Card pictures, and the icons that stand in for other accounts and categories */
 .tile, .slot { display: grid; place-items: center; flex: none; width: 28px; color: var(--muted); }
 .tile { color: var(--c); }
+/* The box has to be as wide as the icon, or the icon hangs out of its right side. */
+.tile.big { width: 3rem; }
 .tile.big .icon { width: 3rem; height: 3rem; }
 .slot.thumb { width: 52px; height: 33px; }
 .slot.mid { width: 74px; height: 47px; }
@@ -799,8 +801,8 @@ dialog::backdrop { background: var(--scrim); }
 .strip-row:empty { display: none; }
 .cat-key {
   display: grid;
-  justify-items: center;
-  align-content: start;
+  place-items: center;
+  align-content: center;
   gap: 3px;
   flex: none;
   width: 5.125rem;

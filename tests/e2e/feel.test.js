@@ -117,7 +117,7 @@ test('text has enough contrast in light and dark', { timeout: 60000 }, () => wit
 
 test('a category can be added while adding an entry, without losing it', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app);
-  await app.run(`document.getElementById('add').click(); await tick(); for (const k of ['9', '.', '5']) btn(k).click(); btn('New Category').click(); await tick();
+  await app.run(`document.getElementById('add').click(); await tick(); for (const k of ['9', '.', '5']) btn(k).click(); btn('New').click(); await tick();
     const box = top().querySelector('[name=icon]').closest('[role=radiogroup]').getBoundingClientRect(); const spots = [...top().querySelectorAll('[name=icon]')].map((x) => x.getBoundingClientRect());
     if (box.width < 300 || spots.some((r) => r.width < 44 || r.height < 44 || r.bottom > box.bottom + 1) || new Set(spots.map((r) => Math.round(r.left) + ',' + Math.round(r.top))).size !== spots.length) throw Error('icon choices overlap');
     set('Name', 'Pet food'); if (ctl('Counts for Miles').value !== 'dining') throw Error('guess: ' + ctl('Counts for Miles').value);

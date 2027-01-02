@@ -222,7 +222,7 @@ export function more() {
         'Erase Everything'
       ) && attempt(() => store.erase())) { store.setMeta({ size, theme, money: amounts, look }); toast('All data erased'); }
     }, 'warn')), h('p', { class: 'hint inset' }, 'Deletes everything on this device, including the undo copy. Backup files you’ve saved aren’t affected.')),
-    h('p', { class: 'hint inset version' }, 'Miles & Money, Version 3.3'),
+    h('p', { class: 'hint inset version' }, 'Miles & Money, Version 3.4'),
   ];
 }
 export const exportDamaged = () => saveFile(store.damagedText(), 'miles-damaged-data.txt');

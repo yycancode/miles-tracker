@@ -131,3 +131,37 @@ test('changing category starts next quarter and leaves past miles alone', () => 
   assert.deepEqual(changePicks(after.picks, ['fashion'], '2027-04-01'), [before.picks[0], { from: '2027-04-01', groups: ['fashion'] }]);
   assert.deepEqual([quarterStart('2027-02-10'), nextQuarter('2027-02-10'), nextQuarter('2027-12-31')], ['2027-01-01', '2027-04-01', '2028-01-01']);
 });
+
+// From the banks' own terms, read on 2 January 2027. What S$100 earns, in miles, by way of paying.
+const ways = (preset, category, extra = {}) => ['tap', 'card', 'online', 'inapp'].map((method) => one(preset, 10000, { category, method, ...extra }));
+test('Citi Rewards: tapping earns 0.4 mpd, except at department stores and clothes, shoe and bag shops', () => {
+  for (const c of ['dining', 'groceries', 'shopping', 'health']) assert.deepEqual(ways('citi-rewards', c), [40, 40, 400, 40], c);
+  assert.deepEqual(ways('citi-rewards', 'fashion'), [400, 400, 400, 40]);
+  assert.deepEqual(ways('citi-rewards', 'ride'), [40, 40, 400, 40]);
+  assert.deepEqual(ways('citi-rewards', 'travel'), [40, 40, 40, 40]);
+});
+test('Citi cards earn nothing on buses and trains', () => {
+  for (const p of ['citi-rewards', 'citi-pm']) assert.deepEqual(ways(p, 'transit'), [0, 0, 0, 0], p);
+});
+test('UOB Preferred: only the phone earns the tap bonus, except on buses and trains, where the card counts too', () => {
+  assert.deepEqual(ways('uob-pv', 'dining'), [400, 40, 400, 400]);
+  assert.deepEqual(ways('uob-pv', 'ride'), [400, 40, 40, 40]);
+  const c = card('uob-pv'); const fares = [txn(300, { category: 'transit', method: 'card' }), txn(200, { category: 'transit', method: 'tap' })];
+  const r = computeMiles(c, fares); assert.equal(sumMiles(r), 20);
+  assert.deepEqual(capStatus(c, r, '2027-01-10').map((x) => x.used), [500, 0]); // shares the phone tap cap
+  assert.deepEqual(ways('uob-pv', 'transit').slice(0, 2), [400, 400]);
+});
+test('UOB PRVI Miles: fares are added up over the month before rounding', () => {
+  assert.equal(sumMiles(computeMiles(card('uob-prvi'), Array.from({ length: 10 }, () => txn(150, { category: 'transit' })))), 20); // S$15 is 10.5 UNI$, rounded down a block at a time
+  assert.equal(one('uob-prvi', 150), 0);
+});
+test('HSBC Revolution: tapping and online both count, but not food delivery, supermarkets or buses', () => {
+  for (const c of ['dining', 'fashion', 'shopping', 'ride', 'travel']) assert.deepEqual(ways('hsbc-revo', c), [333, 333, 333, 333], c);
+  for (const c of ['delivery', 'groceries', 'transit', 'petrol']) assert.deepEqual(ways('hsbc-revo', c), [33, 33, 33, 33], c);
+});
+test('DBS Woman’s World: only online and in-app count, not tapping', () => {
+  assert.deepEqual(ways('dbs-wwmc', 'dining'), [40, 40, 400, 400]);
+});
+test('cards with one rate earn it however you pay', () => {
+  for (const [p, miles] of [['uob-prvi', 140], ['dbs-altitude', 130], ['citi-pm', 120]]) assert.deepEqual(ways(p, 'dining'), [miles, miles, miles, miles], p);
+});

@@ -84,7 +84,6 @@ export const ICONS = {
   cake: 'M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01',
   beer: 'M17 11h1a3 3 0 0 1 0 6h-1M9 12v6M13 12v6M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8',
   pizza: 'M12 14l-1 1M13.75 18.25l-1.25 1.42M17.775 5.654a15.68 15.68 0 0 0-12.121 12.12M18.8 9.3a1 1 0 0 0 2.1 7.7M21.964 20.732a1 1 0 0 1-1.232 1.232l-18-5a1 1 0 0 1-.695-1.232A19.68 19.68 0 0 1 15.732 2.037a1 1 0 0 1 1.232.695z',
-  bike: 'M12 17.5v-2.672a2 2 0 0 0-.586-1.414l-2.006-2.006a.5.5 0 0 1 .053-.754l3.116-2.337a.5.5 0 0 1 .716.123l1.113 1.67a2 2 0 0 0 1.664.89H17M17 5a1 1 0 1 1 -2 0 1 1 0 0 1 2 0zM22 17.5a3.5 3.5 0 1 1 -7 0 3.5 3.5 0 0 1 7 0zM9 17.5a3.5 3.5 0 1 1 -7 0 3.5 3.5 0 0 1 7 0z',
   parking: 'M9 12h4a2 2 0 0 0 0-4H9.5a.5.5 0 0 0-.5.5V16M22 12a10 10 0 1 1 -20 0 10 10 0 0 1 20 0z',
   pill: 'M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7M8.5 8.5l7 7',
   tv: 'M17 2l-5 5-5-5M4 7h16a2 2 0 0 1 2 2v11a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2z',
@@ -102,11 +101,11 @@ export const ICONS = {
   sport: 'M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3M4 22h16M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1zM6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3',
   paint: 'M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8zM14 6.5a0.5 0.5 0 1 1 -1 0 0.5 0.5 0 0 1 1 0zM18 10.5a0.5 0.5 0 1 1 -1 0 0.5 0.5 0 0 1 1 0zM7 12.5a0.5 0.5 0 1 1 -1 0 0.5 0.5 0 0 1 1 0zM9 7.5a0.5 0.5 0 1 1 -1 0 0.5 0.5 0 0 1 1 0z',
 };
-ICONS.travel = ICONS.miles; ICONS.government = ICONS.accounts;
+ICONS.travel = ICONS.miles; ICONS.bike = ICONS.delivery; ICONS.government = ICONS.accounts;
 
 /** Icons and colours to choose from for a category. The words are read out by screen readers. */
-export const CHOICES = [['dining', 'Cutlery'], ['coffee', 'Coffee'], ['pizza', 'Pizza'], ['beer', 'Drinks'], ['cake', 'Cake'], ['groceries', 'Trolley'], ['shopping', 'Shopping bag'], ['fashion', 'Clothes'], ['store', 'Shop'], ['delivery', 'Delivery'],
-  ['ride', 'Car'], ['transit', 'Train'], ['bike', 'Bicycle'], ['petrol', 'Petrol pump'], ['parking', 'Parking'], ['travel', 'Plane'], ['beach', 'Beach'], ['bed', 'Bed'], ['globe', 'Globe'], ['home', 'House'], ['sofa', 'Sofa'], ['rent', 'Key'],
+export const CHOICES = [['dining', 'Cutlery'], ['coffee', 'Coffee'], ['pizza', 'Pizza'], ['beer', 'Drinks'], ['cake', 'Cake'], ['groceries', 'Trolley'], ['shopping', 'Shopping bag'], ['fashion', 'Clothes'], ['store', 'Shop'], ['delivery', 'Bicycle'],
+  ['ride', 'Car'], ['transit', 'Train'], ['petrol', 'Petrol pump'], ['parking', 'Parking'], ['travel', 'Plane'], ['beach', 'Beach'], ['bed', 'Bed'], ['globe', 'Globe'], ['home', 'House'], ['sofa', 'Sofa'], ['rent', 'Key'],
   ['utilities', 'Electricity'], ['telco', 'Phone'], ['laptop', 'Laptop'], ['tv', 'TV'], ['camera', 'Camera'], ['repair', 'Spanner'], ['entertainment', 'Ticket'], ['music', 'Music'], ['game', 'Games'], ['sport', 'Trophy'], ['gym', 'Dumbbell'],
   ['book', 'Book'], ['education', 'Graduation cap'], ['paint', 'Palette'], ['health', 'Heartbeat'], ['pill', 'Pill'], ['hospital', 'Hospital'], ['glasses', 'Glasses'], ['hair', 'Scissors'], ['beauty', 'Sparkles'], ['baby', 'Baby'], ['pet', 'Paw'], ['flower', 'Flower'],
   ['users', 'People'], ['heart', 'Heart'], ['donations', 'Gift'], ['subscriptions', 'Repeat'], ['insurance', 'Shield'], ['government', 'Government'], ['receipt', 'Receipt'], ['watch', 'Watch'], ['topup', 'Wallet'], ['piggy', 'Savings'], ['work', 'Briefcase'], ['growth', 'Growth'], ['other', 'Tag']];
@@ -126,7 +125,8 @@ export function categoryLook(id, book) {
   const c = book.get(id); const main = book.get(book.root(id)) || c;
   const type = book.milesType(id);
   const usual = main?.kind === 'income' ? [INCOME[main.id] || 'incoming', 'green'] : [Object.hasOwn(ICONS, type) ? type : 'other', TONES[type] || 'grey'];
-  const known = (name) => (Object.hasOwn(ICONS, name || '') ? name : null); const tone = (name) => (COLOURS.some(([t]) => t === name) ? name : null);
+  // Two choices once showed the same bicycle.
+  const known = (name) => (name === 'bike' ? 'delivery' : Object.hasOwn(ICONS, name || '') ? name : null); const tone = (name) => (COLOURS.some(([t]) => t === name) ? name : null);
   return [known(c?.icon) || known(main?.icon) || usual[0], tone(c?.tone) || tone(main?.tone) || usual[1]];
 }
 export const kindLook = (kind) => KINDS[kind] || KINDS.other;

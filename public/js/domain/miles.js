@@ -48,13 +48,13 @@ export function computeMiles(card, txns) {
   const capTotals = new Map();
   const running = new Map();
 
-  // Spend that counts after rounding; monthly-rounded spend is rounded on its running total.
+  // Spend that counts after rounding, as [total before, total after]. Spend the bank adds up over the month is rounded on its running total.
   const counted = (t, cents, key, monthly) => {
-    if (!monthly && !rules.roundMonthly && !rules.monthlyCategories.includes(typeOf(t))) return floorTo(cents, rules.blockCents);
+    if (!monthly && !rules.roundMonthly && !rules.monthlyCategories.includes(typeOf(t))) return [0, floorTo(cents, rules.blockCents)];
     const k = `${monthOf(postDate(t))}|${monthly || rules.roundMonthly ? '' : typeOf(t)}|${key}`;
     const before = running.get(k) || 0;
     running.set(k, before + cents);
-    return floorTo(before + cents, rules.blockCents) - floorTo(before, rules.blockCents);
+    return [floorTo(before, rules.blockCents), floorTo(before + cents, rules.blockCents)];
   };
 
   const list = txns
@@ -75,13 +75,15 @@ export function computeMiles(card, txns) {
     }
     const cents = sign * t.amountCents;
     const baseRate = t.foreign ? rules.base.foreign : rules.base.local;
-    const basePts = round(counted(t, cents, `base${baseRate}`) / 100 * baseRate);
+    const [from, to] = counted(t, cents, `base${baseRate}`);
+    const basePts = round(to / 100 * baseRate) - round(from / 100 * baseRate);
 
     let bonusPts = 0;
     let label = 'Base Rate';
     const bonus = findBonus(rules, t, card.picks);
     if (bonus) {
-      const eligible = counted(t, cents, `bonus-${bonus.capId || bonus.id}`, rules.bonusMonthly);
+      const [start, end] = counted(t, cents, `bonus-${bonus.capId || bonus.id}`, rules.bonusMonthly);
+      const eligible = end - start;
       let part = eligible;
       const cap = rules.caps.find((c) => c.id === bonus.capId);
       if (cap) {

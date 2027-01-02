@@ -84,7 +84,7 @@ test('version 1 data upgrades without changing entries, and the original is kept
   const before = structuredClone(V1);
   const s = validateState(V1);
   for (const k of ['accounts', 'cards', 'txns', 'budgets']) assert.deepEqual(s[k], before[k]);
-  assert.equal(s.version, 4);
+  assert.equal(s.version, 5);
   assert.equal(s.categories.find((c) => c.id === 'dining').name, 'Dining');
   assert.deepEqual(V1, before);
   const m = memory(); m.setItem('mmt.data', JSON.stringify(V1));
@@ -174,4 +174,34 @@ test('hand-edited values that would break a screen are refused', () => {
   load(split(1)); assert.throws(() => load(split(0.5)));
   const rep = (id) => ({ repeats: [{ id, every: 'day', start: '2027-01-01', updatedAt: 1, template: { type: 'expense', amountCents: 500, accountId: 'c1', category: 'dining', method: 'tap' } }] });
   load(rep('r'.repeat(100))); assert.throws(() => load(rep('r'.repeat(115))));
+});
+
+// Cards keep their own copy of the rules, so a corrected preset has to be carried over to cards added before it.
+const V4 = (...cards) => ({ ...emptyState(), version: 4, cards });
+const was = (preset, change, extra) => { const c = structuredClone(card(preset, { id: preset, ...extra })); change(c.rules); return c; };
+const without = (list, x) => list.filter((y) => y !== x);
+const OLD_CARDS = () => [
+  was('citi-rewards', (r) => { r.excluded = without(r.excluded, 'transit'); }), was('citi-pm', (r) => { r.excluded = without(r.excluded, 'transit'); }),
+  was('hsbc-revo', (r) => { r.bonuses[0].categories = ['dining', 'delivery', 'fashion', 'shopping', 'ride', 'travel']; }),
+  was('uob-prvi', (r) => { r.monthlyCategories = []; }), was('uob-pv', (r) => { r.bonuses = r.bonuses.filter((b) => b.id !== 'fares'); }),
+];
+test('cards added before version 3.4 get the corrected rules, and nothing else about them changes', () => {
+  const old = V4(...OLD_CARDS()); const before = structuredClone(old); const up = validateState(old);
+  assert.deepEqual(old, before); assert.equal(up.version, 5);
+  for (const c of up.cards) {
+    const now = card(c.presetId).rules; const sorted = (r) => ({ ...r, excluded: [...r.excluded].sort(), bonuses: [...r.bonuses].sort((a, b) => (a.id < b.id ? -1 : 1)) });
+    assert.deepEqual(sorted(c.rules), sorted(now), c.presetId);
+    const { rules: _, ...rest } = c; const { rules: __, ...was_ } = before.cards.find((x) => x.id === c.id); assert.deepEqual(rest, was_);
+  }
+});
+test('the correction leaves rules you changed yourself, and runs only once', () => {
+  const [citi, , hsbc] = OLD_CARDS();
+  citi.rules.caps[0].limitCents = 5000; citi.rules.base.local = 7; hsbc.rules.bonuses[0].categories = ['dining', 'delivery'];
+  const own = was('custom', (r) => { r.bonuses[0].categories = ['delivery']; });
+  const gone = { id: 'x', deleted: true, updatedAt: 3 };
+  const up = validateState(V4(citi, hsbc, own, gone));
+  assert.equal(up.cards[0].rules.caps[0].limitCents, 5000); assert.equal(up.cards[0].rules.base.local, 7); assert.ok(up.cards[0].rules.excluded.includes('transit'));
+  assert.deepEqual(up.cards[1].rules, hsbc.rules); assert.deepEqual(up.cards[2].rules, own.rules); assert.deepEqual(up.cards[3], gone);
+  const undone = structuredClone(up); undone.cards[0].rules.excluded = without(undone.cards[0].rules.excluded, 'transit');
+  assert.deepEqual(validateState(undone), undone);
 });
