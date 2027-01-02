@@ -1,7 +1,7 @@
 // Version 3.4: pictures and tiles that sit in the middle, and no icon offered twice.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withApp, addAccountsAndCards } from './browser.js';
+import { withApp, addAccountsAndCards, openCard } from './browser.js';
 
 /** How far the middle of the drawing or words is from the middle of what holds them. */
 const OFF = `const mid = (r, side) => side === 'x' ? (r.left + r.right) / 2 : (r.top + r.bottom) / 2;`;
@@ -39,4 +39,18 @@ test('category tiles on Add Entry have their contents in the middle', { timeout:
     }
   }
   assert.deepEqual(app.errors, []);
+}));
+
+test('the budget line is big enough to tap, and a card’s rules fit at the largest text', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app);
+  await app.run(`const { store } = await import('/js/model.js'); store.put('budgets', { id: 'budget:_total', category: '_total', limitCents: 200000 }); await tick();`);
+  await app.go('transactions');
+  for (const size of ['xs', '']) assert.ok(await app.run(`document.documentElement.dataset.size = '${size}'; await tick(); return document.querySelector('.budget-left').getBoundingClientRect().height`) >= 44, size);
+  await openCard(app, 'Citi'); await app.run(`btn('Edit').click(); await tick(); top().querySelector('details').open = true;`);
+  for (const w of [320, 360, 390]) for (const size of ['', 'l', 'xl']) {
+    await app.size(w, 844); await app.run(`document.documentElement.dataset.size = '${size}'; await tick();`); assert.ok(await app.overflow() <= 0, `${w} ${size}`);
+  }
+  // At the usual size the choices stay in two columns.
+  await app.run(`document.documentElement.dataset.size = ''; await tick();`);
+  assert.equal(await app.run(`return getComputedStyle(top().querySelector('.checks')).gridTemplateColumns.split(' ').length`), 2);
 }));

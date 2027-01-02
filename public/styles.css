@@ -419,7 +419,7 @@ a:not([class]) { font-weight: 600; text-underline-offset: 3px; }
   letter-spacing: -.015em;
 }
 .sum-up div:last-child > * { font-weight: 700; }
-.budget-left { display: block; margin-top: 14px; text-decoration: none; }
+.budget-left { display: block; margin: 10px 0 -4px; padding-block: 4px; text-decoration: none; }
 .budget-left strong { font-size: 1.0625rem; font-weight: 700; }
 .budget-left .between { flex-wrap: wrap; }
 .budget-left .meter { height: 8px; border-radius: 4px; margin: 8px 0 0; }
@@ -622,7 +622,8 @@ input[type=checkbox], input[type=radio] {
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 52px; padding-block: 4px; }
 .line > label { margin-right: auto; }
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
-.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+/* Two columns, or one when the words wouldn't fit. */
+.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.25rem, 40%)), 1fr)); gap: 0 12px; }
 .checks label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips:empty { display: none; }
