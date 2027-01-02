@@ -128,7 +128,7 @@ test('a category can be added while adding an entry, without losing it', { timeo
   await app.reload();
   assert.deepEqual(await app.run(`const c = JSON.parse(localStorage['mmt.data']).categories.find((x) => x.name === 'Pet food'); return [c.icon, c.tone, c.milesType]`), ['pet', 'teal', 'shopping']);
   // It shows in Stats with the same colour.
-  await app.go('stats'); assert.ok(await app.run(`return !!document.querySelector('.pie .tone-teal') && !!document.querySelector('.breakdown .tile.tone-teal')`));
+  await app.spending(); assert.ok(await app.run(`return !!document.querySelector('.pie .tone-teal') && !!document.querySelector('.breakdown .tile.tone-teal')`));
   assert.deepEqual(app.errors, []);
 }));
 

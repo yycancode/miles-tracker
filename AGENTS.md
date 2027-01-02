@@ -66,6 +66,7 @@ Banks change terms often. Before editing a preset, check a current source, add i
 - Buttons and choices have a soft fill and no outline. The focus ring shows only while a keyboard is used (`[data-keys]`).
 - Never focus a dropdown from code unless `usingKeys()` is true. iPhones open it again.
 - Each history step is numbered and remembers the screen before it (`app.js`). Going back with a form open closes the form and stays on the screen. Slides play only for taps, because iPhones animate their own back swipe.
+- Stats opens on Budget. The line on the Everything bar is what an even pace would have spent by the end of today, and the amount a day shares what's left over the days left, counting today (`budgetPace` in `ledger.js`). Past months show neither.
 - Amounts show S$ everywhere except calendar squares, Stats and budgets.
 - Text follows the Font Size setting, so use `rem`. Check Extra Small to Extra Large at 320px wide.
 - Capitalise titles, buttons, tabs and labels. Write hints, messages and empty screens as sentences.

@@ -2,7 +2,8 @@ import { h, tile, sheet, field, moneyInput, bar, button } from '../ui.js';
 import { model, store } from '../model.js';
 import { categoryLook } from '../icons.js';
 import { money, parseCents, centsInput } from '../domain/money.js';
-import { monthSpend } from '../domain/ledger.js';
+import { monthSpend, budgetPace } from '../domain/ledger.js';
+import { showDayShort } from '../domain/dates.js';
 
 /** Budget rows for one month. Subcategories count towards their main category. */
 export function budget(month) {
@@ -13,6 +14,7 @@ export function budget(month) {
     .filter((c) => c.spent || limits.has(c.id)).sort((a, b) => limits.has(b.id) - limits.has(a.id) || b.spent - a.spent)];
   return [h('div', { class: 'budget list section' }, rows.map((r) => {
     const limit = limits.get(r.id);
+    if (r.id === '_total' && limit) return everything(r.spent, limit, budgetPace(limit, r.spent, month, m.today));
     return h('div', { class: r.id === '_total' ? 'budget-row total' : 'budget-row' }, h(
       'div',
       { class: 'between' },
@@ -24,6 +26,21 @@ export function budget(month) {
         h('p', { class: r.spent > limit ? 'warn' : 'muted' }, r.spent > limit ? `${money(r.spent - limit)} over` : `${money(limit - r.spent)} left`)
       ] : null);
   })), h('div', { class: 'toolbar' }, button('Set Budgets', () => openBudgets(limits, m.book), 'primary'))];
+}
+
+/** The whole month's budget: a line on the bar for the average by today, then what each day left has. */
+function everything(spent, limit, pace) {
+  const over = spent > limit; const gap = pace?.share && pace.averageCents - spent;
+  return h('div', { class: 'budget-row total' },
+    h('div', { class: 'between' }, h('strong', {}, 'Everything'), h('span', { class: 'num' }, `${money(spent)} of ${money(limit)}`)),
+    h('div', { class: 'pace' }, bar(spent / limit, 'Everything budget used', over ? 'over' : ''), pace?.share && h('span', { class: 'pace-line', 'aria-hidden': 'true', vars: { left: `${pace.share * 100}%` } })),
+    // The space either side is shared out like the bar, so the words always touch the line and never run off the edge.
+    pace?.share && h('p', { class: 'pace-label' }, h('i', { vars: { 'flex-grow': pace.share } }), h('span', { class: 'num' }, `${money(pace.averageCents)} by today`), h('i', { vars: { 'flex-grow': 1 - pace.share } })),
+    h('p', { class: 'between' }, h('span', { class: `num ${over ? 'warn' : ''}` }, over ? `${money(spent - limit)} over` : `${money(limit - spent)} left`),
+      pace?.share && h('span', { class: 'num' }, gap ? `${money(Math.abs(gap))} ${gap > 0 ? 'under' : 'over'} average` : 'Right on average')),
+    pace && h('div', { class: 'between per-day' },
+      h('span', {}, pace.share && pace.days === 1 ? 'Left for Today' : `From ${pace.share ? 'Today' : showDayShort(pace.from)} to ${showDayShort(pace.to)}`),
+      h('strong', { class: 'num' }, pace.share && pace.days === 1 ? money(pace.perDayCents) : `${money(pace.perDayCents)} a day`)));
 }
 
 function openBudgets(limits, book) {

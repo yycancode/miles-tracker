@@ -6,7 +6,7 @@ import { withApp, addAccountsAndCards, addExpense, openCard } from './browser.js
 const focusKey = (app) => app.run(`return document.activeElement?.dataset?.key || ''`);
 
 test('a dropdown that redraws the screen is focused again only for keyboards', { timeout: 60000 }, () => withApp(async (app) => {
-  await addAccountsAndCards(app); await app.go('stats');
+  await addAccountsAndCards(app); await app.spending();
   // A finger: iPhones open a dropdown again when it's given focus.
   const choose = (v) => app.run(`const s = document.querySelector('[data-key=span]'); s.focus(); s.value = '${v}'; s.dispatchEvent(new Event('change', { bubbles: true })); await tick();`);
   await app.mouse('mousePressed', 195, 400); await app.mouse('mouseReleased', 195, 400);

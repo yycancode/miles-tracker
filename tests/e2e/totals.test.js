@@ -30,7 +30,7 @@ test('an account, card or friend can be left out of the totals, and put back', {
 
   // Nothing else changes: same entries, spending and miles.
   assert.equal((await saved(app)).txns.length, txns);
-  assert.match(await app.go('stats'), /100\.00/); assert.match(await app.go('miles'), /S\$100\.00 owed/);
+  assert.match(await app.spending(), /100\.00/); assert.match(await app.go('miles'), /S\$100\.00 owed/);
 
   // It lasts through other edits and a restart, then goes back on.
   await app.go('account/cpf'); await app.run(`btn('Edit').click(); await tick(); set('Current Balance', '9100'); btn('Save').click(); await tick();`);

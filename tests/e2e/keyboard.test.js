@@ -47,7 +47,7 @@ test('messages are visible, and everything works with a keyboard', { timeout: 60
   await app.run(`btn('Cancel').click(); await tick();`);
 
   // Category names have room on an iPad held upright, and large text doesn't spill sideways.
-  for (const width of [744, 820, 960, 1024]) { await app.size(width, 1100); await app.go('stats'); assert.ok(await app.run(`return Math.min(...[...document.querySelectorAll('.breakdown .item .grow')].map((x) => x.clientWidth))`) > 130, `names at ${width}`); }
+  for (const width of [744, 820, 960, 1024]) { await app.size(width, 1100); await app.spending(); assert.ok(await app.run(`return Math.min(...[...document.querySelectorAll('.breakdown .item .grow')].map((x) => x.clientWidth))`) > 130, `names at ${width}`); }
   await app.size(390, 844);
   await app.run(`document.documentElement.style.setProperty('font-size', '32px')`);
   for (const view of ['transactions', 'stats', 'accounts', 'miles', 'more']) { await app.go(view); assert.ok(await app.overflow() <= 0, `${view} at 200% text`); assert.equal(await app.run(`return [...document.querySelectorAll('.page *')].filter((x) => x.getBoundingClientRect().right > 391).length`), 0, `${view} is cut off at 200% text`); }

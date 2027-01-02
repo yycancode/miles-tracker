@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { withApp, addAccountsAndCards, addExpense, openCard } from './browser.js';
 
@@ -37,7 +37,7 @@ test('backup, erase, import, reload and offline keep every screen the same', { t
 
   await app.go('more');
   await app.run(`btn('Export Backup').click()`);
-  const file = await app.until('the backup file', () => readdirSync(app.downloads).find((f) => f.endsWith('.json')));
+  const file = await app.until('the backup file', () => readdirSync(app.downloads).find((f) => f.endsWith('.json') && statSync(join(app.downloads, f)).size));
   await app.run(`btn('Erase All Data').click(); await tick(); btn('Erase Everything').click(); await tick();`);
   assert.match(await app.go('transactions'), /Start With a Card/);
 
@@ -84,7 +84,7 @@ test('fast entry: keypad sums, own categories, suggestions, favourites and repea
     if (!top().querySelector('.sum').textContent.includes('18.50')) throw Error('Sum: ' + top().querySelector('.sum').textContent);
     choose('Dining'); choose('Kopi'); choose('UOB PRVI'); set('Merchant', 'Ya Kun'); btn('Save').click(); await tick();`);
   assert.match(await app.go('transactions'), /Ya Kun\s+Kopi, UOB PRVI Miles\s+S\$18\.50/);
-  assert.match(await app.go('stats'), /Expenses\s+S\$18\.50\s+100% on Dining\s+Dining\s+100%\s+S\$18\.50\s+By Card\s+UOB PRVI Miles\s+S\$18\.50/);
+  assert.match(await app.spending(), /Expenses\s+S\$18\.50\s+100% on Dining\s+Dining\s+100%\s+S\$18\.50\s+By Card\s+UOB PRVI Miles\s+S\$18\.50/);
   assert.match(await app.go('category/dining'), /Kopi\s+S\$18\.50/);
   // A suggestion fills in the category and card; then save it as a favourite that repeats monthly.
   await app.run(`const d = await import('/js/domain/dates.js');
@@ -102,10 +102,10 @@ test('fast entry: keypad sums, own categories, suggestions, favourites and repea
 
 test('data from the first version opens with the same totals', { timeout: 60000 }, () => withApp(async (app) => {
   await addAccountsAndCards(app); await addExpense(app, '45.60'); await addExpense(app, '30', { payWith: 'Cash' });
-  const before = [await app.go('accounts'), await app.go('miles'), await app.go('stats')];
+  const before = [await app.go('accounts'), await app.go('miles'), await app.spending()];
   await app.run(`const d = JSON.parse(localStorage['mmt.data']); d.version = 1; delete d.categories; delete d.favourites; delete d.repeats; localStorage['mmt.data'] = JSON.stringify(d);`);
   await app.reload();
-  assert.deepEqual([await app.go('accounts'), await app.go('miles'), await app.go('stats')], before);
+  assert.deepEqual([await app.go('accounts'), await app.go('miles'), await app.spending()], before);
   assert.deepEqual(app.errors, []);
 }));
 
@@ -115,7 +115,7 @@ test('split a dinner, get reminded, record a repayment and write off the rest', 
   await app.run(`top().querySelector('.split-button').click(); await tick(); for (const n of ['Ben', 'Siti', 'Wei']) { set(top().querySelector('.add-row input'), n); btn('Add').click(); } btn('Done').click(); await tick();
     if (!top().textContent.includes('Your share S$30.00')) throw Error(top().textContent); btn('Save').click(); await tick();`);
   assert.match(await app.go('transactions'), /Team dinner\s+Dining, UOB Preferred Visa\s+Your share of S\$120\.00\s+S\$30\.00\s+Est\. 480 miles/);
-  assert.match(await app.go('stats'), /Dining\s+100%\s+S\$30\.00/);
+  assert.match(await app.spending(), /Dining\s+100%\s+S\$30\.00/);
   assert.match(await app.go('accounts'), /Friends\s+Ben\s+Ask on [^\n]+\s+S\$30\.00\s+Owes you/);
   const ben = await app.run(`return JSON.parse(localStorage['mmt.data']).accounts.find((a) => a.name === 'Ben').id`);
   const page = () => app.go(`account/${ben}`);
@@ -133,7 +133,7 @@ test('split a dinner, get reminded, record a repayment and write off the rest', 
   assert.match(await page(), /Owes You\s+S\$20\.00[^]*Ben paid you back/);
   await app.run(`btn('Write Off').click(); await tick(); btn('Save').click(); await tick();`);
   assert.match(await page(), /Settled\s+S\$0\.00/);
-  const stats = await app.go('stats');
+  const stats = await app.spending();
   assert.match(stats, /Expenses\s+S\$50\.00/); assert.match(await app.run(`btn('Income').click(); await tick(); const all = text(); btn('Expenses').click(); return all`), /No income/);
   // A friend pays for you, then you pay them back.
   await page();

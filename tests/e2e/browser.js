@@ -59,6 +59,10 @@ export async function withApp(fn) {
     const app = {
       errors, downloads, run, ready, sleep, until,
       go: async (view) => { await run(`const was = location.hash; const moved = new Promise((r) => addEventListener('hashchange', r, { once: true })); location.hash = '${view}'; if (location.hash !== was) await moved; await tick();`); return run('return text()'); },
+      /** Stats opens on budgets, so this shows spending and returns its text. */
+      spending: async () => { await app.go('stats'); await run(`btn('Expenses').click(); await tick();`); return run('return text()'); },
+      /** Stops the page's clock at one moment, for screens that depend on the day. */
+      clock: (iso) => run(`window.RealDate ||= Date; const at = RealDate.parse('${iso}'); window.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } };`),
       size: (width, height, mobile = true) => { wanted = width; return send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1.5, mobile }); },
       /** Movement is off unless asked for, so tests don't depend on timing. */
       colours: (value, movement = 'reduce') => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }, { name: 'prefers-reduced-motion', value: movement }] }),

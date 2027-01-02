@@ -1,5 +1,5 @@
 import { closeFor, nextClose, cycleStart, dueDate, payDate } from './cycles.js';
-import { addDays, monthOf } from './dates.js';
+import { addDays, daysInMonth, diffDays, makeDate, monthOf } from './dates.js';
 import { postDate } from './miles.js';
 import { friendsPart } from './split.js';
 
@@ -152,6 +152,18 @@ export function suggestMerchants(txns, text, type, limit = 4) {
     else old.uses++;
   }
   return [...seen.values()].sort((a, b) => b.merchant.toLowerCase().startsWith(q) - a.merchant.toLowerCase().startsWith(q) || b.uses - a.uses).slice(0, limit);
+}
+
+/**
+ * How a month's budget is going: what an even pace would have spent by the end of today, and what's left for each day.
+ * Today counts as a day that's left. A past month has nothing to work out, and a later one has no average yet.
+ */
+export function budgetPace(limitCents, spentCents, month, today) {
+  const now = monthOf(today); if (month < now) return null;
+  const [y, m] = month.split('-').map(Number); const all = daysInMonth(y, m);
+  const from = month === now ? today : `${month}-01`; const to = makeDate(y, m, all);
+  const days = diffDays(from, to) + 1; const share = month === now ? Number(today.slice(8)) / all : null;
+  return { from, to, days, perDayCents: Math.floor(Math.max(0, limitCents - spentCents) / days), averageCents: share && Math.round(limitCents * share), share };
 }
 
 /** Net spending in a month by category. Transfers, bill payments, income and adjustments don't count. */

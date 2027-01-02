@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { withApp, addAccountsAndCards, addExpense } from './browser.js';
@@ -78,7 +78,7 @@ test('CSV: asks about dates and columns, skips what’s already here, and export
   await choose(app, 'bad.xlsx', Buffer.from('PK nothing useful in here')); assert.match(await app.run(`return document.getElementById('toasts').innerText`), /can’t be read/);
   // Export everything, then bring it into an empty app.
   await app.go('more'); await app.run(`btn('Export Entries').click(); await tick(); btn('Export').click();`);
-  const name = await app.until('the export', () => readdirSync(app.downloads).find((f) => f.endsWith('.csv')));
+  const name = await app.until('the export', () => readdirSync(app.downloads).find((f) => f.endsWith('.csv') && statSync(join(app.downloads, f)).size));
   const text = readFileSync(join(app.downloads, name), 'utf8'); assert.match(text, /2026-02-04,Cash,Dining,,Cake,7,Exp\./);
   await app.go('more'); await app.run(`btn('Erase All Data').click(); await tick(); btn('Erase Everything').click(); await tick();`);
   await app.go('import'); await choose(app, 'back.csv', text);

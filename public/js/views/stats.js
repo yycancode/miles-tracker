@@ -8,7 +8,7 @@ import { period, monthNav, swipe, dayGroups, face } from './shared.js';
 import { budget } from './budget.js';
 import { openTxn } from './txn-form.js';
 
-const view = { span: 'month', kind: 'expense' };
+const view = { span: 'month', kind: 'budget' };
 /** Lets another screen open Stats on its budgets. */
 export const showBudget = () => { view.kind = 'budget'; };
 /** More slices than this can't be told apart, so the rest become one. */
@@ -24,7 +24,7 @@ export function stats(redraw) {
   const shown = m.txns.filter(inSpan);
   return { month: monthNav(redraw, step, yearly() ? period.value.slice(0, 4) : undefined),
     actions: budgets ? [] : [select([['month', 'Month'], ['year', 'Year']], view.span, { 'aria-label': 'Show', 'data-key': 'span', onchange: (e) => set('span')(e.target.value) })],
-    tabs: tabs('Kind', [['expense', 'Expenses'], ['income', 'Income'], ['budget', 'Budget']], view.kind, set('kind')),
+    tabs: tabs('Kind', [['budget', 'Budget'], ['expense', 'Expenses'], ['income', 'Income']], view.kind, set('kind')),
     body: [swipe(h('div', { class: 'ledger' }, budgets ? budget(period.value) : breakdown(m, shown)), redraw, step), !budgets && trend(m, view.kind, null, redraw)] };
 }
 

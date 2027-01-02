@@ -518,7 +518,18 @@ a:not([class]) { font-weight: 600; text-underline-offset: 3px; }
 .budget-row > .between > .num { margin-left: auto; }
 .named { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .budget-row p { font-size: var(--t-sub); }
-.budget-row.total { padding-top: 14px; }
+.budget-row.total { padding-block: 0 22px; }
+.total > .between:first-child strong { font-size: 1.25rem; font-weight: 700; }
+.total .meter { height: 10px; margin: 0; border-radius: 5px; }
+.total p:not(.pace-label) { margin-top: 10px; color: var(--muted); flex-wrap: wrap; gap: 0 12px; }
+.total > p > .num:first-child { margin-left: 0; }
+.pace { position: relative; margin-top: 14px; }
+/* A thin edge in the page's colour keeps the line clear of the bar, whichever side it's on. */
+.pace-line { position: absolute; inset-block: -6px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); }
+.pace-label { display: flex; margin-top: 8px; }
+.pace-label i { flex: 0 1 0; }
+.per-day { flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-top: 12px; }
+.per-day strong { margin-left: auto; font-size: 1.125rem; font-weight: 700; }
 
 /* Charts */
 .pie { display: flex; align-items: center; gap: 24px; margin-top: 20px; }
@@ -1107,7 +1118,7 @@ section > .segmented { margin-top: 10px; }
   .btn:not(.quiet, .save), .chip, .segmented span, input, select { border-color: currentColor !important; }
 }
 @media (forced-colors: active) {
-  .meter > div, .column span { background: CanvasText !important; }
+  .meter > div, .column span, .pace-line { background: CanvasText !important; }
   [aria-pressed=true], :checked + span { outline: 2px solid Highlight; }
 }
 
