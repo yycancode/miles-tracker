@@ -62,7 +62,7 @@ test('UOB cap month follows posting date; DBS follows transaction date', () => {
 test('Citi cap is shared and resets the day after the statement', () => {
   const c = card('citi-rewards');
   const r = computeMiles(c, [
-    txn(60000, { method: 'online', date: '2027-01-10' }), txn(60000, { category: 'fashion', date: '2027-01-11' }),
+    txn(60000, { method: 'online', date: '2027-01-10' }), txn(60000, { method: 'card', category: 'fashion', date: '2027-01-11' }),
     txn(10000, { method: 'online', date: '2027-01-12' })]);
   assert.equal(capStatus(c, r, '2027-01-11')[0].left, 0);
   assert.equal(capStatus(c, r, '2027-01-12')[0].left, 90000);
@@ -134,9 +134,9 @@ test('changing category starts next quarter and leaves past miles alone', () => 
 
 // From the banks' own terms, read on 2 January 2027. What S$100 earns, in miles, by way of paying.
 const ways = (preset, category, extra = {}) => ['tap', 'card', 'online', 'inapp'].map((method) => one(preset, 10000, { category, method, ...extra }));
-test('Citi Rewards: tapping earns 0.4 mpd, except at department stores and clothes, shoe and bag shops', () => {
+test('Citi Rewards: a phone tap always earns 0.4 mpd, and the card itself earns 4 at department stores and clothes, shoe and bag shops', () => {
   for (const c of ['dining', 'groceries', 'shopping', 'health']) assert.deepEqual(ways('citi-rewards', c), [40, 40, 400, 40], c);
-  assert.deepEqual(ways('citi-rewards', 'fashion'), [400, 400, 400, 40]);
+  assert.deepEqual(ways('citi-rewards', 'fashion'), [40, 400, 400, 40]);
   assert.deepEqual(ways('citi-rewards', 'ride'), [40, 40, 400, 40]);
   assert.deepEqual(ways('citi-rewards', 'travel'), [40, 40, 40, 40]);
 });

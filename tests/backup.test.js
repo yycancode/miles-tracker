@@ -181,7 +181,7 @@ const V4 = (...cards) => ({ ...emptyState(), version: 4, cards });
 const was = (preset, change, extra) => { const c = structuredClone(card(preset, { id: preset, ...extra })); change(c.rules); return c; };
 const without = (list, x) => list.filter((y) => y !== x);
 const OLD_CARDS = () => [
-  was('citi-rewards', (r) => { r.excluded = without(r.excluded, 'transit'); }), was('citi-pm', (r) => { r.excluded = without(r.excluded, 'transit'); }),
+  was('citi-rewards', (r) => { r.excluded = without(r.excluded, 'transit'); r.bonuses[0].methods = ['online', 'tap', 'card']; }), was('citi-pm', (r) => { r.excluded = without(r.excluded, 'transit'); }),
   was('hsbc-revo', (r) => { r.bonuses[0].categories = ['dining', 'delivery', 'fashion', 'shopping', 'ride', 'travel']; }),
   was('uob-prvi', (r) => { r.monthlyCategories = []; }), was('uob-pv', (r) => { r.bonuses = r.bonuses.filter((b) => b.id !== 'fares'); }),
 ];

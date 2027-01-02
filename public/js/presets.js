@@ -40,7 +40,8 @@ const same = (a, b) => Array.isArray(a) && a.length === b.length && b.every((x) 
 const noFares = (r) => (same(r.excluded, EXCLUDED) ? { ...r, excluded: [...r.excluded, 'transit'] } : r);
 const addFares = (r) => (r.monthlyCategories?.length === 0 ? { ...r, monthlyCategories: ['transit'] } : r);
 export const CORRECTIONS = {
-  'citi-rewards': noFares, 'citi-pm': noFares, 'uob-prvi': addFares,
+  'citi-rewards': (r) => ({ ...noFares(r), bonuses: r.bonuses.map((b) => (b?.id === 'fashion' && same(b.methods, ['online', 'tap', 'card']) ? { ...b, methods: ['online', 'card'] } : b)) }),
+  'citi-pm': noFares, 'uob-prvi': addFares,
   'hsbc-revo': (r) => ({ ...r, bonuses: r.bonuses.map((b) => (same(b?.categories, ['dining', 'delivery', 'fashion', 'shopping', 'ride', 'travel']) ? { ...b, categories: b.categories.filter((c) => c !== 'delivery') } : b)) }),
   'uob-pv': (r) => { const tap = r.bonuses.find((b) => b?.id === 'tap' && same(b.methods, ['tap'])); return tap && !r.bonuses.some((b) => b?.id === 'fares') ? { ...r, bonuses: r.bonuses.flatMap((b) => (b === tap ? [b, { ...tap, id: 'fares', name: 'Bus & MRT', methods: ['card'], categories: ['transit'], except: [] }] : [b])) } : r; },
 };
@@ -86,8 +87,9 @@ export const PRESETS = [
   {
     id: 'citi-rewards', name: 'Citi Rewards Mastercard', picture: 'citi-rewards.jpg', color: '#0d6a8b',
     sources: ['https://www.citibank.com.sg/credit-cards/pdf/rewards-exclusion-list.pdf', `${ML}/12/21/review-citi-rewards-credit-card/`],
-    notes: ['Tapping your phone or card earns 0.4 mpd. The exception is department stores and shops that mainly sell clothes, shoes or bags, which earn 4 mpd.',
-      'Citi’s terms don’t limit how you pay at those shops, but some people say Citi refused the bonus for a phone tap. Check your first one.',
+    notes: ['Tapping your phone or watch earns 0.4 mpd everywhere.',
+      'Using the card itself earns 4 mpd at department stores and shops that mainly sell clothes, shoes or bags, and 0.4 mpd elsewhere.',
+      'Citi’s terms don’t rule out phone taps at those shops, but a cardholder reported being refused the bonus, so the app leaves it out.',
       'Online payments earn 4 mpd if you enter the card itself. Apple Pay and Google Pay online or in an app earn 0.4 mpd, and so does travel.',
       'Bus and MRT fares earn nothing.',
       'The cap resets with your statement, so the statement day must be right.',
@@ -97,7 +99,7 @@ export const PRESETS = [
       blockCents: 100, capPeriod: 'statement',
       caps: [{ id: 'main', name: 'Online & Fashion', limitCents: 100000 }],
       bonuses: [
-        { id: 'fashion', name: 'Department Stores & Clothing', rate: 10, capId: 'main', methods: ['online', 'tap', 'card'], categories: ['fashion'], except: [] },
+        { id: 'fashion', name: 'Department Stores & Clothing', rate: 10, capId: 'main', methods: ['online', 'card'], categories: ['fashion'], except: [] },
         { id: 'online', name: 'Online', rate: 10, capId: 'main', methods: ['online'], categories: '*', except: ['travel', 'transit'] },
       ] },
   },
