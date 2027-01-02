@@ -212,3 +212,32 @@ test('cards react while pressed, and source links are big enough to tap', { time
     assert.deepEqual(await app.run(`return [...document.querySelectorAll('.place a')].filter((x) => x.getBoundingClientRect().height < 43.5).map((x) => x.textContent)`), []); assert.ok(await app.overflow() <= 0); }
   await app.shot('v35-finder'); assert.deepEqual(app.errors, []);
 }));
+
+test('a category’s tile grows to fit its whole name on one line', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app);
+  await app.run(`const { store } = await import('/js/model.js'); const c = store.state.categories.find((x) => x.name === 'Groceries'); store.put('categories', { ...c, name: 'Groceries, Household and Pet Supplies' }); await tick();`);
+  for (const [w, h] of [[320, 568], [390, 844], [844, 390], [820, 1180]]) for (const size of ['xs', '', 'xl']) {
+    await app.size(w, h); const tiles = await app.run(`document.documentElement.dataset.size = '${size}'; document.getElementById('add').click(); await tick();
+      const out = [...top().querySelectorAll('[data-strip=category] .cat-key:not([aria-label="New Category"])')].map((k) => { const s = k.lastElementChild; const r = document.createRange(); r.selectNodeContents(s); return { name: k.getAttribute('aria-label'), text: s.textContent, lines: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size, cut: s.scrollWidth > s.clientWidth + 1 || r.getBoundingClientRect().width > k.clientWidth, width: k.offsetWidth }; });
+      btn('Cancel').click(); await tick(); return out`);
+    assert.ok(tiles.some((t) => t.name === 'Department Stores & Clothing'));
+    assert.deepEqual(tiles.filter((t) => t.text !== t.name || t.lines !== 1 || t.cut || t.width < 44), [], `${w}x${h} ${size}`); assert.ok(await app.overflow() <= 0);
+  }
+  assert.deepEqual(app.errors, []);
+}));
+
+test('every type of entry can repeat, and the choice is in view once the details open', { timeout: 60000 }, () => withApp(async (app) => {
+  await addAccountsAndCards(app);
+  for (const [w, h] of [[375, 553], [390, 664], [390, 844]]) for (const type of ['expense', 'income', 'transfer', 'refund']) {
+    await app.size(w, h); await open(app); await app.run(`top().querySelector('[name=type][value=${type}]').click(); await tick(); top().querySelector('.details-button').click(); await tick();`); await app.sleep(50);
+    const at = await app.run(`${SEEN} const e = ctl('Repeat'); return [seen(e), Math.round(ctl('Date').getBoundingClientRect().top - top().querySelector('.sheet-body').getBoundingClientRect().top)]`); assert.ok(at[0] && at[1] < 110, `${type} ${w}x${h} ${at}`); await cancel(app);
+  }
+  const made = {};
+  for (const [type, pick] of [['income', `choose('Salary')`], ['transfer', `[...top().querySelectorAll('[data-strip=to] .pay')].find((x) => x.getAttribute('aria-label').startsWith('Cash')).click()`], ['refund', `choose('Dining')`]]) {
+    await open(app); await press(app, '50'); await app.run(`top().querySelector('[name=type][value=${type}]').click(); await tick(); ${pick}; await tick(); top().querySelector('.details-button').click();
+      const d = await import('/js/domain/dates.js'); set('Date', d.addDays(d.today(), -65)); set('Repeat', 'month'); btn('Save').click(); await tick();`);
+    made[type] = await app.run(`const d = JSON.parse(localStorage['mmt.data']); return [document.querySelectorAll('dialog[open]').length, d.repeats.filter((x) => x.template.type === '${type}').length, d.txns.filter((x) => x.type === '${type}' && x.amountCents === 5000).length]`);
+  }
+  for (const type of ['income', 'transfer', 'refund']) { assert.deepEqual(made[type].slice(0, 2), [0, 1], type); assert.ok(made[type][2] >= 3, `${type} ${made[type]}`); }
+  const list = await app.go('repeats'); assert.equal(list.match(/Every Month, next on/g).length, 3, list); assert.deepEqual(app.errors, []);
+}));

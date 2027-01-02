@@ -768,7 +768,9 @@ dialog::backdrop { background: var(--scrim); }
   overflow: auto;
   overscroll-behavior: contain;
 }
-.entry-sheet .detailed .sheet-body { flex: 1; padding-bottom: 8px; }
+.entry-sheet .detailed .sheet-body { flex: 1; padding-bottom: 8px; container-type: size; }
+/* As tall as the page, so short details open at the top as well. */
+.entry-sheet .detailed .details { min-height: 100cqh; align-content: start; }
 /* Messages sit over the kinds of entry, clear of the amount, the keys and Cancel. */
 .entry-sheet #toasts { inset: calc(env(safe-area-inset-top) + 58px) 0 auto; }
 .entry-sheet .toast { margin-top: 0; }
@@ -841,9 +843,9 @@ dialog::backdrop { background: var(--scrim); }
   align-content: center;
   gap: 3px;
   flex: none;
-  width: 5.375rem;
+  min-width: 5.375rem;
   min-height: 64px;
-  padding: 7px 2px;
+  padding: 7px 10px;
   border: 1px solid transparent;
   border-radius: var(--r);
   background: none;
@@ -853,13 +855,8 @@ dialog::backdrop { background: var(--scrim); }
 }
 .cat-key:active { background: var(--tint); }
 .cat-key .tile { width: auto; color: inherit; }
-.cat-key > span:last-child {
-  display: -webkit-box;
-  max-width: 100%;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
+/* In the row, a tile is as wide as its name. */
+.cat-key > span:last-child { white-space: nowrap; }
 /* No bolder than the rest, so a word that fits still fits once it's chosen. */
 .cat-key[aria-pressed=true] { border-color: var(--button-line); background: var(--button); color: var(--on-accent); }
 .subs { margin-top: 6px; }
@@ -941,7 +938,16 @@ dialog::backdrop { background: var(--scrim); }
 .pad { position: absolute; inset: 0; padding: 4px var(--gap) 0; overflow: auto; overscroll-behavior: contain; background: var(--bg); }
 .pad .between { position: sticky; top: -4px; z-index: 1; align-items: center; margin-bottom: 8px; background: var(--bg); }
 .all-categories { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.125rem, 1fr)); gap: 4px; }
-.all-categories .cat-key { width: auto; }
+.all-categories .cat-key { min-width: 0; padding-inline: 2px; }
+/* In the grid every tile is the same width, so a long name takes two lines. */
+.all-categories .cat-key > span:last-child {
+  display: -webkit-box;
+  max-width: 100%;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+}
 .keypad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .key {
   display: grid;
@@ -996,7 +1002,6 @@ dialog::backdrop { background: var(--scrim); }
   .save-bar { padding-block: 4px calc(4px + env(safe-area-inset-bottom)); }
   .save-bar .btn { min-height: 44px; }
   .cat-key { min-height: 46px; padding-block: 2px; gap: 1px; }
-  .cat-key > span:last-child { -webkit-line-clamp: 1; }
   .amount-row input.amount:not([type=checkbox]) { min-height: 44px; }
   .dock { padding-top: 2px; }
 }

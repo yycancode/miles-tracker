@@ -126,7 +126,7 @@ export function openTxn(existing, preset = {}, undone = null) {
   function drawPads() {
     const list = pad === 'categories' ? m.book.top(kind()) : []; const root = cat[kind()] && m.book.root(cat[kind()]);
     pads.categories.replaceChildren(...(list.length ? [padHead('All Categories'), oneStop(h('div', { class: 'all-categories', role: 'group', 'aria-label': 'All Categories' },
-      list.map((c) => categoryKey(c, root === c.id, () => { reveal = 'category'; pickCategory(c.id); showPad(null); })), newKey()))] : []));
+      list.map((c) => categoryKey(c, root === c.id, () => { reveal = 'category'; pickCategory(c.id); showPad(null); }, tileName(c.name))), newKey()))] : []));
     for (const [name, el] of Object.entries(pads)) el.hidden = name !== pad;
     keypad.classList.toggle('away', !!pad); keypad.inert = !!pad;
     methodButton.setAttribute('aria-expanded', String(pad === 'method'));
@@ -187,7 +187,7 @@ export function openTxn(existing, preset = {}, undone = null) {
   /** Set to bring the chosen one in a strip into view when it's next drawn. */
   let reveal = null;
   const pickCategory = (id) => { cat[kind()] = id; chose.category = !!id; reorder(); draw(); touched(); };
-  const categoryKey = (c, on, pick) => h('button', { type: 'button', class: 'cat-key', 'aria-pressed': String(on), 'aria-label': c.name, onclick: pick }, tile(categoryLook(c.id, m.book)), h('span', {}, tileName(c.name)));
+  const categoryKey = (c, on, pick, text = c.name) => h('button', { type: 'button', class: 'cat-key', 'aria-pressed': String(on), 'aria-label': c.name, onclick: pick }, tile(categoryLook(c.id, m.book)), h('span', {}, text));
   const newKey = () => h('button', { type: 'button', class: 'cat-key', 'aria-label': 'New Category', onclick: addCategory }, h('span', { class: 'tile' }, icon('plus')), h('span', {}, 'New'));
   function categories() {
     const chosen = cat[kind()]; const root = chosen && m.book.root(chosen); const subs = root ? m.book.children(root) : [];
@@ -253,8 +253,8 @@ export function openTxn(existing, preset = {}, undone = null) {
       'How You Paid'
     )] : []));
     more.replaceChildren(...[h('div', { class: 'between' }, h('h3', {}, 'Details'), button('Done', () => showDetails(false), 'small')), h('div', { class: 'stack' }, checked('Date', date), days),
+      !existing && !t.statementId && field('Repeat', repeat, 'Later entries are added for you when you open the app.'),
       field('Note', note),
-      !existing && !t.statementId && t.type !== 'refund' && field('Repeat', repeat, 'Later entries are added for you when you open the app.'),
       card && [h(
         'label',
         { class: 'switch' },
