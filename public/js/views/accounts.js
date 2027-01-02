@@ -15,11 +15,24 @@ const GROUPS = [['Bank and Cash', ['bank', 'savings', 'cash', 'ewallet', 'other'
 
 export function accounts() {
   const m = model();
-  if (!m.accounts.length && !m.cards.length && !m.debits.length && !m.closed.length) return empty('No accounts yet. Add your bank, cash and e-wallet balances.', button('Add Account', () => openAccount(), 'primary'));
+  if (!m.accounts.length && !m.cards.length && !m.debits.length && !m.closed.length) return empty(
+    'No accounts yet. Add your bank, cash and e-wallet balances.',
+    button('Add Account', () => openAccount(), 'primary')
+  );
   const owedToMe = m.people.reduce((n, p) => n + Math.max(0, p.balance), 0); const iOwe = m.people.reduce((n, p) => n + Math.max(0, -p.balance), 0);
   const assets = m.accounts.filter((a) => a.kind !== 'loan').reduce((n, a) => n + a.balance, owedToMe);
   const debts = m.accounts.filter((a) => a.kind === 'loan').reduce((n, a) => n - a.balance, 0) + m.cards.reduce((n, c) => n + c.owed, iOwe);
-  const link = (x, size, detail, cents) => h('li', {}, h('a', { class: 'item', href: `#account/${encodeURIComponent(x.id)}` }, face(x.id, m, size), h('span', { class: 'grow' }, h('strong', {}, x.name), detail), cents != null && h('span', { class: `num ${cents < 0 ? 'warn' : ''}` }, money(cents))));
+  const link = (x, size, detail, cents) => h(
+    'li',
+    {},
+    h(
+      'a',
+      { class: 'item', href: `#account/${encodeURIComponent(x.id)}` },
+      face(x.id, m, size),
+      h('span', { class: 'grow' }, h('strong', {}, x.name), detail),
+      cents != null && h('span', { class: `num ${cents < 0 ? 'warn' : ''}` }, money(cents))
+    )
+  );
   const group = (name, side, rows) => section(name, side != null && h('span', { class: 'num' }, side), h('ul', { class: 'list' }, rows));
   /** What's late on a card, in red, or else its next bill. */
   const due = (c) => {
@@ -27,11 +40,17 @@ export function accounts() {
     return late ? h('small', { class: 'warn' }, `${money(late)} overdue`) : bills.length > 0 && h('small', {}, `${money(bills[0].remainingCents)} due ${day(bills[0].dueDate)}`);
   };
   const kinds = GROUPS.map(([name, list]) => [name, list.flatMap((k) => m.accounts.filter((a) => a.kind === k))]).filter(([, list]) => list.length);
-  return { title: 'Accounts', actions: m.accounts.length > 0 ? [button([icon('transfer'), 'Transfer'], () => openTxn(null, { type: 'transfer' }), 'quiet')] : [], body: h('div', { class: 'ledger beside' },
+  return { title: 'Accounts', actions: m.accounts.length > 0 ? [button([icon('transfer'), 'Transfer'], () => openTxn(null, { type: 'transfer' }), 'quiet')] : [], body: h(
+    'div',
+    { class: 'ledger beside' },
     h('div', { class: 'summary' }, totals([['Assets', assets, assets < 0 ? 'warn' : 'in'], ['Liabilities', debts, 'out'], ['Total', assets - debts, assets < debts ? 'warn' : '']], 'sum-up')),
     m.cards.length > 0 && group('Credit Cards', 'Owed', m.cards.map((c) => link(c, 'mid', due(c), c.owed))),
     kinds.map(([name, list]) => group(name, money(list.reduce((n, a) => n + a.balance, 0)), list.map((a) => link(a, '', null, a.balance)))),
-    m.debits.length > 0 && group('Debit Cards', null, m.debits.map((d) => link(d, '', h('small', { class: d.bankId ? '' : 'warn' }, d.bankId ? `From ${m.name(d.bankId)}` : 'Link a bank account to use it')))),
+    m.debits.length > 0 && group(
+      'Debit Cards',
+      null,
+      m.debits.map((d) => link(d, '', h('small', { class: d.bankId ? '' : 'warn' }, d.bankId ? `From ${m.name(d.bankId)}` : 'Link a bank account to use it')))
+    ),
     m.people.length > 0 && group('Friends', null, m.people.map(personRow)),
     m.closed.length > 0 && h('details', { class: 'band section' }, h('summary', {}, `Closed Accounts (${m.closed.length})`), h('ul', { class: 'list' }, m.closed.map((a) => link(a, '')))),
     h('div', { class: 'toolbar' }, button('Add Account', () => openAccount()), button('Add Card', () => openCard()), button('Add Friend', () => openPerson()))) };
@@ -49,9 +68,26 @@ export function account(redraw, id) {
   const changes = list.map((t) => (isDebit || acc.closed ? moved : effect)(id, t));
   const up = changes.filter((n) => n > 0).reduce((a, b) => a + b, 0); const down = -changes.filter((n) => n < 0).reduce((a, b) => a + b, 0);
   return { title: acc.name, back: 'accounts', actions: [button('Edit', () => openAccount(acc), 'quiet')], body: [
-    isDebit ? h('p', { class: acc.bankId ? 'muted' : 'warn' }, acc.bankId ? ['Spends from ', h('a', { href: `#account/${encodeURIComponent(acc.bankId)}` }, m.name(acc.bankId)), '.'] : 'Tap Edit to link a bank account before spending with this card.')
-      : acc.closed ? h('p', { class: 'muted' }, 'Closed. It isn’t counted in your totals.') : h('div', { class: 'lead' }, h('p', { class: 'muted' }, acc.kind === 'loan' ? 'Owed' : 'Balance'), h('p', { class: 'figure num' }, money(acc.kind === 'loan' ? -acc.balance : acc.balance))),
-    swipe(h('div', { class: 'ledger section' }, monthNav(redraw), totals(isDebit ? [['Refunds', up, 'in'], ['Purchases', down, 'out']] : [['Money In', up, 'in'], ['Money Out', down, 'out'], ['Change', up - down]]),
+    isDebit ? h(
+      'p',
+      { class: acc.bankId ? 'muted' : 'warn' },
+      acc.bankId ? [
+        'Spends from ',
+        h('a', { href: `#account/${encodeURIComponent(acc.bankId)}` }, m.name(acc.bankId)),
+        '.'
+      ] : 'Tap Edit to link a bank account before spending with this card.'
+    )
+      : acc.closed ? h('p', { class: 'muted' }, 'Closed. It isn’t counted in your totals.') : h(
+        'div',
+        { class: 'lead' },
+        h('p', { class: 'muted' }, acc.kind === 'loan' ? 'Owed' : 'Balance'),
+        h('p', { class: 'figure num' }, money(acc.kind === 'loan' ? -acc.balance : acc.balance))
+      ),
+    swipe(h(
+      'div',
+      { class: 'ledger section' },
+      monthNav(redraw),
+      totals(isDebit ? [['Refunds', up, 'in'], ['Purchases', down, 'out']] : [['Money In', up, 'in'], ['Money Out', down, 'out'], ['Change', up - down]]),
       list.length ? dayGroups(list, m, { forId: id }) : h('p', { class: 'muted section' }, 'Nothing recorded this month.')), redraw)] };
 }
 
@@ -84,7 +120,12 @@ export function openAccount(a) {
   const ref = sheet({ title: a ? 'Edit Account' : 'Add Account',
     body: [field('Name', name), field('Type', kind), balanceField, bankField, last4Field,
       a?.closed && h('label', { class: 'switch' }, h('span', {}, 'Closed', h('small', {}, 'Only keeps its name on old entries')), closed),
-      a && !linked && h('div', { class: 'field' }, button('Change to Credit Card', () => { ref.close(); openCard(null, a); }), h('p', { class: 'hint' }, 'For a credit card that was added as an account. All its entries move with it.'))],
+      a && !linked && h(
+        'div',
+        { class: 'field' },
+        button('Change to Credit Card', () => { ref.close(); openCard(null, a); }),
+        h('p', { class: 'hint' }, 'For a credit card that was added as an account. All its entries move with it.')
+      )],
     onSave() {
       if (!name.value.trim()) return 'Enter a name.';
       const rec = { id: a?.id || newId(), name: name.value.trim(), kind: kind.value, openingCents: a?.openingCents || 0, ...(closed.checked && { closed: true }) };
@@ -112,6 +153,14 @@ export function openAccount(a) {
       else store.put('accounts', rec);
       done();
     },
-    onDelete: a && (async () => { const ok = await ask(`Delete ${a.name}?`, linked ? 'A debit card uses it, and will need another bank account. Its entries stay in your history and budget.' : 'Its balance disappears from your total. Its entries stay in your history and budget.', 'Delete Account') && attempt(() => store.remove('accounts', a.id)); if (ok) location.hash = 'accounts'; return ok; }),
+    onDelete: a && (async () => {
+      const ok = await ask(
+        `Delete ${a.name}?`,
+        linked ? 'A debit card uses it, and will need another bank account. Its entries stay in your history and budget.' : 'Its balance disappears from your total. Its entries stay in your history and budget.',
+        'Delete Account'
+      ) && attempt(() => store.remove('accounts', a.id));
+      if (ok) location.hash = 'accounts';
+      return ok;
+    }),
     deleteLabel: 'Delete Account' });
 }

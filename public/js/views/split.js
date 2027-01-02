@@ -71,7 +71,17 @@ export function openSplit({ total, split, ask, onDone }) {
   const tick = (on, name, change) => h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => { change(e.target.checked); draw(); } }), h('span', {}, name));
   function draw() {
     mineRow.replaceChildren(mode === 'exact' ? h('span', { class: 'grow' }, 'Me') : tick(mineIn, 'Me', (v) => { mineIn = v; }), ...(mode === 'shares' && mineIn ? [mineWeight] : []), mineValue);
-    list.replaceChildren(mineRow, ...[...rows.values()].map((r) => h('li', { class: 'item' }, tick(r.on, r.p.name, (v) => { r.on = v; }), r.on && mode === 'exact' && r.exact, r.on && mode === 'shares' && r.weight, mode !== 'exact' && r.value)));
+    list.replaceChildren(
+      mineRow,
+      ...[...rows.values()].map((r) => h(
+        'li',
+        { class: 'item' },
+        tick(r.on, r.p.name, (v) => { r.on = v; }),
+        r.on && mode === 'exact' && r.exact,
+        r.on && mode === 'shares' && r.weight,
+        mode !== 'exact' && r.value
+      ))
+    );
     update();
   }
 

@@ -15,7 +15,16 @@ const STATUS = { open: 'In Progress', upcoming: 'Coming Up', ready: 'Ready to Pa
 
 export function miles() {
   const m = model();
-  const find = h('div', { class: 'list' }, h('a', { class: 'item', href: '#finder' }, h('span', { class: 'grow' }, h('strong', {}, 'Miles Finder'), h('small', {}, 'Extra miles from Pelago, Kris+, HeyMax and more')), icon('right')));
+  const find = h(
+    'div',
+    { class: 'list' },
+    h(
+      'a',
+      { class: 'item', href: '#finder' },
+      h('span', { class: 'grow' }, h('strong', {}, 'Miles Finder'), h('small', {}, 'Extra miles from Pelago, Kris+, HeyMax and more')),
+      icon('right')
+    )
+  );
   const earnMore = section('Earn More', null, find);
   if (!m.cards.length) return [empty('No cards yet. Add one to track its miles, caps and due dates.', button('Add Card', () => openCard(), 'primary')), earnMore];
   /** One card, with the cap that's closest to being used up. */
@@ -23,7 +32,12 @@ export function miles() {
     const cap = c.caps.filter((x) => x.used > 0).sort((a, b) => b.used / b.limitCents - a.used / a.limitCents)[0];
     return h('li', {}, h('a', { class: 'item card-row', href: `#card/${encodeURIComponent(c.id)}` }, cardArt(presetById(c.presetId), 'mid'),
       h('span', { class: 'grow' }, h('strong', {}, c.name), h('small', {}, `${money(c.owed)} owed`)), h('span', { class: 'right num' }, count(c.miles), h('small', {}, 'est. miles')),
-      cap && h('span', { class: 'cap-line' }, h('small', { class: 'between' }, h('span', {}, cap.name), h('span', { class: 'num' }, cap.left ? `${money(cap.left)} left` : 'Cap used')), bar(cap.limitCents ? cap.used / cap.limitCents : 1, `${c.name}, ${cap.name} cap used`, cap.left ? '' : 'full'))));
+      cap && h(
+        'span',
+        { class: 'cap-line' },
+        h('small', { class: 'between' }, h('span', {}, cap.name), h('span', { class: 'num' }, cap.left ? `${money(cap.left)} left` : 'Cap used')),
+        bar(cap.limitCents ? cap.used / cap.limitCents : 1, `${c.name}, ${cap.name} cap used`, cap.left ? '' : 'full')
+      )));
   };
   return [h('div', { class: 'lead' }, h('p', { class: 'muted' }, 'Estimated Miles'), h('p', { class: 'figure num' }, count(m.cards.reduce((n, c) => n + c.miles, 0)))),
     section('Cards', null, h('ul', { class: 'list' }, m.cards.map(row)), h('div', { class: 'toolbar' }, button('Add Card', () => openCard()))), earnMore];
@@ -40,16 +54,59 @@ export function cardPage(redraw, id, back = 'miles') {
   const list = m.txns.filter((t) => monthOf(t.date) === period.value && (t.accountId === id || t.toId === id));
   const changes = list.map((t) => effect(id, t)); const sum = (f) => Math.abs(changes.filter(f).reduce((a, b) => a + b, 0));
   const bills = unpaid(c); const next = bills[0]; const billed = bills.reduce((n, s) => n + s.remainingCents, 0); const open = c.statements.find((s) => s.open);
-  const go = (text, onclick, detail) => h('li', {}, h('button', { type: 'button', class: 'item slim', onclick }, h('span', { class: 'grow' }, h('strong', {}, text), detail && h('small', {}, detail)), icon('right')));
+  const go = (text, onclick, detail) => h(
+    'li',
+    {},
+    h(
+      'button',
+      { type: 'button', class: 'item slim', onclick },
+      h('span', { class: 'grow' }, h('strong', {}, text), detail && h('small', {}, detail)),
+      icon('right')
+    )
+  );
   return { title: c.name, headed: true, back, actions: [button('Edit', () => openCard(c), 'quiet')], body: [
-    h('div', { class: 'card-top' }, cardArt(presetById(c.presetId), 'big'), h('div', {}, h('h2', {}, c.name), h('p', {}, `Est. ${count(c.miles)} miles`, c.last4 && h('small', {}, `Ending ${c.last4}`)))),
-    h('section', {}, h('div', { class: 'due' }, next ? [h('div', {}, h('h2', {}, `Bill Due ${day(next.dueDate)}`), h('p', { class: next.status === 'overdue' ? 'warn' : 'muted' }, dueText(next, m.today).split(', ')[1].replace(/^./, (x) => x.toUpperCase()))), button('Mark as Paid', () => openTxn(null, payPreset(c, next)), 'primary')]
+    h(
+      'div',
+      { class: 'card-top' },
+      cardArt(presetById(c.presetId), 'big'),
+      h('div', {}, h('h2', {}, c.name), h('p', {}, `Est. ${count(c.miles)} miles`, c.last4 && h('small', {}, `Ending ${c.last4}`)))
+    ),
+    h('section', {}, h('div', { class: 'due' }, next ? [
+      h(
+        'div',
+        {},
+        h('h2', {}, `Bill Due ${day(next.dueDate)}`),
+        h('p', { class: next.status === 'overdue' ? 'warn' : 'muted' }, dueText(next, m.today).split(', ')[1].replace(/^./, (x) => x.toUpperCase()))
+      ),
+      button('Mark as Paid', () => openTxn(null, payPreset(c, next)), 'primary')
+    ]
       : h('div', {}, h('h2', {}, 'No Bill to Pay'), open && h('p', { class: 'muted' }, `Next statement ${day(open.closeDate)}`))),
-    totals([['This Bill', next?.remainingCents || 0], ...(bills.length > 1 ? [['Other Bills', billed - next.remainingCents]] : []), ['Not Billed Yet', c.owed - billed], ['Total Owed', c.owed]], 'sum-up'),
-    h('ul', { class: 'list' }, next && go(next.billedCents == null ? 'Enter Billed Amount' : 'Change Billed Amount', () => openStatement(c, next), next.billedCents == null && 'This bill is estimated from your entries'),
+    totals(
+      [
+        ['This Bill', next?.remainingCents || 0],
+        ...(bills.length > 1 ? [['Other Bills', billed - next.remainingCents]] : []),
+        ['Not Billed Yet', c.owed - billed],
+        ['Total Owed', c.owed]
+      ],
+      'sum-up'
+    ),
+    h('ul', { class: 'list' }, next && go(
+      next.billedCents == null ? 'Enter Billed Amount' : 'Change Billed Amount',
+      () => openStatement(c, next),
+      next.billedCents == null && 'This bill is estimated from your entries'
+    ),
       h('li', {}, h('a', { class: 'item slim', href: `#statements/${encodeURIComponent(id)}` }, h('span', { class: 'grow' }, h('strong', {}, 'All Statements')), icon('right'))))),
     bonusLine(c, m),
-    c.caps.length > 0 && section('Bonus Caps', null, h('div', { class: 'list' }, capBars(c)), h('p', { class: 'hint inset' }, c.rules.capPeriod === 'statement' ? `Caps reset after ${showDay(closeFor(m.today, c.statementDay))}.` : 'Caps reset on the 1st of the month.')),
+    c.caps.length > 0 && section(
+      'Bonus Caps',
+      null,
+      h('div', { class: 'list' }, capBars(c)),
+      h(
+        'p',
+        { class: 'hint inset' },
+        c.rules.capPeriod === 'statement' ? `Caps reset after ${showDay(closeFor(m.today, c.statementDay))}.` : 'Caps reset on the 1st of the month.'
+      )
+    ),
     swipe(h('div', { class: 'ledger section' }, monthNav(redraw), totals([['Payments & Refunds', sum((n) => n > 0), 'in'], ['Purchases', sum((n) => n < 0), 'out']], 'tall'),
       list.length ? dayGroups(list, m, { forId: id }) : h('p', { class: 'muted section' }, 'Nothing recorded this month.')), redraw)] };
 }
@@ -69,7 +126,26 @@ const NONE = 'None chosen yet. Tap to choose, so miles are right.';
 function bonusLine(c, m) {
   const own = c.presetId === 'custom' && c.rules.bonuses[0];
   if (!c.rules.choose && !own) return null;
-  const line = (value, detail, onclick) => h('ul', { class: 'list' }, h('li', {}, h('button', { type: 'button', class: 'item', onclick }, h('span', { class: 'grow' }, h('strong', {}, 'Bonus Categories'), h('small', { class: value === NONE ? 'warn' : '' }, value), detail && h('small', {}, detail)), icon('right'))));
+  const line = (value, detail, onclick) => h(
+    'ul',
+    { class: 'list' },
+    h(
+      'li',
+      {},
+      h(
+        'button',
+        { type: 'button', class: 'item', onclick },
+        h(
+          'span',
+          { class: 'grow' },
+          h('strong', {}, 'Bonus Categories'),
+          h('small', { class: value === NONE ? 'warn' : '' }, value),
+          detail && h('small', {}, detail)
+        ),
+        icon('right')
+      )
+    )
+  );
   if (own) return line(own.categories === '*' ? 'Everything' : CATEGORIES.filter((x) => own.categories.includes(x.id)).map((x) => x.name).join(', ') || NONE, null, () => openOwnBonus(c));
   const next = (c.picks || []).find((p) => p.from > m.today);
   return line(groupNames(picksAt(c.picks, m.today)) || NONE, next && `${groupNames(next.groups)} from ${showDate(next.from)}`, () => openPicks(c));
@@ -84,7 +160,16 @@ function openPicks(c) {
   const { today } = model(); const first = !c.picks?.length; const latest = c.picks?.at(-1)?.groups || [];
   const p = pickers(c.rules.choose, latest);
   const starts = select([[nextQuarter(today), `Next Quarter, ${showDate(nextQuarter(today))}`], [quarterStart(today), 'This Quarter, to Fix a Mistake']], nextQuarter(today));
-  sheet({ title: 'Bonus Categories', body: [p.fields, !first && field('Starts', starts), h('p', { class: 'hint' }, first ? 'This is used for everything on the card until you change it.' : 'The bank lets you change this each quarter. Miles from before then stay the same.'), h('p', { class: 'hint' }, 'Choose the same ones with the bank, as this app can’t do that for you.')],
+  sheet({ title: 'Bonus Categories', body: [
+    p.fields,
+    !first && field('Starts', starts),
+    h(
+      'p',
+      { class: 'hint' },
+      first ? 'This is used for everything on the card until you change it.' : 'The bank lets you change this each quarter. Miles from before then stay the same.'
+    ),
+    h('p', { class: 'hint' }, 'Choose the same ones with the bank, as this app can’t do that for you.')
+  ],
     onSave() {
       const groups = p.read(); if (typeof groups === 'string') return groups;
       if (!groups.length) return 'Choose at least one category.';
@@ -110,7 +195,12 @@ function statementRow(c, s) {
   return h('li', { class: 'item bill' },
     h('span', { class: 'grow' }, h('strong', { class: s.status === 'overdue' ? 'warn' : '' }, s.status === 'overdue' ? 'Overdue' : note),
       s.status === 'overdue' && s.paidCents > 0 && h('small', {}, note), billDates(s)),
-    h('button', { type: 'button', class: 'link num', onclick: () => openStatement(c, s), 'aria-label': `${money(s.amountCents)}, edit billed amount` }, money(s.amountCents), h('small', {}, s.billedCents == null ? 'Estimated' : 'Billed')),
+    h(
+      'button',
+      { type: 'button', class: 'link num', onclick: () => openStatement(c, s), 'aria-label': `${money(s.amountCents)}, edit billed amount` },
+      money(s.amountCents),
+      h('small', {}, s.billedCents == null ? 'Estimated' : 'Billed')
+    ),
     s.remainingCents > 0 && button(ready ? 'Pay' : 'Pay Early', () => openTxn(null, payPreset(c, s)), ready ? 'small primary' : 'small'));
 }
 
@@ -132,7 +222,18 @@ function openStatement(c, s) {
 /** Adds or edits a card. `from` is an account that turns into one. It keeps its id, so every entry comes with it. */
 export function openCard(existing, from) {
   const type = from ? guessPreset(from.name) : PRESETS[0].id;
-  const c = existing || { id: from?.id || newId(), name: from?.name || '', presetId: type, last4: '', statementDay: null, dueMode: 'days', dueValue: 25, openingOwedCents: from ? owedBefore(from, model().txns) : 0, openingDate: model().today, openingMiles: 0 };
+  const c = existing || {
+    id: from?.id || newId(),
+    name: from?.name || '',
+    presetId: type,
+    last4: '',
+    statementDay: null,
+    dueMode: 'days',
+    dueValue: 25,
+    openingOwedCents: from ? owedBefore(from, model().txns) : 0,
+    openingDate: model().today,
+    openingMiles: 0
+  };
   let editor;
   const rulesBox = h('div');
   const drawRules = (id, rules) => { editor = rulesEditor(id, rules); rulesBox.replaceChildren(editor.el); };
@@ -143,7 +244,12 @@ export function openCard(existing, from) {
   } });
   // A new card asks for its first choice here. Later changes have a start date, so they're made from the card's page.
   const picksBox = h('div', { class: 'stack' }); let picks = null;
-  const drawPicks = () => { const count = presetRules(preset.value).choose; picks = count && (!existing || existing.presetId !== preset.value) ? pickers(count, []) : null; picksBox.replaceChildren(...(picks?.fields || [])); picksBox.hidden = !picks; };
+  const drawPicks = () => {
+    const count = presetRules(preset.value).choose;
+    picks = count && (!existing || existing.presetId !== preset.value) ? pickers(count, []) : null;
+    picksBox.replaceChildren(...(picks?.fields || []));
+    picksBox.hidden = !picks;
+  };
   drawPicks();
   drawRules(c.presetId, c.rules || presetRules(c.presetId));
   const last4 = input({ inputmode: 'numeric', maxlength: 4, value: c.last4 || '', placeholder: 'Optional' });
@@ -190,10 +296,34 @@ export function openCard(existing, from) {
       const groups = picks ? picks.read() : []; if (typeof groups === 'string') return groups;
       if (picks && !groups.length) return 'Choose your bonus category. Miles depend on it.';
       const chosen = picks ? (groups.length ? [{ from: quarterStart(model().today), groups }] : null) : r.choose ? existing?.picks : null;
-      store.put('cards', { id: c.id, name: name.value.trim(), presetId: preset.value, last4: last4.value, statementDay, dueMode: mode.value, dueValue, payOn: payOn.value, payDay: payDayValue, payFromId: payFrom.value || null, openingOwedCents, openingDate: owedDate.value, openingMiles: Number(mText), rules: r, ...(chosen && { picks: chosen }) }, ...(from ? ['accounts', { id: from.id, deleted: true }] : []));
+      store.put(
+        'cards',
+        {
+          id: c.id,
+          name: name.value.trim(),
+          presetId: preset.value,
+          last4: last4.value,
+          statementDay,
+          dueMode: mode.value,
+          dueValue,
+          payOn: payOn.value,
+          payDay: payDayValue,
+          payFromId: payFrom.value || null,
+          openingOwedCents,
+          openingDate: owedDate.value,
+          openingMiles: Number(mText),
+          rules: r,
+          ...(chosen && { picks: chosen })
+        },
+        ...(from ? ['accounts', { id: from.id, deleted: true }] : [])
+      );
       toast(existing ? 'Card updated' : from ? `${name.value.trim()} is now a credit card` : 'Card added');
     },
-    onDelete: existing && (async () => await ask(`Delete ${c.name}?`, 'Its miles, caps and statements disappear. Its expenses stay in your history and budget.', 'Delete Card') && attempt(() => store.remove('cards', c.id))),
+    onDelete: existing && (async () => await ask(
+      `Delete ${c.name}?`,
+      'Its miles, caps and statements disappear. Its expenses stay in your history and budget.',
+      'Delete Card'
+    ) && attempt(() => store.remove('cards', c.id))),
     deleteLabel: 'Delete Card' });
 }
 
@@ -220,14 +350,25 @@ function rulesEditor(presetId, rules) {
   show();
   const el = h('section', {}, h('h3', {}, 'Miles Rules'), summary,
     p.notes.length > 0 && h('ul', { class: 'notes' }, p.notes.map((n) => h('li', {}, n))),
-    p.sources.length > 0 && h('p', { class: 'hint' }, `From these pages, checked on ${showDate(LAST_CHECKED)}. Banks change terms, so check yours too. `, p.sources.map((s, i) => [i > 0 && ', ', h('a', { href: s, target: '_blank', rel: 'noreferrer' }, new URL(s).hostname)])),
+    p.sources.length > 0 && h(
+      'p',
+      { class: 'hint' },
+      `From these pages, checked on ${showDate(LAST_CHECKED)}. Banks change terms, so check yours too. `,
+      p.sources.map((s, i) => [i > 0 && ', ', h('a', { href: s, target: '_blank', rel: 'noreferrer' }, new URL(s).hostname)])
+    ),
     h('details', { open: presetId === 'custom' }, h('summary', {}, 'Edit Rules'),
       h('p', { class: 'hint' }, `Rates are in ${r.pointName} per S$1.`),
       h('div', { class: 'cols' }, field('Base Rate, Local', local), field('Base Rate, Foreign', foreign)),
       h('div', { class: 'cols' }, field('Points', pts), field('Convert to This Many Miles', mi)),
       caps.length > 0 && h('div', { class: 'cols' }, field('Caps Reset', period), field('Caps Go By', basis)),
       caps.map(({ c, el: x }) => field(`${c.name} Cap`, x)),
-      bonuses.map((b) => h('fieldset', {}, h('legend', {}, `Bonus: ${b.b.name}`), field('Rate', b.rate), b.b.slot == null && [h('p', { class: 'label' }, 'Ways of Paying'), b.methods.el, h('p', { class: 'label' }, 'Categories'), b.cats.el])),
+      bonuses.map((b) => h(
+        'fieldset',
+        {},
+        h('legend', {}, `Bonus: ${b.b.name}`),
+        field('Rate', b.rate),
+        b.b.slot == null && [h('p', { class: 'label' }, 'Ways of Paying'), b.methods.el, h('p', { class: 'label' }, 'Categories'), b.cats.el]
+      )),
       h('fieldset', {}, h('legend', {}, 'Earns Nothing'), none.el)));
   return { el, read() {
     const all = [local, foreign, pts, mi, ...bonuses.map((b) => b.rate)].map(value);

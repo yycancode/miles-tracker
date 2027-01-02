@@ -49,11 +49,37 @@ function calculator(m) {
     const buy = { amountCents: cents, date: m.today, category: w.way.anyCategory ? category.value : w.way.category, method: w.way.method };
     const ranked = rankCards(m.cards, m.txns, buy); const best = ranked[0];
     const same = w.place.miles === 'KrisFlyer miles';
-    out.replaceChildren(h('dl', { class: `totals ${same ? 'sum-up' : ''}` }, h('div', {}, h('dt', {}, w.place.miles), h('dd', { class: 'num' }, count(extra))), h('div', {}, h('dt', {}, 'Card Miles'), h('dd', { class: 'num' }, best ? count(best.miles) : '0')),
+    out.replaceChildren(h('dl', { class: `totals ${same ? 'sum-up' : ''}` }, h('div', {}, h('dt', {}, w.place.miles), h('dd', { class: 'num' }, count(extra))), h(
+      'div',
+      {},
+      h('dt', {}, 'Card Miles'),
+      h('dd', { class: 'num' }, best ? count(best.miles) : '0')
+    ),
       same && h('div', {}, h('dt', {}, 'Estimated Total'), h('dd', { class: 'num' }, count(extra + (best?.miles || 0))))),
-    ranked.length ? h('ul', { class: 'list' }, ranked.map((r) => h('li', { class: 'item' }, h('span', { class: 'grow' }, h('strong', {}, r.card.name), h('small', {}, r.label)), h('span', { class: 'num' }, `${count(r.miles)} miles`))))
+    ranked.length ? h(
+      'ul',
+      { class: 'list' },
+      ranked.map((r) => h(
+        'li',
+        { class: 'item' },
+        h('span', { class: 'grow' }, h('strong', {}, r.card.name), h('small', {}, r.label)),
+        h('span', { class: 'num' }, `${count(r.miles)} miles`)
+      ))
+    )
       : h('p', { class: 'hint' }, 'Add your cards under Miles to see which earns most here.'),
-    best ? h('div', {}, button('Record This Purchase', () => openTxn(null, { ...buy, ...categoryFor(buy.category, m.book), accountId: best.card.id, merchant: w.place.name })), h('p', { class: 'hint' }, `This records the purchase and its card miles. ${w.place.miles} from ${w.place.name} aren’t added to your total here.`)) : '');
+    best ? h(
+      'div',
+      {},
+      button(
+        'Record This Purchase',
+        () => openTxn(null, { ...buy, ...categoryFor(buy.category, m.book), accountId: best.card.id, merchant: w.place.name })
+      ),
+      h(
+        'p',
+        { class: 'hint' },
+        `This records the purchase and its card miles. ${w.place.miles} from ${w.place.name} aren’t added to your total here.`
+      )
+    ) : '');
   }
   fill();
   return h('div', { class: 'panel stack calc' }, field('Where', way), h('div', { class: 'cols' }, field('Amount in S$', amount), rateField, categoryField), out);
@@ -63,7 +89,12 @@ function placePanel(p, today) {
   const promos = livePromos(p, today);
   const old = diffDays(p.checked, today) > OLD_AFTER;
   return h('article', { class: 'panel stack place' }, h('div', {}, h('h3', {}, p.name), h('p', { class: 'muted' }, p.by)),
-    h('dl', { class: 'rates' }, p.usual && h('div', {}, h('dt', {}, 'Usual Rate'), h('dd', {}, p.usual)), p.ways.map((w) => h('div', {}, h('dt', {}, w.name, w.rateNote && h('small', {}, w.rateNote)), h('dd', { class: 'num' }, `${w.rate} per S$1`)))),
+    h(
+      'dl',
+      { class: 'rates' },
+      p.usual && h('div', {}, h('dt', {}, 'Usual Rate'), h('dd', {}, p.usual)),
+      p.ways.map((w) => h('div', {}, h('dt', {}, w.name, w.rateNote && h('small', {}, w.rateNote)), h('dd', { class: 'num' }, `${w.rate} per S$1`)))
+    ),
     promos.map((x) => h('p', {}, h('strong', {}, x.text), ` Until ${showDate(x.until)}. `, ext(x.url, 'Details'))),
     h('ul', { class: 'notes' }, p.know.map((k) => h('li', {}, k))),
     h('p', { class: old ? 'warn' : 'muted' }, `${old ? 'May be out of date. ' : ''}Checked ${showDate(p.checked)}. Sources: `, p.sources.flatMap(([name, url], i) => [i ? ', ' : '', ext(url, name)])),

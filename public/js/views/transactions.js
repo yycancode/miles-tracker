@@ -16,12 +16,20 @@ import { showBudget } from './stats.js';
 const view = { tab: 'daily', day: null, search: false, text: '', account: '', category: '' };
 const PAGE = 200;
 export const leaveSearch = () => { view.search = false; view.text = ''; };
-const short = (c) => { const n = Math.abs(c) / 100; return (c < 0 ? '−' : '') + (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 10000 ? `${(n / 1000).toFixed(0)}K` : n >= 1000 ? Math.round(n) : n.toFixed(2)); };
+const short = (c) => {
+  const n = Math.abs(c) / 100;
+  return (c < 0 ? '−' : '') + (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 10000 ? `${(n / 1000).toFixed(0)}K` : n >= 1000 ? Math.round(n) : n.toFixed(2));
+};
 
 export function transactions(redraw) {
   const m = model();
   if (!m.accounts.length && !m.debits.length && !m.cards.length && !m.txns.length) return welcome();
-  const actions = [iconButton('search', view.search ? 'Close search' : 'Search', () => { view.search = !view.search; view.text = ''; redraw(); document.querySelector('#main [type=search]')?.focus(); }, { 'aria-pressed': String(view.search) })];
+  const actions = [iconButton(
+    'search',
+    view.search ? 'Close search' : 'Search',
+    () => { view.search = !view.search; view.text = ''; redraw(); document.querySelector('#main [type=search]')?.focus(); },
+    { 'aria-pressed': String(view.search) }
+  )];
   if (view.search) return { actions, title: 'Search', tab: 'transactions', body: search(m) };
   const yearly = view.tab === 'monthly';
   const year = period.value.slice(0, 4);
@@ -35,19 +43,32 @@ export function transactions(redraw) {
 const welcome = () => h('div', { class: 'welcome' }, h('h2', {}, 'Start With a Card or Account'),
   h('p', {}, 'Cards track miles, caps and due dates. Accounts track your bank, cash and e-wallet balances.'),
   h('div', { class: 'row' }, button('Add Card', () => openCard(), 'primary'), button('Add Account', () => openAccount())),
-  h('p', { class: 'hint' }, 'On iPhone or iPad, add this app to your Home Screen before entering anything. Data is saved only on this device. To bring data from another device, import a backup under More. To bring in past spending from Money Manager, use Import Entries there.'));
+  h(
+    'p',
+    { class: 'hint' },
+    'On iPhone or iPad, add this app to your Home Screen before entering anything. Data is saved only on this device. To bring data from another device, import a backup under More. To bring in past spending from Money Manager, use Import Entries there.'
+  ));
 
 /** What's left of the month's budget. Opens the budgets in Stats. */
 function budgetLeft(m) {
   const limit = m.budgets.find((b) => b.category === '_total')?.limitCents; if (!limit || view.tab === 'monthly') return null;
   const { spent } = flow(m.txns.filter((t) => monthOf(t.date) === period.value)); const over = spent > limit;
-  return h('a', { class: 'budget-left', href: '#stats', onclick: showBudget }, h('span', { class: 'between' }, h('strong', { class: `num ${over ? 'warn' : ''}` }, over ? `${money(spent - limit)} over budget` : `${money(limit - spent)} left in budget`), h('span', { class: 'num muted' }, `of ${money(limit)}`)),
+  return h('a', { class: 'budget-left', href: '#stats', onclick: showBudget }, h(
+    'span',
+    { class: 'between' },
+    h('strong', { class: `num ${over ? 'warn' : ''}` }, over ? `${money(spent - limit)} over budget` : `${money(limit - spent)} left in budget`),
+    h('span', { class: 'num muted' }, `of ${money(limit)}`)
+  ),
     bar(spent / limit, 'Monthly budget used', over ? 'over' : ''));
 }
 /** Bills to pay now or within a week. Each one opens its payment, and goes once it's paid. */
 function billsDue(m) {
   const { ready, upcoming } = billsToPay(m.cards); const soon = addDays(m.today, 7);
-  return [...ready, ...upcoming.filter((b) => !b.statement.open && b.statement.dueDate <= soon)].map(({ card, statement: s }) => h('button', { type: 'button', class: `pay-bill ${s.status === 'overdue' ? 'late' : ''}`, onclick: () => openTxn(null, payPreset(card, s)) },
+  return [...ready, ...upcoming.filter((b) => !b.statement.open && b.statement.dueDate <= soon)].map(({ card, statement: s }) => h('button', {
+    type: 'button',
+    class: `pay-bill ${s.status === 'overdue' ? 'late' : ''}`,
+    onclick: () => openTxn(null, payPreset(card, s))
+  },
     h('span', { class: 'grow' }, h('strong', {}, `Pay ${card.name}`), dueText(s, m.today)), h('span', { class: 'num' }, money(s.remainingCents)), icon('right')));
 }
 
@@ -69,10 +90,23 @@ function calendar(m, shown, redraw) {
   const list = byDay.get(day) || [];
   return [h('div', {}, h('div', { class: 'calendar' }, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((x) => h('span', { class: 'dow' }, x)),
     weeksOf(period.value).flatMap(([from]) => [0, 1, 2, 3, 4, 5, 6].map((n) => cell(addDays(from, n)))))),
-  list.length ? dayGroups(list, m) : h('p', { class: 'muted section' }, `Nothing recorded on ${showDay(day)}.`), h('div', { class: 'toolbar' }, button('Add Entry for This Day', () => openTxn(null, { date: day })))];
+  list.length ? dayGroups(list, m) : h('p', { class: 'muted section' }, `Nothing recorded on ${showDay(day)}.`), h(
+    'div',
+    { class: 'toolbar' },
+    button('Add Entry for This Day', () => openTxn(null, { date: day }))
+  )];
 }
 
-const sums = (txns) => { const f = flow(txns); return !f.income && !f.spent ? h('span', { class: 'num muted' }, money(0)) : h('span', { class: 'sums num' }, h('span', { class: f.income ? 'in' : 'muted' }, money(f.income)), h('span', { class: f.spent ? 'out' : 'muted' }, money(f.spent)), h('small', {}, money(f.net))); };
+const sums = (txns) => {
+  const f = flow(txns);
+  return !f.income && !f.spent ? h('span', { class: 'num muted' }, money(0)) : h(
+    'span',
+    { class: 'sums num' },
+    h('span', { class: f.income ? 'in' : 'muted' }, money(f.income)),
+    h('span', { class: f.spent ? 'out' : 'muted' }, money(f.spent)),
+    h('small', {}, money(f.net))
+  );
+};
 
 function weekly(m) {
   const all = weeksOf(period.value).reverse().map(([from, to]) => ({ from, to, list: m.txns.filter((t) => t.date >= from && t.date <= to) }));
@@ -88,7 +122,11 @@ function monthly(m, shown, redraw) {
   const last = year === m.today.slice(0, 4) ? monthOf(m.today) : `${year}-12`;
   const months = []; for (let x = last; x.slice(0, 4) === year; x = addMonths(x, -1)) months.push(x);
   const later = shown.some((t) => monthOf(t.date) > last) ? [...new Set(shown.map((t) => monthOf(t.date)).filter((x) => x > last))].sort().reverse() : [];
-  return h('ul', { class: 'list section' }, [...later, ...months].map((x) => h('li', {}, h('button', { type: 'button', class: 'item', onclick: () => { period.month = x; view.tab = 'daily'; redraw(); } },
+  return h('ul', { class: 'list section' }, [...later, ...months].map((x) => h('li', {}, h('button', {
+    type: 'button',
+    class: 'item',
+    onclick: () => { period.month = x; view.tab = 'daily'; redraw(); }
+  },
     h('strong', { class: 'grow' }, showMonth(x).split(' ')[0]), sums(shown.filter((t) => monthOf(t.date) === x))))));
 }
 
@@ -109,6 +147,25 @@ function search(m) {
   draw();
   return [h('div', { class: 'filters' },
     input({ type: 'search', placeholder: 'Search all months', 'aria-label': 'Search entries', value: view.text, oninput: (e) => { view.text = e.target.value; limit = PAGE; draw(); } }),
-    pick('category', [['', 'All Categories'], ...[...m.book.top('expense', true), ...m.book.top('income', true)].flatMap((c) => [c, ...m.book.children(c.id, true)]).map((c) => [c.id, m.book.fullName(c.id)])], 'Category'),
-    pick('account', [['', 'All Cards and Accounts'], ...m.cards.map((c) => [c.id, c.name]), ...[...m.debits, ...m.accounts, ...m.people].map((a) => [a.id, a.name]), ...m.closed.map((a) => [a.id, `${a.name} (closed)`])], 'Card, account or friend')), out];
+    pick(
+      'category',
+      [
+        ['', 'All Categories'],
+        ...[
+          ...m.book.top('expense', true),
+          ...m.book.top('income', true)
+        ].flatMap((c) => [c, ...m.book.children(c.id, true)]).map((c) => [c.id, m.book.fullName(c.id)])
+      ],
+      'Category'
+    ),
+    pick(
+      'account',
+      [
+        ['', 'All Cards and Accounts'],
+        ...m.cards.map((c) => [c.id, c.name]),
+        ...[...m.debits, ...m.accounts, ...m.people].map((a) => [a.id, a.name]),
+        ...m.closed.map((a) => [a.id, `${a.name} (closed)`])
+      ],
+      'Card, account or friend'
+    )), out];
 }

@@ -4,7 +4,7 @@ import { seedCategories, tidySeeds } from './domain/categories.js';
 import { EVERY } from './domain/repeats.js';
 
 export const SCHEMA = 4;
-export const COLLECTIONS = ['accounts', 'cards', 'txns', 'statements', 'budgets', 'categories', 'favourites', 'repeats'];
+const COLLECTIONS = ['accounts', 'cards', 'txns', 'statements', 'budgets', 'categories', 'favourites', 'repeats'];
 const blank = () => ({ version: SCHEMA, ...Object.fromEntries(COLLECTIONS.map((c) => [c, []])) });
 export const emptyState = blank;
 

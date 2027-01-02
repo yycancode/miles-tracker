@@ -48,15 +48,30 @@ export function importPage(redraw) {
   const page = (...body) => ({ title: 'Import Entries', back: 'more', body });
   if (!job) return page(h('div', { class: 'panel' }, h('h2', {}, 'Bring In Your Past Spending'),
     h('p', {}, 'Choose a file exported from Money Manager, or any CSV or Excel file with one entry on each row. It’s read on this device and isn’t uploaded.'),
-    h('ul', { class: 'notes' }, h('li', {}, 'Imported entries count in Transactions, Stats and budgets.'), h('li', {}, 'They don’t change your balances, card bills or miles.'), h('li', {}, 'Nothing is saved until you’ve checked it.')),
+    h(
+      'ul',
+      { class: 'notes' },
+      h('li', {}, 'Imported entries count in Transactions, Stats and budgets.'),
+      h('li', {}, 'They don’t change your balances, card bills or miles.'),
+      h('li', {}, 'Nothing is saved until you’ve checked it.')
+    ),
     h('div', { class: 'row' }, picker('Choose File', redraw, 'primary'))),
   h('p', { class: 'hint inset' }, 'Your accounts, cards and categories are made from the file. Export a backup first, in case you want to go back.'));
 
   const { table, cols } = job; const mine = job;
   const again = h('div', { class: 'between file' }, h('strong', { class: 'grow' }, job.name), picker('Change File', redraw, 'small'));
-  const headings = [[-1, 'Not in This File'], ...Array.from({ length: Math.max(...table.slice(cols.row, cols.row + 20).map((r) => r.length)) }, (_, i) => [i, String(table[cols.row][i] || '').trim().slice(0, 40) || `Column ${i + 1}`])];
+  const headings = [
+    [-1, 'Not in This File'],
+    ...Array.from(
+      { length: Math.max(...table.slice(cols.row, cols.row + 20).map((r) => r.length)) },
+      (_, i) => [i, String(table[cols.row][i] || '').trim().slice(0, 40) || `Column ${i + 1}`]
+    )
+  ];
   const missing = ['date', 'account', 'amount'].filter((k) => cols[k] < 0);
-  const columns = h('details', { open: missing.length > 0 || job.columnsOpen, ontoggle: (e) => { mine.columnsOpen = e.target.open; } }, h('summary', {}, 'Columns'), h('div', { class: 'form-group' }, FIELDS.map(([k, name]) =>
+  const columns = h('details', {
+    open: missing.length > 0 || job.columnsOpen,
+    ontoggle: (e) => { mine.columnsOpen = e.target.open; }
+  }, h('summary', {}, 'Columns'), h('div', { class: 'form-group' }, FIELDS.map(([k, name]) =>
     row(name, null, select(headings, cols[k], { 'data-key': `col-${k}`, onchange: (e) => { job.cols = withColumn(cols, table, k, Number(e.target.value)); job.order = null; redraw(); } })))));
   if (missing.length) return page(again, h('p', { role: 'alert' }, `Choose which column has the ${missing.map((k) => FIELDS.find(([f]) => f === k)[1].toLowerCase()).join(', the ')}.`), columns);
 
@@ -80,26 +95,76 @@ export function importPage(redraw) {
     const amount = (text, key, sign = 1) => row(text, g.name, moneyInput({ value: f[key] ? centsInput(sign * f[key]) : '', 'data-key': `amount-${g.key}`, oninput: (e) => {
       const v = e.target.value.trim() ? parseCents(e.target.value, { allowNegative: true }) : 0;
       if (v == null) mine.bad.set(g.key, `Enter an amount for ${g.name}, such as 2500.00.`); else { mine.bad.delete(g.key); keep({ [key]: sign * v }); } } }));
-    const day = (text, key, value) => row(text, g.name, input({ inputmode: 'numeric', maxlength: 2, value: value ?? '', 'data-key': `${key}-${g.key}`, oninput: (e) => keep({ [key]: e.target.value.trim() }) }));
+    const day = (text, key, value) => row(
+      text,
+      g.name,
+      input({
+        inputmode: 'numeric',
+        maxlength: 2,
+        value: value ?? '',
+        'data-key': `${key}-${g.key}`,
+        oninput: (e) => keep({ [key]: e.target.value.trim() })
+      })
+    );
     // Some cards earn a bonus only on what you've chosen with the bank.
-    const bonus = () => { const n = presetRules(f.presetId || guessPreset(g.name)).choose || 0; const now = f.groups || []; return Array.from({ length: n }, (_, i) => row(n > 1 ? `Bonus Category ${i + 1}` : 'Bonus Category', g.name,
-      select([['', 'Choose'], ...Object.entries(GROUPS).map(([id, [name]]) => [id, name])], now[i] || '', { 'data-key': `bonus${i}-${g.key}`, onchange: (e) => { const groups = Array.from({ length: n }, (_, j) => (j === i ? e.target.value : match().fresh[g.key].groups?.[j] || '')); keep({ groups }); } }))); };
-    const details = !isNew ? [] : f.kind === 'card' ? [row('Card Type', g.name, select(PRESETS.map((x) => [x.id, x.name]), f.presetId || guessPreset(g.name), { onchange: (e) => keep({ presetId: e.target.value, groups: [] }, true) })), bonus(),
+    const bonus = () => { const n = presetRules(f.presetId || guessPreset(g.name)).choose || 0; const now = f.groups || []; return Array.from({ length: n }, (_, i) => row(
+      n > 1 ? `Bonus Category ${i + 1}` : 'Bonus Category',
+      g.name,
+      select(
+        [['', 'Choose'], ...Object.entries(GROUPS).map(([id, [name]]) => [id, name])],
+        now[i] || '',
+        {
+          'data-key': `bonus${i}-${g.key}`,
+          onchange: (e) => {
+            const groups = Array.from({ length: n }, (_, j) => (j === i ? e.target.value : match().fresh[g.key].groups?.[j] || ''));
+            keep({ groups });
+          }
+        }
+      ))); };
+    const details = !isNew ? [] : f.kind === 'card' ? [row(
+      'Card Type',
+      g.name,
+      select(
+        PRESETS.map((x) => [x.id, x.name]),
+        f.presetId || guessPreset(g.name),
+        { onchange: (e) => keep({ presetId: e.target.value, groups: [] }, true) }
+      )
+    ), bonus(),
       day('Statement Day', 'statementDay', f.statementDay), day('Due, Days After Statement', 'dueValue', f.dueValue ?? 25), amount('Owed Today', 'openingOwedCents')]
       : f.kind === 'debit' ? [row('Bank Account It Uses', g.name, select([['', 'Link Later'], ...choices.banks], f.bankId || '', { onchange: (e) => keep({ bankId: e.target.value || null }) }))]
         : [f.kind === 'loan' ? amount('Owed Today', 'openingCents', -1) : amount('Balance Today', 'openingCents')];
-    return h('div', { class: 'match-group' }, row(g.name, entries(g.count), select([...kinds, ...accounts.map((a) => [a.id, a.closed ? `${a.name} (Closed)` : a.name]), ['closed', 'Closed Account']], isNew ? `new:${f.kind}` : choices.accounts[g.key], { 'data-key': `acc-${g.key}`, onchange: (e) => {
+    return h('div', { class: 'match-group' }, row(g.name, entries(g.count), select([
+      ...kinds,
+      ...accounts.map((a) => [a.id, a.closed ? `${a.name} (Closed)` : a.name]),
+      ['closed', 'Closed Account']
+    ], isNew ? `new:${f.kind}` : choices.accounts[g.key], { 'data-key': `acc-${g.key}`, onchange: (e) => {
       const { value } = e.target; const kind = value.startsWith('new:') && value.slice(4); const v = kind ? 'new' : value;
       mine.picked.accounts[g.key] = v; mine.bad.delete(g.key); if (kind) keep({ kind }, true); else redraw(); } })), details);
   };
   const categoryRow = ([id, g]) => row(g.name, `${entries(g.count)}${g.subs.size ? `, ${g.subs.size} ${g.subs.size === 1 ? 'subcategory' : 'subcategories'}` : ''}`,
-    select([['new', 'Add as New'], ...m.book.top(g.kind, true).flatMap((c) => [c, ...m.book.children(c.id, true)]).map((c) => [c.id, m.book.fullName(c.id)])], choices.categories[id], { 'data-key': `cat-${id}`, onchange: (e) => { job.picked.categories[id] = e.target.value; redraw(); } }));
-  const categories = (kind, title) => { const list = [...names.categories].filter(([, g]) => g.kind === kind); return list.length > 0 && section(title, null, h('div', { class: 'form-group' }, list.map(categoryRow))); };
+    select(
+      [
+        ['new', 'Add as New'],
+        ...m.book.top(g.kind, true).flatMap((c) => [c, ...m.book.children(c.id, true)]).map((c) => [c.id, m.book.fullName(c.id)])
+      ],
+      choices.categories[id],
+      { 'data-key': `cat-${id}`, onchange: (e) => { job.picked.categories[id] = e.target.value; redraw(); } }
+    ));
+  const categories = (kind, title) => {
+    const list = [...names.categories].filter(([, g]) => g.kind === kind);
+    return list.length > 0 && section(title, null, h('div', { class: 'form-group' }, list.map(categoryRow)));
+  };
 
   const save = () => {
     const now = match(); const whole = (v, max) => /^\d+$/.test(v) && +v >= 1 && +v <= max;
     /** Says what's missing and goes to the box that needs it. */
-    const fix = (problem, key) => { toast(problem); const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`); el?.setAttribute('aria-invalid', 'true'); el?.scrollIntoView({ block: 'center' }); if (el?.localName !== 'select' || usingKeys()) el?.focus({ preventScroll: true }); };
+    const fix = (problem, key) => {
+      toast(problem);
+      const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
+      el?.setAttribute('aria-invalid', 'true');
+      el?.scrollIntoView({ block: 'center' });
+      if (el?.localName !== 'select' || usingKeys()) el?.focus({ preventScroll: true });
+    };
     for (const [k, v] of Object.entries(now.accounts)) {
       if (v !== 'new') continue;
       const f = now.fresh[k]; const { name } = names.accounts.get(k);
@@ -119,13 +184,68 @@ export function importPage(redraw) {
     toast(`${entries(n)} imported`, { label: 'Undo', run: undoImport });
   };
   return page(again, dates,
-    section('Accounts', null, h('p', { class: 'muted' }, 'Each one is added as new, with a type guessed from its name. Change any that are wrong. A closed account only keeps its name on old entries.'), h('div', { class: 'form-group' }, [...names.accounts.values()].map(accountRow))),
+    section(
+      'Accounts',
+      null,
+      h(
+        'p',
+        { class: 'muted' },
+        'Each one is added as new, with a type guessed from its name. Change any that are wrong. A closed account only keeps its name on old entries.'
+      ),
+      h('div', { class: 'form-group' }, [...names.accounts.values()].map(accountRow))
+    ),
     categories('expense', 'Expense Categories'), categories('income', 'Income Categories'),
-    section('Check Before Importing', null, h('dl', { class: 'form-group facts' }, [['New Entries', count(out.added.length)], days.length && ['Dates', days[0] === days.at(-1) ? showDate(days[0]) : `${showDate(days[0])} to ${showDate(days.at(-1))}`], ['Income', money(f.income)], ['Expenses', money(f.spent)], moved && ['Transfers', count(moved)], out.already && ['Already Imported, Skipped', count(out.already)]].filter(Boolean).map(([k, v]) => h('div', { class: 'line' }, h('dt', {}, k), h('dd', { class: 'num' }, v))))),
-    out.duplicates.length > 0 && h('div', { class: 'form-group' }, h('label', { class: 'switch' }, h('span', {}, 'Include Possible Duplicates', h('small', {}, `${entries(out.duplicates.length)} with the same date, amount and account as one already here`)), h('input', { type: 'checkbox', checked: job.includeDuplicates, 'data-key': 'dupes', onchange: (e) => { job.includeDuplicates = e.target.checked; redraw(); } })),
-      h('ul', { class: 'rows' }, out.duplicates.slice(0, SHOWN).map((t) => h('li', {}, h('span', {}, `${showDate(t.date)}, ${t.merchant || m.book.name(t.category)}`), h('span', { class: 'num' }, money(t.amountCents)))))),
+    section(
+      'Check Before Importing',
+      null,
+      h(
+        'dl',
+        { class: 'form-group facts' },
+        [
+          ['New Entries', count(out.added.length)],
+          days.length && ['Dates', days[0] === days.at(-1) ? showDate(days[0]) : `${showDate(days[0])} to ${showDate(days.at(-1))}`],
+          ['Income', money(f.income)],
+          ['Expenses', money(f.spent)],
+          moved && ['Transfers', count(moved)],
+          out.already && ['Already Imported, Skipped', count(out.already)]
+        ].filter(Boolean).map(([k, v]) => h('div', { class: 'line' }, h('dt', {}, k), h('dd', { class: 'num' }, v)))
+      )
+    ),
+    out.duplicates.length > 0 && h('div', { class: 'form-group' }, h(
+      'label',
+      { class: 'switch' },
+      h(
+        'span',
+        {},
+        'Include Possible Duplicates',
+        h('small', {}, `${entries(out.duplicates.length)} with the same date, amount and account as one already here`)
+      ),
+      h(
+        'input',
+        {
+          type: 'checkbox',
+          checked: job.includeDuplicates,
+          'data-key': 'dupes',
+          onchange: (e) => { job.includeDuplicates = e.target.checked; redraw(); }
+        }
+      )
+    ),
+      h(
+        'ul',
+        { class: 'rows' },
+        out.duplicates.slice(0, SHOWN).map((t) => h(
+          'li',
+          {},
+          h('span', {}, `${showDate(t.date)}, ${t.merchant || m.book.name(t.category)}`),
+          h('span', { class: 'num' }, money(t.amountCents))
+        ))
+      )),
     trouble([...read.problems, ...out.problems]), columns,
-    out.added.length ? button(`Import ${count(out.added.length)} ${out.added.length === 1 ? 'Entry' : 'Entries'}`, save, 'primary wide') : h('p', { class: 'muted' }, 'There’s nothing new to import.'));
+    out.added.length ? button(
+      `Import ${count(out.added.length)} ${out.added.length === 1 ? 'Entry' : 'Entries'}`,
+      save,
+      'primary wide'
+    ) : h('p', { class: 'muted' }, 'There’s nothing new to import.'));
 }
 /** One choice in a group: a name with a detail under it, and its control. */
 function row(name, detail, control) {
@@ -133,8 +253,16 @@ function row(name, detail, control) {
   return h('div', { class: 'line match' }, h('label', { for: control.id }, name, detail && h('small', {}, detail)), control);
 }
 const sampleDate = (table, cols) => String(table.slice(cols.row + 1).map((r) => r[cols.date]).find((x) => /^\s*\d{1,2}[/.-]\d{1,2}[/.-]\d/.test(x || '')) || '').trim().split(/[ T]/)[0];
-const trouble = (list) => list.length > 0 && h('details', {}, h('summary', {}, `${count(list.length)} ${list.length === 1 ? 'row needs' : 'rows need'} attention`), h('p', { class: 'hint' }, 'These won’t be imported. Fix them in the file and import it again, or add them by hand.'),
-  h('ul', { class: 'form-group rows' }, list.slice(0, SHOWN).map((p) => h('li', {}, h('span', {}, `Row ${p.row}: ${p.why}.`, p.text && h('small', {}, p.text))))), list.length > SHOWN && h('p', { class: 'hint' }, `And ${count(list.length - SHOWN)} more.`));
+const trouble = (list) => list.length > 0 && h('details', {}, h('summary', {}, `${count(list.length)} ${list.length === 1 ? 'row needs' : 'rows need'} attention`), h(
+  'p',
+  { class: 'hint' },
+  'These won’t be imported. Fix them in the file and import it again, or add them by hand.'
+),
+  h(
+    'ul',
+    { class: 'form-group rows' },
+    list.slice(0, SHOWN).map((p) => h('li', {}, h('span', {}, `Row ${p.row}: ${p.why}.`, p.text && h('small', {}, p.text))))
+  ), list.length > SHOWN && h('p', { class: 'hint' }, `And ${count(list.length - SHOWN)} more.`));
 
 /** Saves entries as a CSV file for a spreadsheet. */
 export function openExport() {

@@ -20,10 +20,22 @@ export function categories(redraw) {
   };
   const row = (c, i, list, sub) => h('li', { class: `item ${sub ? 'sub-item' : ''}` },
     h('button', { type: 'button', class: 'grow plain', onclick: () => openCategory(c) }, tile(categoryLook(c.id, book)), h('span', {}, c.name, c.hidden && h('small', {}, 'Hidden'))),
-    ordering && [iconButton('up', `Move ${c.name} up`, move(list, i, -1), { disabled: i === 0, 'data-key': `up-${c.id}` }), iconButton('down', `Move ${c.name} down`, move(list, i, 1), { disabled: i === list.length - 1, 'data-key': `down-${c.id}` })]);
+    ordering && [
+      iconButton('up', `Move ${c.name} up`, move(list, i, -1), { disabled: i === 0, 'data-key': `up-${c.id}` }),
+      iconButton('down', `Move ${c.name} down`, move(list, i, 1), { disabled: i === list.length - 1, 'data-key': `down-${c.id}` })
+    ]);
   const top = book.top(kind, true);
-  return { title: 'Categories', back: 'more', actions: book.top(kind, true).length > 1 || ordering ? [button(ordering ? 'Done' : 'Reorder', () => { ordering = !ordering; redraw(); }, 'quiet')] : [], tabs: tabs('Kind', [['expense', 'Expenses'], ['income', 'Income']], kind, (v) => { kind = v; redraw(); }), body: [
-    !top.length ? empty(kind === 'income' ? 'No income categories yet.' : 'No categories yet. Add your own, such as Hawker or Groceries.') : h('ul', { class: 'list' }, top.flatMap((c, i) => { const subs = book.children(c.id, true); return [row(c, i, top, false), ...subs.map((x, n) => row(x, n, subs, true))]; })),
+  return { title: 'Categories', back: 'more', actions: book.top(kind, true).length > 1 || ordering ? [button(ordering ? 'Done' : 'Reorder', () => { ordering = !ordering; redraw(); }, 'quiet')] : [], tabs: tabs(
+    'Kind',
+    [['expense', 'Expenses'], ['income', 'Income']],
+    kind,
+    (v) => { kind = v; redraw(); }
+  ), body: [
+    !top.length ? empty(kind === 'income' ? 'No income categories yet.' : 'No categories yet. Add your own, such as Hawker or Groceries.') : h(
+      'ul',
+      { class: 'list' },
+      top.flatMap((c, i) => { const subs = book.children(c.id, true); return [row(c, i, top, false), ...subs.map((x, n) => row(x, n, subs, true))]; })
+    ),
     h('div', { class: 'toolbar' }, button('New Category', () => openCategory(null, { wanted: kind }), 'primary'))] };
 }
 
@@ -36,7 +48,16 @@ export function openCategory(c, { wanted = kind, onDone } = {}) {
   // Until you choose, the picture and miles type follow the name.
   let chosen = !!c;
   const name = input({ value: c?.name || '', maxlength: 40, oninput: () => { if (!chosen && type === 'expense' && !parent.value) miles.value = guessType(name.value); show(); } });
-  const parent = select([['', 'None, it’s a main category'], ...book.top(type, true).filter((x) => x.id !== c?.id).map((x) => [x.id, x.name])], c?.parentId || '', { onchange: () => { if (parent.value && !c) miles.value = ''; if (!parent.value && !miles.value) miles.value = guessType(name.value); wording(); show(); } });
+  const parent = select(
+    [['', 'None, it’s a main category'], ...book.top(type, true).filter((x) => x.id !== c?.id).map((x) => [x.id, x.name])],
+    c?.parentId || '',
+    {onchange: () => {
+      if (parent.value && !c) miles.value = '';
+      if (!parent.value && !miles.value) miles.value = guessType(name.value);
+      wording();
+      show();
+    }}
+  );
   const miles = select([['', 'Same as Its Main Category'], ...CATEGORIES.map((x) => [x.id, x.name])], c ? (c.milesType || '') : 'other', { onchange: () => { chosen = true; show(); } });
   const wording = () => { miles.options[0].hidden = !parent.value; };
   wording();
@@ -44,9 +65,25 @@ export function openCategory(c, { wanted = kind, onDone } = {}) {
   /** What it will look like, using the same rules as everywhere else. */
   const look = () => {
     const draft = { id: 'draft', kind: type, parentId: parent.value || null, milesType: type === 'expense' ? miles.value || null : null, ...picked };
-    return categoryLook(c?.id || 'draft', { get: (id) => (id === (c?.id || 'draft') ? draft : book.get(id)), root: () => parent.value || c?.id || 'draft', milesType: () => draft.milesType || book.milesType(parent.value) });
+    return categoryLook(
+      c?.id || 'draft',
+      {
+        get: (id) => (id === (c?.id || 'draft') ? draft : book.get(id)),
+        root: () => parent.value || c?.id || 'draft',
+        milesType: () => draft.milesType || book.milesType(parent.value)
+      }
+    );
   };
-  const options = (label, key, list, draw) => h('div', { class: `swatches pick-${key}`, role: 'radiogroup', 'aria-label': label }, list.map(([v, text]) => h('label', { title: text }, h('input', { type: 'radio', name: key, value: v, 'aria-label': text, onchange: () => { picked[key] = v; show(); } }), draw(v))));
+  const options = (label, key, list, draw) => h(
+    'div',
+    { class: `swatches pick-${key}`, role: 'radiogroup', 'aria-label': label },
+    list.map(([v, text]) => h(
+      'label',
+      { title: text },
+      h('input', { type: 'radio', name: key, value: v, 'aria-label': text, onchange: () => { picked[key] = v; show(); } }),
+      draw(v)
+    ))
+  );
   const icons = options('Icon', 'icon', CHOICES, (v) => h('span', {}, icon(v)));
   const tones = options('Colour', 'tone', COLOURS, (v) => h('span', { class: `tone-${v}` }));
   function show() {
@@ -58,7 +95,12 @@ export function openCategory(c, { wanted = kind, onDone } = {}) {
   const hidden = h('input', { type: 'checkbox', checked: !!c?.hidden });
   const used = c && (m.txns.some((t) => t.category === c.id) || m.repeats.some((r) => r.template.category === c.id) || m.favourites.some((f) => f.template.category === c.id));
   sheet({ title: c ? 'Edit Category' : type === 'income' ? 'New Income Category' : 'New Category',
-    body: [preview, field('Name', name), h('div', { class: 'field' }, h('p', { class: 'label' }, 'Colour'), tones), h('div', { class: 'field' }, h('p', { class: 'label' }, 'Icon'), icons), subs.length ? null : field('Part Of', parent),
+    body: [preview, field('Name', name), h(
+      'div',
+      { class: 'field' },
+      h('p', { class: 'label' }, 'Colour'),
+      tones
+    ), h('div', { class: 'field' }, h('p', { class: 'label' }, 'Icon'), icons), subs.length ? null : field('Part Of', parent),
       type === 'expense' && field('Counts for Miles As', miles, 'Banks give bonuses by type of shop. This starts as a guess from the name, so check it.'),
       c && h('label', { class: 'switch' }, h('span', {}, 'Hide When Adding Entries', h('small', {}, 'Past entries keep it')), hidden)].filter(Boolean),
     onSave() {
@@ -68,7 +110,19 @@ export function openCategory(c, { wanted = kind, onDone } = {}) {
       if (siblings.some((x) => x.id !== c?.id && x.name.toLowerCase() === text.toLowerCase())) return 'There’s already a category with this name.';
       const order = c && (c.parentId || null) === parentId ? c.order : siblings.length ? Math.max(...siblings.map((x) => x.order)) + 1 : 0;
       const id = c?.id || newId();
-      store.put('categories', { id, name: text, kind: type, parentId, order, hidden: hidden.checked, ...picked, ...(type === 'expense' ? { milesType: miles.value || (parentId ? null : 'other') } : {}) });
+      store.put(
+        'categories',
+        {
+          id,
+          name: text,
+          kind: type,
+          parentId,
+          order,
+          hidden: hidden.checked,
+          ...picked,
+          ...(type === 'expense' ? { milesType: miles.value || (parentId ? null : 'other') } : {})
+        }
+      );
       onDone?.(id);
       toast(c ? 'Category updated' : 'Category added');
     },
@@ -83,12 +137,36 @@ const describe = (t, m) => [t.amountCents ? money(t.amountCents) : 'Amount not s
 export function openFavourites(use = (template) => openTxn(null, template)) {
   const m = model();
   const ref = sheet({ title: 'Favourites', body: m.favourites.length
-    ? [h('ul', { class: 'list' }, m.favourites.map((f) => h('li', {}, h('button', { type: 'button', class: 'item', onclick: () => { ref.close(); use(f.template); } }, h('span', { class: 'grow' }, h('strong', {}, f.name), h('small', {}, describe(f.template, m))))))), h('a', { href: '#favourites', onclick: () => ref.close() }, 'Edit Favourites')]
+    ? [
+      h(
+        'ul',
+        { class: 'list' },
+        m.favourites.map((f) => h(
+          'li',
+          {},
+          h(
+            'button',
+            { type: 'button', class: 'item', onclick: () => { ref.close(); use(f.template); } },
+            h('span', { class: 'grow' }, h('strong', {}, f.name), h('small', {}, describe(f.template, m)))
+          )
+        ))
+      ),
+      h('a', { href: '#favourites', onclick: () => ref.close() }, 'Edit Favourites')
+    ]
     : h('p', {}, 'No favourites yet. While adding an entry, tap the button with the date, then Save as Favourite.') });
 }
 export function favourites() {
   const m = model();
-  return { title: 'Favourites', back: 'more', body: m.favourites.length ? h('ul', { class: 'list' }, m.favourites.map((f) => h('li', { class: 'item' }, h('span', { class: 'grow' }, h('strong', {}, f.name), h('small', {}, describe(f.template, m))), button('Edit', () => editFavourite(f), 'small'))))
+  return { title: 'Favourites', back: 'more', body: m.favourites.length ? h(
+    'ul',
+    { class: 'list' },
+    m.favourites.map((f) => h(
+      'li',
+      { class: 'item' },
+      h('span', { class: 'grow' }, h('strong', {}, f.name), h('small', {}, describe(f.template, m))),
+      button('Edit', () => editFavourite(f), 'small')
+    ))
+  )
     : empty('No favourites yet. While adding an entry, tap the button with the date, then Save as Favourite.') };
 }
 function editFavourite(f) {
@@ -100,7 +178,22 @@ function editFavourite(f) {
 const repeatName = (r, m) => r.template.merchant || (r.template.type === 'transfer' ? `To ${m.name(r.template.toId)}` : m.book.name(r.template.category));
 export function repeats() {
   const m = model();
-  return { title: 'Repeating Entries', back: 'more', body: m.repeats.length ? h('ul', { class: 'list' }, m.repeats.map((r) => h('li', { class: 'item' }, h('span', { class: 'grow' }, h('strong', {}, repeatName(r, m)), h('small', {}, describe(r.template, m)), h('small', {}, `${EVERY.find(([k]) => k === r.every)[1]}, next on ${showDate(nextRepeat(r, m.today))}`)), button('Edit', () => editRepeat(r), 'small'))))
+  return { title: 'Repeating Entries', back: 'more', body: m.repeats.length ? h(
+    'ul',
+    { class: 'list' },
+    m.repeats.map((r) => h(
+      'li',
+      { class: 'item' },
+      h(
+        'span',
+        { class: 'grow' },
+        h('strong', {}, repeatName(r, m)),
+        h('small', {}, describe(r.template, m)),
+        h('small', {}, `${EVERY.find(([k]) => k === r.every)[1]}, next on ${showDate(nextRepeat(r, m.today))}`)
+      ),
+      button('Edit', () => editRepeat(r), 'small')
+    ))
+  )
     : empty('Nothing repeats yet. While adding an entry, tap the button with the date, then choose how often it repeats.') };
 }
 function editRepeat(r) {

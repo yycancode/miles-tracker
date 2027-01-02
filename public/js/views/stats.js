@@ -38,13 +38,32 @@ function breakdown(m, shown) {
   const share = (n) => { const p = n / total * 100; return p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`; };
   // Each category keeps its own colour. One used earlier in the list gets another step, so two never look the same.
   const seen = new Map();
-  const looks = new Map(slices.map(([id]) => { const [, tone] = categoryLook(id, m.book); const n = seen.get(tone) || 0; seen.set(tone, n + 1); return [id, `tone-${tone} ${['', 'step-1', 'step-2'][n % 3]}`]; }));
+  const looks = new Map(slices.map(([id]) => {
+    const [, tone] = categoryLook(id, m.book);
+    const n = seen.get(tone) || 0;
+    seen.set(tone, n + 1);
+    return [id, `tone-${tone} ${['', 'step-1', 'step-2'][n % 3]}`];
+  }));
   const parts = slices.map(([id, n]) => ({ id, n, look: looks.get(id), name: m.book.name(id), share: share(n) }));
   if (rest > 0) parts.push({ n: rest, look: 'rest', name: 'Others', share: share(rest) });
   const row = ([id, n]) => h('li', {}, h('a', { class: 'item slim', href: `#category/${encodeURIComponent(id)}` },
-    tile(categoryLook(id, m.book), looks.get(id) || 'rest'), h('span', { class: 'grow' }, h('strong', {}, m.book.name(id))), h('span', { class: 'pct num' }, n > 0 ? share(n) : '–'), h('span', { class: 'num' }, money(n))));
+    tile(categoryLook(id, m.book), looks.get(id) || 'rest'), h(
+      'span',
+      { class: 'grow' },
+      h('strong', {}, m.book.name(id))
+    ), h('span', { class: 'pct num' }, n > 0 ? share(n) : '–'), h('span', { class: 'num' }, money(n))));
   const paid = [...byAccount(shown, view.kind)].sort((a, b) => b[1] - a[1]); const has = (id) => [...m.cards, ...m.accounts, ...m.debits, ...m.people, ...m.closed].some((a) => a.id === id);
-  const paidRow = ([id, n]) => h('li', {}, h(has(id) ? 'a' : 'span', { class: 'item', href: has(id) ? `#account/${encodeURIComponent(id)}` : null }, face(id, m), h('span', { class: 'grow' }, h('strong', {}, m.name(id))), h('span', { class: 'num' }, money(n))));
+  const paidRow = ([id, n]) => h(
+    'li',
+    {},
+    h(
+      has(id) ? 'a' : 'span',
+      { class: 'item', href: has(id) ? `#account/${encodeURIComponent(id)}` : null },
+      face(id, m),
+      h('span', { class: 'grow' }, h('strong', {}, m.name(id))),
+      h('span', { class: 'num' }, money(n))
+    )
+  );
   const onlyCards = paid.every(([id]) => [...m.cards, ...m.debits].some((c) => c.id === id));
   return h('div', { class: 'breakdown' }, total > 0 && pie(parts, total), h('ul', { class: 'list' }, rows.slice(0, rest > 0 ? slices.length : rows.length).map(row)),
     rest > 0 && section('Others', h('span', { class: 'num' }, money(rest)), h('ul', { class: 'list' }, rows.slice(slices.length).map(row))),
@@ -64,7 +83,15 @@ function pie(parts, total) {
     return path;
   });
   const income = view.kind === 'income';
-  return h('div', { class: 'pie' }, s('svg', { viewBox: '0 0 100 100', role: 'img', 'aria-label': `Split by category: ${parts.map((p) => `${p.name}, ${money(p.n)}, ${p.share}`).join('; ')}` }, shapes),
+  return h('div', { class: 'pie' }, s(
+    'svg',
+    {
+      viewBox: '0 0 100 100',
+      role: 'img',
+      'aria-label': `Split by category: ${parts.map((p) => `${p.name}, ${money(p.n)}, ${p.share}`).join('; ')}`
+    },
+    shapes
+  ),
     h('p', {}, income ? 'Income' : 'Expenses', ' ', h('strong', { class: 'num' }, money(total)), ` ${parts[0].share} ${income ? 'from' : 'on'} ${parts[0].name}`));
 }
 
@@ -81,7 +108,11 @@ function trend(m, kind, categoryId, redraw) {
   const caption = h('p', { class: 'between' }); const show = (i) => caption.replaceChildren(h('span', {}, showMonth(months[i])), h('strong', { class: 'num' }, money(values[i])));
   const now = Math.max(0, months.indexOf(period.value)); show(now);
   return section(kind === 'income' ? 'Income by Month' : 'Spending by Month', null, h('div', { class: 'chart' }, caption,
-    h('div', { class: 'trend' }, months.map((x, i) => h('button', { type: 'button', 'aria-label': `${showMonth(x)}, ${money(values[i])}`, 'aria-pressed': String(x === period.value), 'data-key': `bar-${x}`,
+    h('div', { class: 'trend' }, months.map((x, i) => h('button', {
+      type: 'button',
+      'aria-label': `${showMonth(x)}, ${money(values[i])}`,
+      'aria-pressed': String(x === period.value),
+      'data-key': `bar-${x}`,
       onmouseenter: () => show(i), onfocus: () => show(i), onmouseleave: () => show(now), onclick: () => { period.month = x; view.span = 'month'; redraw(); } },
     h('span', { class: 'column' }, h('span', { vars: { height: `${Math.max(0, values[i]) / max * 100}%` } })), h('small', { 'aria-hidden': 'true' }, showMonthShort(x).slice(0, 1)))))));
 }
@@ -95,7 +126,22 @@ export function category(redraw, id) {
   const list = m.txns.filter((t) => inSpan(t) && (kind === 'income' ? t.type === 'income' : t.type === 'expense' || t.type === 'refund') && m.book.root(t.category || (kind === 'income' ? 'income-other' : 'other')) === id);
   const subs = [...byCategory(list, kind)].sort((a, b) => b[1] - a[1]);
   const total = subs.reduce((n, [, x]) => n + x, 0);
-  return { title: m.book.name(id), back: 'stats', body: [swipe(h('div', { class: 'ledger' }, monthNav(redraw, step, label), h('div', { class: 'lead' }, h('p', { class: 'muted' }, kind === 'income' ? 'Received' : 'Spent'), h('p', { class: 'figure num' }, money(total))),
-    (subs.length > 1 || (subs[0] && subs[0][0] !== id)) && h('ul', { class: 'list section' }, subs.map(([k, n]) => h('li', { class: 'item slim' }, tile(categoryLook(k, m.book)), h('span', { class: 'grow' }, k === id ? `${m.book.name(id)}, no subcategory` : m.book.name(k)), h('span', { class: 'num' }, money(n)))))), redraw, step),
+  return { title: m.book.name(id), back: 'stats', body: [swipe(h('div', { class: 'ledger' }, monthNav(redraw, step, label), h(
+    'div',
+    { class: 'lead' },
+    h('p', { class: 'muted' }, kind === 'income' ? 'Received' : 'Spent'),
+    h('p', { class: 'figure num' }, money(total))
+  ),
+    (subs.length > 1 || (subs[0] && subs[0][0] !== id)) && h(
+      'ul',
+      { class: 'list section' },
+      subs.map(([k, n]) => h(
+        'li',
+        { class: 'item slim' },
+        tile(categoryLook(k, m.book)),
+        h('span', { class: 'grow' }, k === id ? `${m.book.name(id)}, no subcategory` : m.book.name(k)),
+        h('span', { class: 'num' }, money(n))
+      ))
+    )), redraw, step),
   trend(m, kind, id, redraw), h('div', { class: 'ledger' }, list.length ? dayGroups(list, m, { withMonth: !!label }) : h('p', { class: 'muted section' }, 'Nothing recorded in this period.'))] };
 }

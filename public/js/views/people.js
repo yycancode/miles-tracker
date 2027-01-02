@@ -9,8 +9,18 @@ import { dayGroups, title } from './shared.js';
 const link = (p) => `#account/${encodeURIComponent(p.id)}`;
 const save = ({ balance, ...p }, changes) => store.put('accounts', { ...p, ...changes });
 
-export const personRow = (p) => h('li', {}, h('a', { class: 'item', href: link(p) }, h('span', { class: 'slot', 'aria-hidden': 'true' }, icon('person')), h('span', { class: 'grow' }, h('strong', {}, p.name), p.balance > 0 && p.chaseOn && h('small', {}, `Ask on ${showDay(p.chaseOn)}`)),
-  h('span', { class: 'right num' }, h('span', { class: p.balance > 0 ? 'in' : p.balance < 0 ? 'out' : 'muted' }, money(Math.abs(p.balance))), h('small', {}, p.balance > 0 ? 'Owes you' : p.balance < 0 ? 'You owe' : 'Settled'))));
+export const personRow = (p) => h('li', {}, h('a', { class: 'item', href: link(p) }, h('span', { class: 'slot', 'aria-hidden': 'true' }, icon('person')), h(
+  'span',
+  { class: 'grow' },
+  h('strong', {}, p.name),
+  p.balance > 0 && p.chaseOn && h('small', {}, `Ask on ${showDay(p.chaseOn)}`)
+),
+  h(
+    'span',
+    { class: 'right num' },
+    h('span', { class: p.balance > 0 ? 'in' : p.balance < 0 ? 'out' : 'muted' }, money(Math.abs(p.balance))),
+    h('small', {}, p.balance > 0 ? 'Owes you' : p.balance < 0 ? 'You owe' : 'Settled')
+  )));
 
 /** Friends whose reminder date has come, shown above your transactions. */
 export const chaseNotices = (m) => m.people.filter((p) => p.balance > 0 && p.chaseOn && p.chaseOn <= m.today)
@@ -41,8 +51,25 @@ export function personPage(p) {
       p.balance < 0 && button('Pay Back', () => openTxn(null, { type: 'transfer', accountId: own, toId: p.id, amountCents: -p.balance }), 'primary'),
       button('They Paid for Me', () => openTxn(null, { type: 'expense', accountId: p.id }))),
     p.balance > 0 && p.chaseOn && h('p', { class: 'muted' }, `You’ll be reminded on ${showDate(p.chaseOn)}.`),
-    open.length > 0 && section('Still to Be Repaid', null, h('ul', { class: 'list' }, open.map(({ t, cents }) => h('li', { class: 'item' }, h('span', { class: 'grow' }, h('strong', {}, title(t, m)), h('small', {}, showDate(t.date))), h('span', { class: 'num' }, money(cents)))))),
-    list.length ? section('History', null, h('div', { class: 'ledger' }, dayGroups(list, m, { withMonth: true, forId: p.id }))) : h('p', { class: 'muted' }, 'Nothing shared yet. Split an expense to add one.')] };
+    open.length > 0 && section(
+      'Still to Be Repaid',
+      null,
+      h(
+        'ul',
+        { class: 'list' },
+        open.map(({ t, cents }) => h(
+          'li',
+          { class: 'item' },
+          h('span', { class: 'grow' }, h('strong', {}, title(t, m)), h('small', {}, showDate(t.date))),
+          h('span', { class: 'num' }, money(cents))
+        ))
+      )
+    ),
+    list.length ? section(
+      'History',
+      null,
+      h('div', { class: 'ledger' }, dayGroups(list, m, { withMonth: true, forId: p.id }))
+    ) : h('p', { class: 'muted' }, 'Nothing shared yet. Split an expense to add one.')] };
 }
 
 export function openPerson(p) {
