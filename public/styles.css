@@ -1118,6 +1118,8 @@ section > .segmented { margin-top: 10px; }
   .bar:has(select) .long-month { display: none; }
 }
 @container (max-width: 20rem) {
+  .bar:has(#actions > :nth-child(2)) { flex-wrap: wrap; }
+  .bar > #title { overflow-wrap: normal; }
   .totals { grid-template-columns: minmax(0, 1fr); }
   .item { flex-wrap: wrap; }
   .month-nav h2, #title { font-size: 1.25rem; }

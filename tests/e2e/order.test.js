@@ -11,6 +11,12 @@ test('accounts and their groups can be put in order, which shows everywhere and 
   await addAccountsAndCards(app); await app.go('accounts');
   const money = `return [...document.querySelectorAll('.totals dd')].map((x) => x.textContent)`; const before = await app.run(money);
   assert.deepEqual(await heads(app), ['Credit Cards', 'Bank and Cash']);
+  // The title and both buttons each stay on one line.
+  for (const w of [320, 360, 390]) for (const size of ['xs', '', 'l', 'xl']) {
+    await app.size(w, 800); const broken = await app.run(`document.documentElement.dataset.size = '${size}'; await tick(); return [...document.querySelectorAll('.bar #title, #actions button')].filter((x) => { const r = document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].filter((b) => b.width > 1).map((b) => Math.round((b.top + b.bottom) / 2 / 12))).size > 1; }).map((x) => x.textContent)`);
+    assert.deepEqual(broken, [], `${w} ${size}`); assert.ok(await app.overflow() <= 0);
+  }
+  await app.size(390, 844); await app.run('delete document.documentElement.dataset.size');
   await app.run(`btn('Reorder').click(); await tick();`);
   assert.equal(await app.run(`return document.querySelector('[aria-label="Move Credit Cards up"]').disabled && document.querySelector('[aria-label="Move Bank and Cash down"]').disabled`), true);
   await press(app, 'Move Bank and Cash up'); await press(app, 'Move Cash up'); await press(app, 'Move UOB PRVI Miles up'); await press(app, 'Move UOB PRVI Miles up');

@@ -4,7 +4,7 @@ import { money } from '../domain/money.js';
 import { addDays, isDate, showDate, showDay } from '../domain/dates.js';
 import { outstanding, personEffect } from '../domain/split.js';
 import { openTxn } from './txn-form.js';
-import { dayGroups, title, countSwitch, leftOut, leftOutNote } from './shared.js';
+import { dayGroups, title, countSwitch, leftOut, leftOutNote, worthTone } from './shared.js';
 
 const link = (p) => `#account/${encodeURIComponent(p.id)}`;
 const save = ({ balance, ...p }, changes) => store.put('accounts', { ...p, ...changes });
@@ -19,7 +19,7 @@ export const personRow = (p) => h('li', {}, h('a', { class: 'item', href: link(p
   h(
     'span',
     { class: 'right num' },
-    h('span', { class: p.uncounted ? 'muted' : p.balance > 0 ? 'in' : p.balance < 0 ? 'out' : 'muted' }, money(Math.abs(p.balance))),
+    h('span', { class: worthTone(p, p.balance) || 'muted' }, money(Math.abs(p.balance))),
     h('small', {}, p.balance > 0 ? 'Owes you' : p.balance < 0 ? 'You owe' : 'Settled')
   )));
 
@@ -45,7 +45,7 @@ export function personPage(p) {
   const list = m.txns.filter((t) => personEffect(p.id, t));
   const open = p.balance > 0 ? outstanding(p.id, m.txns) : [];
   return { title: p.name, back: 'accounts', actions: [button('Edit', () => openPerson(p), 'quiet')], body: [
-    h('div', { class: 'lead' }, h('p', { class: 'muted' }, p.balance > 0 ? 'Owes You' : p.balance < 0 ? 'You Owe' : 'Settled'), h('p', { class: 'figure num' }, money(Math.abs(p.balance))), leftOutNote(p)),
+    h('div', { class: 'lead' }, h('p', { class: 'muted' }, p.balance > 0 ? 'Owes You' : p.balance < 0 ? 'You Owe' : 'Settled'), h('p', { class: `figure num ${worthTone(p, p.balance)}` }, money(Math.abs(p.balance))), leftOutNote(p)),
     h('div', { class: 'toolbar' },
       p.balance > 0 && [button('Remind', () => remind(p), 'primary'), button('Record Repayment', () => openTxn(null, { type: 'transfer', accountId: p.id, toId: own, amountCents: p.balance })),
         button('Write Off', () => openTxn(null, { type: 'expense', accountId: p.id, amountCents: p.balance, category: 'other', merchant: `Not repaid by ${p.name}`.slice(0, 100) }))],

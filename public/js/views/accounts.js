@@ -9,7 +9,7 @@ import { openTxn } from './txn-form.js';
 import { openCard, cardPage } from './cards.js';
 import { personPage, personRow, openPerson } from './people.js';
 import { day, unpaid } from './bills.js';
-import { period, monthNav, swipe, totals, dayGroups, face, countSwitch, leftOut, leftOutNote } from './shared.js';
+import { period, monthNav, swipe, totals, dayGroups, face, countSwitch, leftOut, leftOutNote, worthTone } from './shared.js';
 
 let ordering = false; // arrows show only while putting accounts in order
 window.addEventListener('hashchange', () => { ordering = false; });
@@ -31,7 +31,7 @@ export function accounts(redraw) {
     button('Add Account', () => openAccount(), 'primary')
   );
   const { assets, debts } = worth(m);
-  const link = (x, size, detail, cents) => h(
+  const link = (x, size, detail, cents, value = cents) => h(
     'li',
     {},
     h(
@@ -39,7 +39,7 @@ export function accounts(redraw) {
       { class: 'item', href: `#account/${encodeURIComponent(x.id)}` },
       face(x.id, m, size),
       h('span', { class: 'grow' }, h('strong', {}, x.name), detail, cents != null && leftOut(x)),
-      cents != null && h('span', { class: `num ${x.uncounted ? 'muted' : cents < 0 ? 'warn' : ''}` }, money(cents))
+      cents != null && h('span', { class: `num ${worthTone(x, value)}` }, money(cents))
     )
   );
   const group = (name, side, rows) => section(name, side != null && h('span', { class: 'num' }, side), h('ul', { class: 'list' }, rows));
@@ -53,7 +53,7 @@ export function accounts(redraw) {
   const list = groups(m);
   /** Each group's side text, and how one of its rows looks. */
   const look = {
-    cards: [() => 'Owed', (c) => link(c, 'mid', due(c), c.owed)],
+    cards: [() => 'Owed', (c) => link(c, 'mid', due(c), c.owed, -c.owed)],
     debits: [() => null, (d) => link(d, '', h('small', { class: d.bankId ? '' : 'warn' }, d.bankId ? `From ${m.name(d.bankId)}` : 'Link a bank account to use it'))],
     people: [() => null, personRow]
   };
@@ -108,7 +108,7 @@ export function account(redraw, id) {
         'div',
         { class: 'lead' },
         h('p', { class: 'muted' }, acc.kind === 'loan' ? 'Owed' : 'Balance'),
-        h('p', { class: 'figure num' }, money(acc.kind === 'loan' ? -acc.balance : acc.balance)),
+        h('p', { class: `figure num ${worthTone(acc, acc.balance)}` }, money(acc.kind === 'loan' ? -acc.balance : acc.balance)),
         leftOutNote(acc)
       ),
     swipe(h(

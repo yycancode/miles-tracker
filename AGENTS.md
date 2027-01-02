@@ -49,7 +49,7 @@ Banks change terms often. Before editing a preset, check a current source, add i
 
 ## Interface
 - Version 3 has its own look: a plain page, with no coloured header, boxes, row lines or grey bands. Three rules run it. Anything with a fill can be tapped. The main colour is only ever a fill, for what's chosen and the main action, and never for text. Space separates things, and amounts share one right edge.
-- The usual colour is graphite, with income and assets in blue, and expenses and liabilities in red. Each entry follows this too. In the full list, transfers and adjustments are grey because they're neither. On an account's, card's or friend's page, money in is blue and money out is red. Money in also has a plus sign.
+- The usual colour is graphite, with income and assets in blue, and expenses and liabilities in red. Each entry follows this too. In the full list, transfers and adjustments are grey because they're neither. On an account's, card's or friend's page, money in is blue and money out is red. On Accounts, and on each one's own page, balances you have are blue, what you owe is red, and anything left out of the totals is grey. Money in also has a plus sign.
 - Gaps come from two variables: `--start` under a title or tabs, and `--apart` between sections. The first thing on a screen gets no margin of its own.
 - On phones the first tab shows today's date in place of "Transactions", so the labels fit at every font size. Screen readers still hear the name.
 - Keep one CSS rule per line, and open out long lines of JavaScript. Sizes for one part of the app sit with that part.

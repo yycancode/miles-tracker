@@ -64,7 +64,10 @@ export function countSwitch(x) {
   const el = h('label', { class: 'switch' }, h('span', {}, 'Count in Totals', h('small', {}, 'Adds to Assets or Liabilities on Accounts')), box);
   return { el, off: () => !box.checked };
 }
-export const leftOut = (x) => x.uncounted && h('small', {}, 'Not in totals');
+/** In a list the grey amount says so. Screen readers need the words. */
+export const leftOut = (x) => x.uncounted && h('span', { class: 'sr' }, 'Not in totals');
+/** Blue for what you have, red for what you owe, and grey for what's left out of the totals. */
+export const worthTone = (x, cents) => (x.uncounted ? 'muted' : cents > 0 ? 'in' : cents < 0 ? 'out' : '');
 export const leftOutNote = (x) => x.uncounted && h('p', { class: 'muted' }, 'Not counted in your totals.');
 /** Income, expenses and what's left, with the miles earned by the same entries if you have cards. */
 export const flowTotals = (txns, m) => {

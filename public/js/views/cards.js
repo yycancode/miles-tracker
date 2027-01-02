@@ -9,7 +9,7 @@ import { openTxn, payPreset } from './txn-form.js';
 import { capBars, billDates, day, dueText, unpaid } from './bills.js';
 import { effect, owedBefore } from '../domain/ledger.js';
 import { guessPreset } from '../domain/import.js';
-import { period, monthNav, swipe, totals, dayGroups, countSwitch, leftOutNote } from './shared.js';
+import { period, monthNav, swipe, totals, dayGroups, countSwitch, leftOutNote, worthTone } from './shared.js';
 
 const STATUS = { open: 'In Progress', upcoming: 'Coming Up', ready: 'Ready to Pay', overdue: 'Overdue', paid: 'Paid' };
 
@@ -86,7 +86,7 @@ export function cardPage(redraw, id, back = 'miles') {
         ['This Bill', next?.remainingCents || 0],
         ...(bills.length > 1 ? [['Other Bills', billed - next.remainingCents]] : []),
         ['Not Billed Yet', c.owed - billed],
-        ['Total Owed', c.owed]
+        ['Total Owed', c.owed, worthTone(c, -c.owed)]
       ],
       'sum-up'
     ),
