@@ -217,7 +217,7 @@ test('the entry page keeps its parts apart at every font size, and + is on every
     assert.ok(await app.overflow() <= 0, where);
     assert.deepEqual(await app.run(`const box = (q) => top().querySelector(q).getBoundingClientRect();
       const types = [...top().querySelectorAll('[name=type]')].map((x) => x.parentElement.getBoundingClientRect().top);
-      const cut = [...top().querySelectorAll('.words span, .cat-key, .quick button')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent);
+      const cut = [...top().querySelectorAll('.words span, .cat-key, .quick button, .pay[aria-label*=Est] > span:last-child')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent);
       return [box('.sign').right <= box('.amount').left + 1, new Set(types).size, cut]`), [true, 1, []], where);
     await app.run(`btn('Cancel').click(); await tick();`);
   }
