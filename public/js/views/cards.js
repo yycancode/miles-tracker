@@ -9,7 +9,7 @@ import { openTxn, payPreset } from './txn-form.js';
 import { capBars, billDates, day, dueText, unpaid } from './bills.js';
 import { effect, owedBefore } from '../domain/ledger.js';
 import { guessPreset } from '../domain/import.js';
-import { period, monthNav, swipe, totals, dayGroups } from './shared.js';
+import { period, monthNav, swipe, totals, dayGroups, countSwitch, leftOutNote } from './shared.js';
 
 const STATUS = { open: 'In Progress', upcoming: 'Coming Up', ready: 'Ready to Pay', overdue: 'Overdue', paid: 'Paid' };
 
@@ -90,6 +90,7 @@ export function cardPage(redraw, id, back = 'miles') {
       ],
       'sum-up'
     ),
+    leftOutNote(c),
     h('ul', { class: 'list' }, next && go(
       next.billedCents == null ? 'Enter Billed Amount' : 'Change Billed Amount',
       () => openStatement(c, next),
@@ -269,6 +270,7 @@ export function openCard(existing, from) {
   const owed = moneyInput({ value: c.openingOwedCents ? centsInput(c.openingOwedCents) : '' });
   const owedDate = input({ type: 'date', value: c.openingDate });
   const miles = input({ inputmode: 'numeric', value: c.openingMiles || '' });
+  const counts = countSwitch(existing || from);
   sheet({ title: existing ? 'Edit Card' : from ? 'Change to Credit Card' : 'Add Card',
     body: [field('Card Type', preset), h('div', { class: 'cols' }, field('Name', name), field('Last 4 Digits', last4)), picksBox,
       existing?.rules.choose && h('p', { class: 'hint' }, 'To change your bonus categories, tap Bonus Categories on the card’s page.'),
@@ -277,6 +279,7 @@ export function openCard(existing, from) {
       h('div', { class: 'cols' }, field('Pay On', payOn), payDayField),
       h('p', { class: 'hint' }, 'The bill shows on Transactions from this day, or a week before it’s due. You confirm each payment, and can always pay early.'),
       accounts.length > 0 && field('Usually Pay From', payFrom),
+      counts.el,
       h('h3', {}, 'Starting Point'),
       h('div', { class: 'cols' }, field('Already Owed', owed), field('As Of', owedDate)),
       h('p', { class: 'hint' }, 'The amount goes on the statement that covers this date. For a bill you’ve already received, use a date within that bill’s period.'),
@@ -313,7 +316,8 @@ export function openCard(existing, from) {
           openingDate: owedDate.value,
           openingMiles: Number(mText),
           rules: r,
-          ...(chosen && { picks: chosen })
+          ...(chosen && { picks: chosen }),
+          ...(counts.off() && { uncounted: true })
         },
         ...(from ? ['accounts', { id: from.id, deleted: true }] : [])
       );

@@ -11,6 +11,7 @@ export const emptyState = blank;
 const str = (v, max = 300) => typeof v === 'string' && v.length <= max;
 const id = (v) => str(v, 120) && v.length > 0 && !/\p{Surrogate}/u.test(v); // broken characters can't go in a link
 const shares = (v) => num(v) && Number.isInteger(v);
+const flag = (v) => typeof v === 'boolean';
 const cents = (v) => Number.isSafeInteger(v) && Math.abs(v) <= 1e12;
 const num = (v) => Number.isFinite(v) && v >= 0 && v <= 1e6;
 const day = (v) => Number.isInteger(v) && v >= 1 && v <= 31;
@@ -41,12 +42,12 @@ const split = (t) => (x) => ['expense', 'refund'].includes(t.type) && shape({ mo
   && new Set(x.people.map((p) => p.id)).size === x.people.length && x.people.reduce((n, p) => n + p.cents, 0) <= t.amountCents;
 
 const SPECS = {
-  accounts: shape({ name: str, kind: oneOf('person', ...ACCOUNT_KINDS.map(([k]) => k)), openingCents: cents, chaseOn: opt(isDate), closed: opt((v) => typeof v === 'boolean'),
+  accounts: shape({ name: str, kind: oneOf('person', ...ACCOUNT_KINDS.map(([k]) => k)), openingCents: cents, chaseOn: opt(isDate), closed: opt(flag), uncounted: opt(flag),
     last4: opt((v) => /^\d{0,4}$/.test(v)), bankId: opt(id) }),
   cards: (c) => (c.payOn !== 'custom' || day(c.payDay)) && shape({ name: str, presetId: id, last4: opt((v) => /^\d{0,4}$/.test(v)), statementDay: day,
     dueMode: oneOf('days', 'fixed'), dueValue: (v) => Number.isInteger(v) && v >= 1 && v <= 60,
     payOn: opt(oneOf('statement', 'due', 'custom')), payDay: (v) => opt(day)(v), payFromId: opt(id),
-    openingOwedCents: cents, openingDate: isDate, openingMiles: (v) => Number.isSafeInteger(v), rules,
+    openingOwedCents: cents, openingDate: isDate, openingMiles: (v) => Number.isSafeInteger(v), rules, uncounted: opt(flag),
     picks: opt(arr(shape({ from: isDate, groups: arr(oneOf(...Object.keys(GROUPS))) }))) })(c),
   txns: (v) => shape({
     type: oneOf('expense', 'refund', 'income', 'transfer', 'adjustment'),

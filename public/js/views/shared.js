@@ -58,6 +58,14 @@ export const totals = (items, as = '') => h(
   { class: `totals ${as}` },
   items.map(([label, cents, tone, text]) => h('div', {}, h('dt', {}, label), h('dd', { class: `num ${cents ? tone || '' : ''}` }, text ?? money(cents))))
 );
+/** The switch that keeps an account, card or friend out of Assets, Liabilities and Total. */
+export function countSwitch(x) {
+  const box = h('input', { type: 'checkbox', checked: !x?.uncounted });
+  const el = h('label', { class: 'switch' }, h('span', {}, 'Count in Totals', h('small', {}, 'Adds to Assets or Liabilities on Accounts')), box);
+  return { el, off: () => !box.checked };
+}
+export const leftOut = (x) => x.uncounted && h('small', {}, 'Not in totals');
+export const leftOutNote = (x) => x.uncounted && h('p', { class: 'muted' }, 'Not counted in your totals.');
 /** Income, expenses and what's left, with the miles earned by the same entries if you have cards. */
 export const flowTotals = (txns, m) => {
   const f = flow(txns); const ids = new Set(txns.map((t) => t.id));

@@ -3,12 +3,12 @@ import { model, store, newId } from '../model.js';
 import { ACCOUNT_KINDS } from '../presets.js';
 import { money, parseCents, centsInput } from '../domain/money.js';
 import { monthOf } from '../domain/dates.js';
-import { effect, moved } from '../domain/ledger.js';
+import { effect, moved, worth } from '../domain/ledger.js';
 import { openTxn } from './txn-form.js';
 import { openCard, cardPage } from './cards.js';
 import { personPage, personRow, openPerson } from './people.js';
 import { day, unpaid } from './bills.js';
-import { period, monthNav, swipe, totals, dayGroups, face } from './shared.js';
+import { period, monthNav, swipe, totals, dayGroups, face, countSwitch, leftOut, leftOutNote } from './shared.js';
 
 /** Kinds of account that are listed together. */
 const GROUPS = [['Bank and Cash', ['bank', 'savings', 'cash', 'ewallet', 'other']], ['Investments and CPF', ['investment', 'cpf']], ['Loans', ['loan']]];
@@ -19,9 +19,7 @@ export function accounts() {
     'No accounts yet. Add your bank, cash and e-wallet balances.',
     button('Add Account', () => openAccount(), 'primary')
   );
-  const owedToMe = m.people.reduce((n, p) => n + Math.max(0, p.balance), 0); const iOwe = m.people.reduce((n, p) => n + Math.max(0, -p.balance), 0);
-  const assets = m.accounts.filter((a) => a.kind !== 'loan').reduce((n, a) => n + a.balance, owedToMe);
-  const debts = m.accounts.filter((a) => a.kind === 'loan').reduce((n, a) => n - a.balance, 0) + m.cards.reduce((n, c) => n + c.owed, iOwe);
+  const { assets, debts } = worth(m);
   const link = (x, size, detail, cents) => h(
     'li',
     {},
@@ -29,8 +27,8 @@ export function accounts() {
       'a',
       { class: 'item', href: `#account/${encodeURIComponent(x.id)}` },
       face(x.id, m, size),
-      h('span', { class: 'grow' }, h('strong', {}, x.name), detail),
-      cents != null && h('span', { class: `num ${cents < 0 ? 'warn' : ''}` }, money(cents))
+      h('span', { class: 'grow' }, h('strong', {}, x.name), detail, cents != null && leftOut(x)),
+      cents != null && h('span', { class: `num ${x.uncounted ? 'muted' : cents < 0 ? 'warn' : ''}` }, money(cents))
     )
   );
   const group = (name, side, rows) => section(name, side != null && h('span', { class: 'num' }, side), h('ul', { class: 'list' }, rows));
@@ -39,13 +37,15 @@ export function accounts() {
     const bills = unpaid(c); const late = bills.filter((s) => s.status === 'overdue').reduce((n, s) => n + s.remainingCents, 0);
     return late ? h('small', { class: 'warn' }, `${money(late)} overdue`) : bills.length > 0 && h('small', {}, `${money(bills[0].remainingCents)} due ${day(bills[0].dueDate)}`);
   };
+  /** A group's sum, from the accounts that count. */
+  const sum = (list) => { const counted = list.filter((a) => !a.uncounted); return counted.length ? money(counted.reduce((n, a) => n + a.balance, 0)) : null; };
   const kinds = GROUPS.map(([name, list]) => [name, list.flatMap((k) => m.accounts.filter((a) => a.kind === k))]).filter(([, list]) => list.length);
   return { title: 'Accounts', actions: m.accounts.length > 0 ? [button([icon('transfer'), 'Transfer'], () => openTxn(null, { type: 'transfer' }), 'quiet')] : [], body: h(
     'div',
     { class: 'ledger beside' },
     h('div', { class: 'summary' }, totals([['Assets', assets, assets < 0 ? 'warn' : 'in'], ['Liabilities', debts, 'out'], ['Total', assets - debts, assets < debts ? 'warn' : '']], 'sum-up')),
     m.cards.length > 0 && group('Credit Cards', 'Owed', m.cards.map((c) => link(c, 'mid', due(c), c.owed))),
-    kinds.map(([name, list]) => group(name, money(list.reduce((n, a) => n + a.balance, 0)), list.map((a) => link(a, '', null, a.balance)))),
+    kinds.map(([name, list]) => group(name, sum(list), list.map((a) => link(a, '', null, a.balance)))),
     m.debits.length > 0 && group(
       'Debit Cards',
       null,
@@ -81,7 +81,8 @@ export function account(redraw, id) {
         'div',
         { class: 'lead' },
         h('p', { class: 'muted' }, acc.kind === 'loan' ? 'Owed' : 'Balance'),
-        h('p', { class: 'figure num' }, money(acc.kind === 'loan' ? -acc.balance : acc.balance))
+        h('p', { class: 'figure num' }, money(acc.kind === 'loan' ? -acc.balance : acc.balance)),
+        leftOutNote(acc)
       ),
     swipe(h(
       'div',
@@ -109,16 +110,17 @@ export function openAccount(a) {
   const bankField = field('Bank Account It Uses', bank, 'Spending with this card comes out of this account. Changing it affects new entries only.');
   const last4 = input({ inputmode: 'numeric', maxlength: 4, value: a?.last4 || '', placeholder: 'Optional' });
   const last4Field = field('Last 4 Digits', last4);
+  const counts = countSwitch(a);
   const closed = h('input', { type: 'checkbox', checked: !!a?.closed, onchange: () => label() });
   const label = () => {
     const debit = kind.value === 'debit';
     balanceField.querySelector('label').textContent = kind.value === 'loan' ? 'Amount You Owe' : 'Current Balance';
-    balanceField.hidden = debit || closed.checked; bankField.hidden = last4Field.hidden = !debit || closed.checked;
+    balanceField.hidden = counts.el.hidden = debit || closed.checked; bankField.hidden = last4Field.hidden = !debit || closed.checked;
   };
   label();
   const linked = a && m.debits.some((d) => d.bankId === a.id);
   const ref = sheet({ title: a ? 'Edit Account' : 'Add Account',
-    body: [field('Name', name), field('Type', kind), balanceField, bankField, last4Field,
+    body: [field('Name', name), field('Type', kind), balanceField, bankField, last4Field, counts.el,
       a?.closed && h('label', { class: 'switch' }, h('span', {}, 'Closed', h('small', {}, 'Only keeps its name on old entries')), closed),
       a && !linked && h(
         'div',
@@ -128,7 +130,7 @@ export function openAccount(a) {
       )],
     onSave() {
       if (!name.value.trim()) return 'Enter a name.';
-      const rec = { id: a?.id || newId(), name: name.value.trim(), kind: kind.value, openingCents: a?.openingCents || 0, ...(closed.checked && { closed: true }) };
+      const rec = { id: a?.id || newId(), name: name.value.trim(), kind: kind.value, openingCents: a?.openingCents || 0, ...(closed.checked && { closed: true }), ...(kind.value !== 'debit' && counts.off() && { uncounted: true }) };
       const done = () => toast(a ? 'Account updated' : 'Account added');
       if (closed.checked) { store.put('accounts', { ...rec, ...(a.bankId && { bankId: a.bankId }) }); done(); return; }
       if (kind.value === 'debit') {
@@ -156,7 +158,7 @@ export function openAccount(a) {
     onDelete: a && (async () => {
       const ok = await ask(
         `Delete ${a.name}?`,
-        linked ? 'A debit card uses it, and will need another bank account. Its entries stay in your history and budget.' : 'Its balance disappears from your total. Its entries stay in your history and budget.',
+        linked ? 'A debit card uses it, and will need another bank account. Its entries stay in your history and budget.' : a.uncounted || a.kind === 'debit' || a.closed ? 'Its entries stay in your history and budget.' : 'Its balance disappears from your total. Its entries stay in your history and budget.',
         'Delete Account'
       ) && attempt(() => store.remove('accounts', a.id));
       if (ok) location.hash = 'accounts';

@@ -17,6 +17,15 @@ export function moved(id, t) {
   if (t.type === 'transfer' && t.toId === id) n += t.amountCents;
   return n;
 }
+/** What you have and what you owe, leaving out anything turned off with `uncounted`. */
+export function worth({ accounts, cards, people }) {
+  const sum = (list, f) => list.filter((x) => !x.uncounted).reduce((n, x) => n + f(x), 0);
+  const loans = accounts.filter((a) => a.kind === 'loan'); const own = accounts.filter((a) => a.kind !== 'loan');
+  return {
+    assets: sum(own, (a) => a.balance) + sum(people, (p) => Math.max(0, p.balance)),
+    debts: sum(loans, (a) => -a.balance) + sum(cards, (c) => c.owed) + sum(people, (p) => Math.max(0, -p.balance))
+  };
+}
 export const accountBalance = (account, txns) => txns.reduce((n, t) => n + effect(account.id, t), account.openingCents);
 
 /** What an entry adds to a card's bill: always the full amount. */

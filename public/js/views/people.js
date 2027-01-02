@@ -4,7 +4,7 @@ import { money } from '../domain/money.js';
 import { addDays, isDate, showDate, showDay } from '../domain/dates.js';
 import { outstanding, personEffect } from '../domain/split.js';
 import { openTxn } from './txn-form.js';
-import { dayGroups, title } from './shared.js';
+import { dayGroups, title, countSwitch, leftOut, leftOutNote } from './shared.js';
 
 const link = (p) => `#account/${encodeURIComponent(p.id)}`;
 const save = ({ balance, ...p }, changes) => store.put('accounts', { ...p, ...changes });
@@ -13,12 +13,13 @@ export const personRow = (p) => h('li', {}, h('a', { class: 'item', href: link(p
   'span',
   { class: 'grow' },
   h('strong', {}, p.name),
-  p.balance > 0 && p.chaseOn && h('small', {}, `Ask on ${showDay(p.chaseOn)}`)
+  p.balance > 0 && p.chaseOn && h('small', {}, `Ask on ${showDay(p.chaseOn)}`),
+  leftOut(p)
 ),
   h(
     'span',
     { class: 'right num' },
-    h('span', { class: p.balance > 0 ? 'in' : p.balance < 0 ? 'out' : 'muted' }, money(Math.abs(p.balance))),
+    h('span', { class: p.uncounted ? 'muted' : p.balance > 0 ? 'in' : p.balance < 0 ? 'out' : 'muted' }, money(Math.abs(p.balance))),
     h('small', {}, p.balance > 0 ? 'Owes you' : p.balance < 0 ? 'You owe' : 'Settled')
   )));
 
@@ -44,7 +45,7 @@ export function personPage(p) {
   const list = m.txns.filter((t) => personEffect(p.id, t));
   const open = p.balance > 0 ? outstanding(p.id, m.txns) : [];
   return { title: p.name, back: 'accounts', actions: [button('Edit', () => openPerson(p), 'quiet')], body: [
-    h('div', { class: 'lead' }, h('p', { class: 'muted' }, p.balance > 0 ? 'Owes You' : p.balance < 0 ? 'You Owe' : 'Settled'), h('p', { class: 'figure num' }, money(Math.abs(p.balance)))),
+    h('div', { class: 'lead' }, h('p', { class: 'muted' }, p.balance > 0 ? 'Owes You' : p.balance < 0 ? 'You Owe' : 'Settled'), h('p', { class: 'figure num' }, money(Math.abs(p.balance))), leftOutNote(p)),
     h('div', { class: 'toolbar' },
       p.balance > 0 && [button('Remind', () => remind(p), 'primary'), button('Record Repayment', () => openTxn(null, { type: 'transfer', accountId: p.id, toId: own, amountCents: p.balance })),
         button('Write Off', () => openTxn(null, { type: 'expense', accountId: p.id, amountCents: p.balance, category: 'other', merchant: `Not repaid by ${p.name}`.slice(0, 100) }))],
@@ -74,13 +75,13 @@ export function personPage(p) {
 
 export function openPerson(p) {
   const name = input({ value: p?.name || '', maxlength: 60 });
-  const chase = input({ type: 'date', value: p?.chaseOn || '' });
-  sheet({ title: p ? 'Edit Friend' : 'Add Friend', body: [field('Name', name), p && field('Remind Me to Ask On', chase, 'Shows in the app while they owe you. Leave blank for no reminder.')],
+  const chase = input({ type: 'date', value: p?.chaseOn || '' }); const counts = countSwitch(p);
+  sheet({ title: p ? 'Edit Friend' : 'Add Friend', body: [field('Name', name), p && field('Remind Me to Ask On', chase, 'Shows in the app while they owe you. Leave blank for no reminder.'), counts.el],
     onSave() {
       const text = name.value.trim(); if (!text) return 'Enter a name.';
       if (model().people.some((x) => x.id !== p?.id && x.name.toLowerCase() === text.toLowerCase())) return 'You already have a friend with this name.';
       if (chase.value && !isDate(chase.value)) return 'Choose a valid date.';
-      if (p) save(p, { name: text, chaseOn: chase.value || null }); else store.put('accounts', { id: newId(), name: text, kind: 'person', openingCents: 0 });
+      if (p) save(p, { name: text, chaseOn: chase.value || null, uncounted: counts.off() }); else store.put('accounts', { id: newId(), name: text, kind: 'person', openingCents: 0, ...(counts.off() && { uncounted: true }) });
       toast(p ? 'Friend updated' : 'Friend added');
     },
     onDelete: p && (async () => {

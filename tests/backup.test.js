@@ -33,6 +33,12 @@ test('cards from before the pay-on setting still load, and bad settings are reje
   assert.equal(validateState(withCard({ payOn: 'custom', payDay: 3, payFromId: null })).cards.length, 1);
   for (const bad of [{ payOn: 'never' }, { payOn: 'custom', payDay: null }, { payOn: 'custom', payDay: 32 }]) assert.throws(() => validateState(withCard(bad)), /card 1/);
 });
+test('accounts and cards can be left out of the totals, and older ones still load', () => {
+  const withBoth = (extra) => ({ ...emptyState(), accounts: [{ id: 'a', updatedAt: 1, name: 'A', kind: 'bank', openingCents: 0, ...extra }], cards: [card('uob-pv', extra)] });
+  for (const ok of [{}, { uncounted: true }, { uncounted: false }]) assert.deepEqual(validateState(withBoth(ok)), withBoth(ok));
+  assert.throws(() => validateState(withBoth({ uncounted: 'yes' })), /account 1/);
+  assert.throws(() => validateState({ ...withBoth({ uncounted: 'yes' }), accounts: [] }), /card 1/);
+});
 test('merge keeps both devices’ entries, newest edits and deletions, in either order', () => {
   const [a, b, c, d] = [txn(1), txn(2), txn(3), txn(4)];
   const mac = state(a, b, c); const phone = state({ ...a, amountCents: 9, updatedAt: 5 }, { id: b.id, deleted: true, updatedAt: 6 }, d);

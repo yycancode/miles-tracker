@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { closeFor, cycleStart, dueDate, payDate } from '../public/js/domain/cycles.js';
-import { accountBalance, billsToPay, byAccount, cardStatements, cardOwed, monthSpend, statementId } from '../public/js/domain/ledger.js';
+import { accountBalance, billsToPay, byAccount, cardStatements, cardOwed, monthSpend, statementId, worth } from '../public/js/domain/ledger.js';
 import { today, isDate, addMonths } from '../public/js/domain/dates.js';
 import { parseCents, money } from '../public/js/domain/money.js';
 import { card, txn } from './helpers.js';
@@ -114,4 +114,10 @@ test('spending adds up by the card or account used, as your own share', () => {
   const t = (accountId, type, amountCents, more) => ({ accountId, type, amountCents, ...more });
   const list = [t('a', 'expense', 1000), t('a', 'refund', 300), t('b', 'expense', 900, { split: { people: [{ id: 'x', cents: 400 }] } }), t('b', 'income', 5000), t('b', 'transfer', 700, { toId: 'a' })];
   assert.deepEqual([...byAccount(list, 'expense')], [['a', 700], ['b', 500]]); assert.deepEqual([...byAccount(list, 'income')], [['b', 5000]]);
+});
+test('assets and liabilities leave out what you turned off', () => {
+  const accounts = [{ kind: 'bank', balance: 50000 }, { kind: 'cpf', balance: 90000, uncounted: true }, { kind: 'loan', balance: -7000 }, { kind: 'loan', balance: -80000, uncounted: true }];
+  const cards = [{ owed: 1200 }, { owed: 3000, uncounted: true }];
+  const people = [{ balance: 400 }, { balance: -250 }, { balance: 900, uncounted: true }];
+  assert.deepEqual(worth({ accounts, cards, people }), { assets: 50400, debts: 8450 });
 });

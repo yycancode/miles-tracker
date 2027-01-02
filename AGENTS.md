@@ -37,6 +37,7 @@ Set `SHOTS=<folder>` with `test:e2e` to save screenshots. Use a folder outside t
 - Friends are accounts of kind `person`. A split is saved on the expense as each friend's cents. Card bills and miles use the full amount; spending, budgets and stats use your share (`charge` in `ledger.js`). Repayments are transfers, and a write-off is an expense paid from the friend.
 - Imported entries have `history: true`. They count in spending, budgets and stats, but never in balances, bills, caps, miles or what friends owe. Use `effect` for balances and `moved` only to show what an entry did. Favourites, repeats and copies must not carry the flag.
 - An account with `closed: true` only names old entries. `model().accounts` leaves it out, and `model().closed` has it.
+- An account, card or friend with `uncounted: true` stays out of Assets, Liabilities, Total and its group's sum (`worth` in `ledger.js`). Nothing else changes: its entries still count in spending, budgets, bills and miles.
 - Import ids come from a row's contents, so importing twice adds nothing. Changing how they're made would break that.
 - A category's `icon` and `tone` are optional. Without them it uses its main category's, then its type's. Unknown names fall back too.
 - CSV export makes text that looks like a formula safe. Keep that for any new text column.
